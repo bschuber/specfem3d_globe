@@ -1,0 +1,71 @@
+#!/bin/bash
+
+. /etc/profile 
+. /etc/profile.d/modules.sh
+
+source ~/.bashrc
+
+export SEM_BINDIR=./bin/
+export SEM_MESHER=xmeshfem3D
+export SEM_SOLVER=xspecfem3D
+
+RUN_SOLVER=false # default
+
+export NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
+
+source $SEMCM_HOME/bash_SETUP/setup_MPI.sh
+
+if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep ibm`" || test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep ibm`" ; 
+then
+	COMPILER_USED=INTEL
+else
+	COMPILER_USED=IBM
+fi
+
+if [ $MPI_VERSION != $COMPILER_USED ]
+then
+        make clean
+				make $SEM_MESHER $SEM_SOLVER
+fi
+
+if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
+then
+  $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> log-files/SEM_mesher_$jobname.log
+  MESHER_SUCCESS=$?
+fi
+
+if ([ $SEM_TASK == both ] && [ $MESHER_SUCCESS -eq 0 ]) || [ $SEM_TASK == solver ]
+then
+	RUN_SOLVER=true
+fi
+
+if [ $RUN_SOLVER == true ] 
+then
+	k=0
+	for i in INPUT_FILES/CMTSOLUTION_*
+	do
+		k=$(($k+1))
+		cd INPUT_FILES
+		rm -f CMTSOLUTION
+		ln -s `basename $i` CMTSOLUTION
+		cd -
+		rm OUTPUT_FILES/seismograms
+		mkdir -p OUTPUT_FILES/seismograms_`basename $i`
+		ln -sv seismograms_`basename $i` OUTPUT_FILES/seismograms
+
+		for ((j=0;j<$NPROC;j++))
+		do
+			mkdir -p OUTPUT_FILES/seismograms_`basename $i`/proc_`printf %06i $j`
+		done
+
+		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> log-files/SEM_solver_${jobname}_`printf %02i $k`.log
+
+		if [ $? -eq 0 ]
+		then
+			mv $i INPUT_FILES/finished_`basename $i`
+			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_`printf %02i $k`
+		else
+			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_`printf %02i $k`_crashed
+		fi
+	done
+fi
