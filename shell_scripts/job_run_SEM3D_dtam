@@ -1,0 +1,49 @@
+#!/bin/bash
+#@ job_name = MCM3D00_MPS05_XPY_Q_CRUST_S09-M2
+#@ job_type = parallel
+#@ class = general
+#@ error = log-files/$(job_name).log 
+#@ output = log-files/$(job_name).out 
+#@ initialdir = .
+#@ wall_clock_limit = 02:00:00 
+#@ total_tasks = 864
+#@ node = 54
+#@ network.MPI = sn_all,not_shared,us
+#@ notify_user = bernhard.schuberth@geophysik.uni-muenchen.de
+#@ notification = always
+#@ energy_policy_tag = SEM3D_np864
+#@ minimize_time_to_solution = yes
+#@ queue
+
+. /etc/profile 
+. /etc/profile.d/modules.sh
+
+source ~/.bashrc
+
+export SEM_TASK=both
+export DO_DTAM=y
+
+export jobtype=`grep -m 1 job_type $0 | awk '{print $4}'`
+export jobname=`grep -m 1 job_name $0 | awk '{print $4}'`
+
+if [ $jobtype == MPICH ]
+then
+	export MPI_VERSION=INTEL
+else
+	export MPI_VERSION=IBM
+fi
+
+source $SEMCM_HOME/bash_SETUP/setup_MPI.sh
+
+source $SEM_HOME/shell_scripts/job_run_SEM3D.main
+
+if [ $DO_DTAM == y ]
+then
+  if [ $jobtype == MPICH ] 
+  then
+    echo " python mpi4py is not working with mpi.intel "
+    echo " !!!! dtam will not be started !!!! "
+  else
+    source job_run_dtam.main
+  fi
+fi
