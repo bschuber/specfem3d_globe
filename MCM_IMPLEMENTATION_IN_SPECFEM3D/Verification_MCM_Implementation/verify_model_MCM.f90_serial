@@ -1,0 +1,197 @@
+
+program verify_model_MCM
+
+  use meshfem3D_models_par
+
+  use kdtree2_module
+
+  use mcm_mod
+  
+  implicit none
+
+  !include 'mpif.h'
+  !include 'constants.h'
+  !include 'precision.h'
+  !include 'mcm.h'
+  !include 'mcm_v.h'
+
+  !type(kdtree2), pointer :: model_search_tree
+
+  integer i,ir,n
+  
+  double precision r_km,r_used, lat, lon, theta, phi
+  double precision vsh,vsv,vph,vpv,rho,temp
+  double precision v_in, v_out
+  double precision xmesh,ymesh,zmesh
+  double precision scaleval
+  double precision mantle_depth_ratio
+
+  double precision, parameter :: RCMB = 3480000.0d0
+
+  character(len=256) infile
+  character(len=2) v_type
+
+  r_km = 0.d0
+  lat  = 0.d0
+  lon  = 0.d0
+  r_used = 0.d0
+  theta  = 0.d0
+  phi    = 0.d0
+  xmesh    = 0.d0
+  ymesh    = 0.d0
+  zmesh    = 0.d0
+
+
+!          open(317,file='xyz.dat',status='old',action='read')
+!          read(317,*) r_km,lat,lon
+!          write(*,*) ''
+!          write(*,*) r_km,lat,lon
+!          write(*,*) ''
+!          close(317)
+
+  write(*,*) ' Please give name of xyzv file! '
+  read(*,*) infile
+
+  write(*,*) ' Please give type of data (vs, vp or rh)! '
+  read(*,*) v_type
+
+
+  MCM_V%MP_MODEL = MP_MODEL_STIXRUDE
+          
+  MCM_V%COMPOSITIONAL_MODEL = COMPOSITIONAL_MODEL_PYROLITE
+          
+  MCM_V%MCM_MODEL='c210.014' !MODEL(22:len_trim(MODEL))
+
+
+! LMU BS BS begin
+    call read_model_MCM(MCM_V)
+    call read_MP_DATA(MCM_V)
+
+    !MCM_V%rshl =  MCM_V%rshl / R_EARTH_TERRA ! normalize the radii
+  
+    mantle_depth_ratio = (R_EARTH-RCMB)/(R_EARTH_TERRA-RCMB)
+
+    do ir=1,nr_MCM+1
+      ! first make TERRA radii conform with the definitions in SPECFEM3D
+      MCM_V%rshl(ir) = RCMB + mantle_depth_ratio * (MCM_V%rshl(ir)-RCMB)
+      ! then normalize the radii
+      MCM_V%rshl(ir)  =  MCM_V%rshl(ir) / R_EARTH
+    enddo
+
+    MCM_V%perm(1,1) = 2
+    MCM_V%perm(2,1) = 3
+
+    MCM_V%perm(1,2) = 2
+    MCM_V%perm(2,2) = 4
+
+    MCM_V%perm(1,3) = 3
+    MCM_V%perm(2,3) = 4
+
+    MCM_V%perm(1,4) = 2
+    MCM_V%perm(2,4) = 5
+
+    MCM_V%perm(1,5) = 3
+    MCM_V%perm(2,5) = 5
+
+    MCM_V%perm(1,6) = 4
+    MCM_V%perm(2,6) = 5
+
+    MCM_V%perm(1,7) = 2
+    MCM_V%perm(2,7) = 6
+
+    MCM_V%perm(1,8) = 3
+    MCM_V%perm(2,8) = 6
+
+    MCM_V%perm(1,9) = 4
+    MCM_V%perm(2,9) = 6
+
+    MCM_V%perm(1,10) = 5
+    MCM_V%perm(2,10) = 6
+
+    MCM_V%perm(1,11) = 2
+    MCM_V%perm(2,11) = 7
+
+    MCM_V%perm(1,12) = 3
+    MCM_V%perm(2,12) = 7
+
+    MCM_V%perm(1,13) = 4
+    MCM_V%perm(2,13) = 7
+
+    MCM_V%perm(1,14) = 5
+    MCM_V%perm(2,14) = 7
+
+    MCM_V%perm(1,15) = 6
+    MCM_V%perm(2,15) = 7
+
+  
+    write(*,*) 'Starting to build search tree for MCMs '
+    model_search_tree => kdtree2_create(MCM_V%xyz,sort=.true.,rearrange=.true.)
+    !model_search_tree => kdtree2_create(MCM_V%xnlatlon,sort=.false.,rearrange=.false.)
+    write(*,*) 'Finished building the search tree '
+! LMU BS BS end
+
+
+  open(316,file=trim(infile),status='old',action='read')
+  read(316,*) n
+
+  open(317,file=v_type//'_difference_to_'//trim(infile),status='unknown',action='write')
+
+  do i=1,n
+
+    read(316,*) xmesh,ymesh,zmesh,v_in
+  
+    r_used = dsqrt(xmesh**2 + ymesh**2 + zmesh**2)
+
+    !write(*,'(4f12.5)') r_used*R_EARTH_KM,xmesh, ymesh, zmesh
+
+    vpv = ZERO
+    vph = ZERO
+    vsv = ZERO
+    vsh = ZERO
+    rho = ZERO
+
+    !call model_MCM(r_used,xmesh,ymesh,zmesh,temp,vsh,vsv,vph,vpv,rho,MCM_V,model_search_tree)
+    call model_MCM(r_used,0.,0.,xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho,MCM_V,model_search_tree,.true.)
+
+    scaleval=dsqrt(PI*GRAV*RHOAV)
+    vsh = vsh/1000.0d0*(R_EARTH*scaleval)
+    vsv = vsv/1000.0d0*(R_EARTH*scaleval)
+    vph = vph/1000.0d0*(R_EARTH*scaleval)
+    vpv = vpv/1000.0d0*(R_EARTH*scaleval)
+    rho = rho/1000.0d0*RHOAV
+
+    if (v_type == 'vs') v_out = vsh
+    if (v_type == 'vp') v_out = vph
+    if (v_type == 'rh') v_out = rho
+    if (v_type == 'te') v_out = temp
+
+    !write(317,'(6f12.5)') r_used*R_EARTH_KM,lat,lon,vsh,vph,rho
+    write(317,'(6f12.5,2e15.5)') r_used*R_EARTH_KM,xmesh, ymesh, zmesh, v_in, v_out,v_out-v_in, (v_out-v_in)/v_in
+
+  enddo
+
+  close(316)
+  close(317)
+       
+end program verify_model_MCM
+
+
+!-------------------------------------------------------------
+
+  subroutine rthetaphi_2_xyz_dble(x,y,z,r,theta,phi)
+
+! convert r theta phi to x y z
+
+  implicit none
+
+  !include "constants.h"
+
+  double precision x,y,z,r,theta,phi
+
+  x = r * dsin(theta) * dcos(phi)
+  y = r * dsin(theta) * dsin(phi)
+  z = r * dcos(theta)
+
+  end subroutine rthetaphi_2_xyz_dble
+
+
