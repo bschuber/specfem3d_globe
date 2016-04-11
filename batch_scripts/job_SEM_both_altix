@@ -1,0 +1,13 @@
+#!/bin/bash 
+#$-o $HOME/SEM3D_V3.5/job_test.out -j y 
+#$-N job_test 
+# #$-l h_rt=72:00:00 
+#$-S /bin/bash 
+#$-pe numa 75 
+#$-M  bernhard@geophysik.uni-muenchen.de 
+#$-m abe
+#$-cwd
+. /etc/profile 
+mpirun -np 150 ./xmeshfem3D > SEM_mesher.log 2>&1 && \
+make specfem3D && \
+mpirun -np 150 ./xspecfem3D > SEM_solver.log 2>&1

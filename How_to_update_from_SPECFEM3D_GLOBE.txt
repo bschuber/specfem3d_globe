@@ -1,0 +1,21 @@
+
+How to update SEM3D in the SEMCM git repository from SPECFEM3D_GLOBE:
+
+  - go to SPECFEM3D_GLOBE git repository on
+    orig=/import/netapp-m-02-terra/bernhard/SPECFEM3D_GLOBE/specfem3d_globe_with_core
+    cd $orig
+  - rebase the own local work (we should be on the branch core)
+    (git co core)
+    git pull --rebase
+  - There is a shallow single-branch clone of "core" at
+    shallow=~/work/Codes/SPECFEM3D_GLOBE/SEM3D
+    - There, we also pull any changes from "core" in $orig by
+      git pull --rebase
+    - pushing to the remote "core" at $orig
+      requires that the remote is not checked out. So we do:
+      cd $orig
+      git co -b tmp
+      cd $local
+      git push
+      cd $orig
+      git branch -d tmp
