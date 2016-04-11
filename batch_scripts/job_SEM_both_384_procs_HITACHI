@@ -1,0 +1,24 @@
+#@$-N 48 
+#@$-P PARALLEL
+#@$-lE "150:00:00"
+#@$-r Hok384
+#@$-nr
+#@$-J E8E
+#@$-mb
+#@$-me
+#@$-mu bernhard@geophysik.uni-muenchen.de
+#@$
+# The line above signals to NQS that no
+# further directives need to be parsed.
+# Now do work
+#
+
+. /etc/profile             # create environment
+
+cd /home/h/h019zak/SEM3D_V3.5
+bash
+ulimit -s 4096
+
+/usr/mpi/bin/mpiexec -p PARALLEL -N 48 -n 384 ./xmeshfem3D > SEM_mesher.log 2>&1 && \
+gmake xspecfem3D -j 48 && \
+/usr/mpi/bin/mpiexec -p PARALLEL -N 48 -n 384 ./xspecfem3D > SEM_solver.log 2>&1

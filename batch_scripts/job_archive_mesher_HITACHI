@@ -1,0 +1,19 @@
+#@$-P SCALAR
+#@$-lE "18:00:00"
+#@$-r A_MCM2
+#@$-nr
+#@$-mb
+#@$-me
+#@$-mu bernhard@geophysik.uni-muenchen.de
+#@$
+# The line above signals to NQS that no
+# further directives need to be parsed.
+# Now do work
+#
+
+. /etc/profile             # create environment
+
+cd /ptmp3/h019zak
+bash
+ulimit -s 4096
+dsmc archive "MCM_Test/*" -se=sr8000 -subdir=yes > /home/h/h019zak/SEM3D_V3.5/archive.log
