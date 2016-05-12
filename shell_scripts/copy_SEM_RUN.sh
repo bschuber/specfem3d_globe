@@ -22,13 +22,13 @@ COPYDIR=$BASEDIR_COPY/$NAME_COPY
 mkdir $COPYDIR
 
 #cp -RLv $SEM_HOME/RUNS/RUN_TEMPLATE $COPYDIR
-#rsync -rcptuLv --exclude=\.svn --exclude=DATA --exclude=INPUT_FILES $SEM_HOME/RUNS/RUN_TEMPLATE/* $COPYDIR
+#rsync -rcptuLv --exclude=\.svn --exclude=DATA --exclude=DATA $SEM_HOME/RUNS/RUN_TEMPLATE/* $COPYDIR
 
-rsync -rcptuLv --exclude=\.svn --exclude=DATA --exclude=INPUT_FILES --exclude=OUTPUT_FILES $INDIR/* $COPYDIR
+rsync -rcptuLv --exclude=\.svn --exclude=DATA --exclude=DATA --exclude=OUTPUT_FILES $INDIR/* $COPYDIR
 
-rm -Rf $COPYDIR/INPUT_FILES
+rm -Rf $COPYDIR/DATA
 
-for i in $INDIR/INPUT_FILES  $INDIR/job_SEM_*
+for i in $INDIR/DATA  $INDIR/job_SEM_*
 do
 
 	cp -Rv $i $COPYDIR/
@@ -57,15 +57,15 @@ then
 
 	done
 
-	mv -v INPUT_FILES/Par_file_$NAME_IN INPUT_FILES/Par_file_$NAME_COPY
+	mv -v DATA/Par_file_$NAME_IN DATA/Par_file_$NAME_COPY
 	
-	ersetzt_in INPUT_FILES/Par_file_$NAME_COPY $NAME_IN $NAME_COPY
+	ersetzt_in DATA/Par_file_$NAME_COPY $NAME_IN $NAME_COPY
 
-	ersetzt_in INPUT_FILES/Par_file_$NAME_COPY $BASEDIR_IN $BASEDIR_COPY
+	ersetzt_in DATA/Par_file_$NAME_COPY $BASEDIR_IN $BASEDIR_COPY
 
-	vi -e -s -c "/^MODEL/s/= .*/= $MODEL/" -c 'x' INPUT_FILES/Par_file_$NAME_COPY
+	vi -e -s -c "/^MODEL/s/= .*/= $MODEL/" -c 'x' DATA/Par_file_$NAME_COPY
 
-	cp -v INPUT_FILES/Par_file_$NAME_COPY INPUT_FILES/Par_file
+	cp -v DATA/Par_file_$NAME_COPY DATA/Par_file
 
 	cd $SEM_HOME/RUNS/
 	

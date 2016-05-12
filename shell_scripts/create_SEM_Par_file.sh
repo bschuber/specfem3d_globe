@@ -422,127 +422,127 @@ echo ""
    
 fi
 
-echo "" > INPUT_FILES/Par_file_$name
-echo "# forward or adjoint simulation" >> INPUT_FILES/Par_file_$name
-echo "SIMULATION_TYPE                 = $SIMULATION_TYPE" >> INPUT_FILES/Par_file_$name
-echo "NOISE_TOMOGRAPHY                = $NOISE_TOMOGRAPHY" >> INPUT_FILES/Par_file_$name
-echo "SAVE_FORWARD                    = $SAVE_FORWARD  # save last frame of forward simulation or not" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# number of chunks (1,2,3 or 6)" >> INPUT_FILES/Par_file_$name
-echo "NCHUNKS                         = $NCHUNKS" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# angular width of the first chunk (not used if full sphere with six chunks)" >> INPUT_FILES/Par_file_$name
-echo "ANGULAR_WIDTH_XI_IN_DEGREES   = $ANGULAR_WIDTH_XI_IN_DEGREES.d0      # angular size of a chunk" >> INPUT_FILES/Par_file_$name
-echo "ANGULAR_WIDTH_ETA_IN_DEGREES  = $ANGULAR_WIDTH_ETA_IN_DEGREES.d0" >> INPUT_FILES/Par_file_$name
-echo "CENTER_LATITUDE_IN_DEGREES    = $CENTER_LATITUDE_IN_DEGREES.d0" >> INPUT_FILES/Par_file_$name
-echo "CENTER_LONGITUDE_IN_DEGREES   = $CENTER_LONGITUDE_IN_DEGREES.d0" >> INPUT_FILES/Par_file_$name
-echo "GAMMA_ROTATION_AZIMUTH        = $GAMMA_ROTATION_AZIMUTH.d0" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# number of elements at the surface along the two sides of the first chunk" >> INPUT_FILES/Par_file_$name
-echo "# (must be multiple of 16 and 8 * multiple of NPROC below)" >> INPUT_FILES/Par_file_$name
-echo "NEX_XI                          = $NEX" >> INPUT_FILES/Par_file_$name
-echo "NEX_ETA                         = $NEX" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# number of MPI processors along the two sides of the first chunk" >> INPUT_FILES/Par_file_$name
-echo "NPROC_XI                        = $NPROC" >> INPUT_FILES/Par_file_$name
-echo "NPROC_ETA                       = $NPROC" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# 1D models with real structure:" >> INPUT_FILES/Par_file_$name
-echo "# 1D_isotropic_prem, 1D_transversely_isotropic_prem, 1D_iasp91, 1D_1066a, 1D_ak135, 1D_ref, 1D_ref_iso, 1D_jp3d,1D_sea99" >> INPUT_FILES/Par_file_$name
-echo "#" >> INPUT_FILES/Par_file_$name
-echo "# 1D models with only one fictitious averaged crustal layer:" >> INPUT_FILES/Par_file_$name
-echo "# 1D_isotropic_prem_onecrust, 1D_transversely_isotropic_prem_onecrust, 1D_iasp91_onecrust, 1D_1066a_onecrust, 1D_ak135_onecrust" >> INPUT_FILES/Par_file_$name
-echo "#" >> INPUT_FILES/Par_file_$name
-echo "# fully 3D models:" >> INPUT_FILES/Par_file_$name
-echo "# s20rts, s40rts, s362ani, s362iso, s362wmani, s362ani_prem, s362ani_3DQ, s362iso_3DQ," >> INPUT_FILES/Par_file_$name
-echo "# s29ea, s29ea,sea99_jp3d1994,sea99,jp3d1994,heterogen" >> INPUT_FILES/Par_file_$name
-echo "#" >> INPUT_FILES/Par_file_$name
-echo "# 3D models with 1D crust: append "_1Dcrust" the the 3D model name" >> INPUT_FILES/Par_file_$name
-echo "#                          to take the 1D crustal model from the" >> INPUT_FILES/Par_file_$name
-echo "#                          associated reference model rather than the default 3D crustal model " >> INPUT_FILES/Par_file_$name
-echo "# e.g. s20rts_1Dcrust, s362ani_1Dcrust, etc." >> INPUT_FILES/Par_file_$name
-echo "MODEL                           = $MODEL " >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# parameters describing the Earth model" >> INPUT_FILES/Par_file_$name
-echo "OCEANS                          = $OCEANS" >> INPUT_FILES/Par_file_$name
-echo "ELLIPTICITY                     = $ELLIPTICITY" >> INPUT_FILES/Par_file_$name
-echo "TOPOGRAPHY                      = $TOPOGRAPHY" >> INPUT_FILES/Par_file_$name
-echo "GRAVITY                         = $GRAVITY" >> INPUT_FILES/Par_file_$name
-echo "ROTATION                        = $ROTATION" >> INPUT_FILES/Par_file_$name
-echo "ATTENUATION                     = $ATTENUATION" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# absorbing boundary conditions for a regional simulation" >> INPUT_FILES/Par_file_$name
-echo "ABSORBING_CONDITIONS            = $ABSORBING_CONDITIONS" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# record length in minutes" >> INPUT_FILES/Par_file_$name
-echo "RECORD_LENGTH_IN_MINUTES        = $RECORD_LENGTH_IN_MINUTES.d0" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# save AVS or OpenDX movies" >> INPUT_FILES/Par_file_$name
-echo "#MOVIE_COARSE saves movie only at corners of elements (SURFACE OR VOLUME)" >> INPUT_FILES/Par_file_$name
-echo "#MOVIE_COARSE does not work with create_movie_AVS_DX" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_SURFACE                   = $MOVIE_SURFACE" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_VOLUME                    = $MOVIE_VOLUME" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_COARSE                    = $MOVIE_COARSE" >> INPUT_FILES/Par_file_$name
-echo "NTSTEP_BETWEEN_FRAMES           = $NTSTEP_BETWEEN_FRAMES" >> INPUT_FILES/Par_file_$name
-echo "HDUR_MOVIE                      = $HDUR_MOVIE.d0" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# save movie in volume.  Will save element if center of element is in prescribed volume" >> INPUT_FILES/Par_file_$name
-echo "# top/bottom: depth in KM, use MOVIE_TOP = -100 to make sure the surface is stored." >> INPUT_FILES/Par_file_$name
-echo "# west/east: longitude, degrees East [-180/180] top/bottom: latitute, degrees North [-90/90]" >> INPUT_FILES/Par_file_$name
-echo "# start/stop: frames will be stored at MOVIE_START + i*NSTEP_BETWEEN_FRAMES, where i=(0,1,2..) and iNSTEP_BETWEEN_FRAMES <= MOVIE_STOP" >> INPUT_FILES/Par_file_$name
-echo "# movie_volume_type: 1=strain, 2=time integral of strain, 3=\mu*time integral of strain" >> INPUT_FILES/Par_file_$name
-echo "# type 4 saves the trace and deviatoric stress in the whole volume, 5=displacement, 6=velocity" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_VOLUME_TYPE               = $MOVIE_VOLUME_TYPE" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_TOP_KM                    = $MOVIE_TOP_KM" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_BOTTOM_KM                 = $MOVIE_BOTTOM_KM" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_WEST_DEG                  = $MOVIE_WEST_DEG" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_EAST_DEG                  = $MOVIE_EAST_DEG" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_NORTH_DEG                 = $MOVIE_NORTH_DEG" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_SOUTH_DEG                 = $MOVIE_SOUTH_DEG" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_START                     = $MOVIE_START" >> INPUT_FILES/Par_file_$name
-echo "MOVIE_STOP                      = $MOVIE_STOP" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# save mesh files to check the mesh" >> INPUT_FILES/Par_file_$name
-echo "SAVE_MESH_FILES                 = $SAVE_MESH_FILES" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# restart files (number of runs can be 1, 2 or 3, choose 1 for no restart files)" >> INPUT_FILES/Par_file_$name
-echo "NUMBER_OF_RUNS                  = $NUMBER_OF_RUNS" >> INPUT_FILES/Par_file_$name
-echo "NUMBER_OF_THIS_RUN              = $NUMBER_OF_THIS_RUN" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# path to store the local database files on each node" >> INPUT_FILES/Par_file_$name
-echo "LOCAL_PATH                      = $LOCAL_PATH" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# interval at which we output time step info and max of norm of displacement" >> INPUT_FILES/Par_file_$name
-echo "NTSTEP_BETWEEN_OUTPUT_INFO      = $NTSTEP_BETWEEN_OUTPUT_INFO" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# interval in time steps for temporary writing of seismograms" >> INPUT_FILES/Par_file_$name
-echo "NTSTEP_BETWEEN_OUTPUT_SEISMOS   = $NTSTEP_BETWEEN_OUTPUT_SEISMOS" >> INPUT_FILES/Par_file_$name
-echo "NTSTEP_BETWEEN_READ_ADJSRC      = $NTSTEP_BETWEEN_READ_ADJSRC" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# output format for the seismograms (one can use either or all of the three formats)" >> INPUT_FILES/Par_file_$name
-echo "OUTPUT_SEISMOS_ASCII_TEXT       = $OUTPUT_SEISMOS_ASCII_TEXT" >> INPUT_FILES/Par_file_$name
-echo "OUTPUT_SEISMOS_SAC_ALPHANUM     = $OUTPUT_SEISMOS_SAC_ALPHANUM" >> INPUT_FILES/Par_file_$name
-echo "OUTPUT_SEISMOS_SAC_BINARY       = $OUTPUT_SEISMOS_SAC_BINARY" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# rotate seismograms to Radial-Transverse-Z or use default North-East-Z reference frame" >> INPUT_FILES/Par_file_$name
-echo "ROTATE_SEISMOGRAMS_RT           = $ROTATE_SEISMOGRAMS_RT" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# decide if master process writes all the seismograms or if all processes do it in parallel" >> INPUT_FILES/Par_file_$name
-echo "WRITE_SEISMOGRAMS_BY_MASTER     = $WRITE_SEISMOGRAMS_BY_MASTER" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# save all seismograms in one large combined file instead of one file per seismogram" >> INPUT_FILES/Par_file_$name
-echo "# to avoid overloading shared non-local file systems such as GPFS for instance" >> INPUT_FILES/Par_file_$name
-echo "SAVE_ALL_SEISMOS_IN_ONE_FILE    = $SAVE_ALL_SEISMOS_IN_ONE_FILE" >> INPUT_FILES/Par_file_$name
-echo "USE_BINARY_FOR_LARGE_FILE       = $USE_BINARY_FOR_LARGE_FILE" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# flag to impose receivers at the surface or allow them to be buried" >> INPUT_FILES/Par_file_$name
-echo "RECEIVERS_CAN_BE_BURIED         = $RECEIVERS_CAN_BE_BURIED" >> INPUT_FILES/Par_file_$name
-echo "" >> INPUT_FILES/Par_file_$name
-echo "# print source time function" >> INPUT_FILES/Par_file_$name
-echo "PRINT_SOURCE_TIME_FUNCTION      = $PRINT_SOURCE_TIME_FUNCTION" >> INPUT_FILES/Par_file_$name
-echo ""  >> INPUT_FILES/Par_file_$name
+echo "" > DATA/Par_file_$name
+echo "# forward or adjoint simulation" >> DATA/Par_file_$name
+echo "SIMULATION_TYPE                 = $SIMULATION_TYPE" >> DATA/Par_file_$name
+echo "NOISE_TOMOGRAPHY                = $NOISE_TOMOGRAPHY" >> DATA/Par_file_$name
+echo "SAVE_FORWARD                    = $SAVE_FORWARD  # save last frame of forward simulation or not" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# number of chunks (1,2,3 or 6)" >> DATA/Par_file_$name
+echo "NCHUNKS                         = $NCHUNKS" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# angular width of the first chunk (not used if full sphere with six chunks)" >> DATA/Par_file_$name
+echo "ANGULAR_WIDTH_XI_IN_DEGREES   = $ANGULAR_WIDTH_XI_IN_DEGREES.d0      # angular size of a chunk" >> DATA/Par_file_$name
+echo "ANGULAR_WIDTH_ETA_IN_DEGREES  = $ANGULAR_WIDTH_ETA_IN_DEGREES.d0" >> DATA/Par_file_$name
+echo "CENTER_LATITUDE_IN_DEGREES    = $CENTER_LATITUDE_IN_DEGREES.d0" >> DATA/Par_file_$name
+echo "CENTER_LONGITUDE_IN_DEGREES   = $CENTER_LONGITUDE_IN_DEGREES.d0" >> DATA/Par_file_$name
+echo "GAMMA_ROTATION_AZIMUTH        = $GAMMA_ROTATION_AZIMUTH.d0" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# number of elements at the surface along the two sides of the first chunk" >> DATA/Par_file_$name
+echo "# (must be multiple of 16 and 8 * multiple of NPROC below)" >> DATA/Par_file_$name
+echo "NEX_XI                          = $NEX" >> DATA/Par_file_$name
+echo "NEX_ETA                         = $NEX" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# number of MPI processors along the two sides of the first chunk" >> DATA/Par_file_$name
+echo "NPROC_XI                        = $NPROC" >> DATA/Par_file_$name
+echo "NPROC_ETA                       = $NPROC" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# 1D models with real structure:" >> DATA/Par_file_$name
+echo "# 1D_isotropic_prem, 1D_transversely_isotropic_prem, 1D_iasp91, 1D_1066a, 1D_ak135, 1D_ref, 1D_ref_iso, 1D_jp3d,1D_sea99" >> DATA/Par_file_$name
+echo "#" >> DATA/Par_file_$name
+echo "# 1D models with only one fictitious averaged crustal layer:" >> DATA/Par_file_$name
+echo "# 1D_isotropic_prem_onecrust, 1D_transversely_isotropic_prem_onecrust, 1D_iasp91_onecrust, 1D_1066a_onecrust, 1D_ak135_onecrust" >> DATA/Par_file_$name
+echo "#" >> DATA/Par_file_$name
+echo "# fully 3D models:" >> DATA/Par_file_$name
+echo "# s20rts, s40rts, s362ani, s362iso, s362wmani, s362ani_prem, s362ani_3DQ, s362iso_3DQ," >> DATA/Par_file_$name
+echo "# s29ea, s29ea,sea99_jp3d1994,sea99,jp3d1994,heterogen" >> DATA/Par_file_$name
+echo "#" >> DATA/Par_file_$name
+echo "# 3D models with 1D crust: append "_1Dcrust" the the 3D model name" >> DATA/Par_file_$name
+echo "#                          to take the 1D crustal model from the" >> DATA/Par_file_$name
+echo "#                          associated reference model rather than the default 3D crustal model " >> DATA/Par_file_$name
+echo "# e.g. s20rts_1Dcrust, s362ani_1Dcrust, etc." >> DATA/Par_file_$name
+echo "MODEL                           = $MODEL " >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# parameters describing the Earth model" >> DATA/Par_file_$name
+echo "OCEANS                          = $OCEANS" >> DATA/Par_file_$name
+echo "ELLIPTICITY                     = $ELLIPTICITY" >> DATA/Par_file_$name
+echo "TOPOGRAPHY                      = $TOPOGRAPHY" >> DATA/Par_file_$name
+echo "GRAVITY                         = $GRAVITY" >> DATA/Par_file_$name
+echo "ROTATION                        = $ROTATION" >> DATA/Par_file_$name
+echo "ATTENUATION                     = $ATTENUATION" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# absorbing boundary conditions for a regional simulation" >> DATA/Par_file_$name
+echo "ABSORBING_CONDITIONS            = $ABSORBING_CONDITIONS" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# record length in minutes" >> DATA/Par_file_$name
+echo "RECORD_LENGTH_IN_MINUTES        = $RECORD_LENGTH_IN_MINUTES.d0" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# save AVS or OpenDX movies" >> DATA/Par_file_$name
+echo "#MOVIE_COARSE saves movie only at corners of elements (SURFACE OR VOLUME)" >> DATA/Par_file_$name
+echo "#MOVIE_COARSE does not work with create_movie_AVS_DX" >> DATA/Par_file_$name
+echo "MOVIE_SURFACE                   = $MOVIE_SURFACE" >> DATA/Par_file_$name
+echo "MOVIE_VOLUME                    = $MOVIE_VOLUME" >> DATA/Par_file_$name
+echo "MOVIE_COARSE                    = $MOVIE_COARSE" >> DATA/Par_file_$name
+echo "NTSTEP_BETWEEN_FRAMES           = $NTSTEP_BETWEEN_FRAMES" >> DATA/Par_file_$name
+echo "HDUR_MOVIE                      = $HDUR_MOVIE.d0" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# save movie in volume.  Will save element if center of element is in prescribed volume" >> DATA/Par_file_$name
+echo "# top/bottom: depth in KM, use MOVIE_TOP = -100 to make sure the surface is stored." >> DATA/Par_file_$name
+echo "# west/east: longitude, degrees East [-180/180] top/bottom: latitute, degrees North [-90/90]" >> DATA/Par_file_$name
+echo "# start/stop: frames will be stored at MOVIE_START + i*NSTEP_BETWEEN_FRAMES, where i=(0,1,2..) and iNSTEP_BETWEEN_FRAMES <= MOVIE_STOP" >> DATA/Par_file_$name
+echo "# movie_volume_type: 1=strain, 2=time integral of strain, 3=\mu*time integral of strain" >> DATA/Par_file_$name
+echo "# type 4 saves the trace and deviatoric stress in the whole volume, 5=displacement, 6=velocity" >> DATA/Par_file_$name
+echo "MOVIE_VOLUME_TYPE               = $MOVIE_VOLUME_TYPE" >> DATA/Par_file_$name
+echo "MOVIE_TOP_KM                    = $MOVIE_TOP_KM" >> DATA/Par_file_$name
+echo "MOVIE_BOTTOM_KM                 = $MOVIE_BOTTOM_KM" >> DATA/Par_file_$name
+echo "MOVIE_WEST_DEG                  = $MOVIE_WEST_DEG" >> DATA/Par_file_$name
+echo "MOVIE_EAST_DEG                  = $MOVIE_EAST_DEG" >> DATA/Par_file_$name
+echo "MOVIE_NORTH_DEG                 = $MOVIE_NORTH_DEG" >> DATA/Par_file_$name
+echo "MOVIE_SOUTH_DEG                 = $MOVIE_SOUTH_DEG" >> DATA/Par_file_$name
+echo "MOVIE_START                     = $MOVIE_START" >> DATA/Par_file_$name
+echo "MOVIE_STOP                      = $MOVIE_STOP" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# save mesh files to check the mesh" >> DATA/Par_file_$name
+echo "SAVE_MESH_FILES                 = $SAVE_MESH_FILES" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# restart files (number of runs can be 1, 2 or 3, choose 1 for no restart files)" >> DATA/Par_file_$name
+echo "NUMBER_OF_RUNS                  = $NUMBER_OF_RUNS" >> DATA/Par_file_$name
+echo "NUMBER_OF_THIS_RUN              = $NUMBER_OF_THIS_RUN" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# path to store the local database files on each node" >> DATA/Par_file_$name
+echo "LOCAL_PATH                      = $LOCAL_PATH" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# interval at which we output time step info and max of norm of displacement" >> DATA/Par_file_$name
+echo "NTSTEP_BETWEEN_OUTPUT_INFO      = $NTSTEP_BETWEEN_OUTPUT_INFO" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# interval in time steps for temporary writing of seismograms" >> DATA/Par_file_$name
+echo "NTSTEP_BETWEEN_OUTPUT_SEISMOS   = $NTSTEP_BETWEEN_OUTPUT_SEISMOS" >> DATA/Par_file_$name
+echo "NTSTEP_BETWEEN_READ_ADJSRC      = $NTSTEP_BETWEEN_READ_ADJSRC" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# output format for the seismograms (one can use either or all of the three formats)" >> DATA/Par_file_$name
+echo "OUTPUT_SEISMOS_ASCII_TEXT       = $OUTPUT_SEISMOS_ASCII_TEXT" >> DATA/Par_file_$name
+echo "OUTPUT_SEISMOS_SAC_ALPHANUM     = $OUTPUT_SEISMOS_SAC_ALPHANUM" >> DATA/Par_file_$name
+echo "OUTPUT_SEISMOS_SAC_BINARY       = $OUTPUT_SEISMOS_SAC_BINARY" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# rotate seismograms to Radial-Transverse-Z or use default North-East-Z reference frame" >> DATA/Par_file_$name
+echo "ROTATE_SEISMOGRAMS_RT           = $ROTATE_SEISMOGRAMS_RT" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# decide if master process writes all the seismograms or if all processes do it in parallel" >> DATA/Par_file_$name
+echo "WRITE_SEISMOGRAMS_BY_MASTER     = $WRITE_SEISMOGRAMS_BY_MASTER" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# save all seismograms in one large combined file instead of one file per seismogram" >> DATA/Par_file_$name
+echo "# to avoid overloading shared non-local file systems such as GPFS for instance" >> DATA/Par_file_$name
+echo "SAVE_ALL_SEISMOS_IN_ONE_FILE    = $SAVE_ALL_SEISMOS_IN_ONE_FILE" >> DATA/Par_file_$name
+echo "USE_BINARY_FOR_LARGE_FILE       = $USE_BINARY_FOR_LARGE_FILE" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# flag to impose receivers at the surface or allow them to be buried" >> DATA/Par_file_$name
+echo "RECEIVERS_CAN_BE_BURIED         = $RECEIVERS_CAN_BE_BURIED" >> DATA/Par_file_$name
+echo "" >> DATA/Par_file_$name
+echo "# print source time function" >> DATA/Par_file_$name
+echo "PRINT_SOURCE_TIME_FUNCTION      = $PRINT_SOURCE_TIME_FUNCTION" >> DATA/Par_file_$name
+echo ""  >> DATA/Par_file_$name
 
-recode UTF-8..ASCII INPUT_FILES/Par_file_$name
+recode UTF-8..ASCII DATA/Par_file_$name
 
 echo ""
 echo "*** Please check new Par_file! ***"
@@ -551,7 +551,7 @@ read -n 1 -p "Hit any key to continue! " dummy
 
 echo ""
 
-more INPUT_FILES/Par_file_$name
+more DATA/Par_file_$name
 
 flag=n
 
@@ -561,10 +561,10 @@ read -p "Par_file ok? [y] " flag_check
 
 if [ $flag == y ]
 then
-cp INPUT_FILES/Par_file_$name INPUT_FILES/Par_file
+cp DATA/Par_file_$name DATA/Par_file
 echo ""
 echo ""
-echo "*** New Par_file created and copied to INPUT_FILES/Par_file! ***"
+echo "*** New Par_file created and copied to DATA/Par_file! ***"
 echo ""
 return 0
 else
@@ -572,10 +572,10 @@ echo ""
 echo "*** Please edit and correct Par_file!     ***"
 read -p "*** Please enter the editor command to use! " edit_cmd
 echo ""
-$edit_cmd INPUT_FILES/Par_file_$name
-cp INPUT_FILES/Par_file_$name INPUT_FILES/Par_file
+$edit_cmd DATA/Par_file_$name
+cp DATA/Par_file_$name DATA/Par_file
 echo ""
-echo "*** New Par_file created and copied to INPUT_FILES/Par_file! ***"
+echo "*** New Par_file created and copied to DATA/Par_file! ***"
 echo ""
 return 0
 fi

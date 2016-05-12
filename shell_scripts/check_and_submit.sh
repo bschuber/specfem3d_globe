@@ -38,7 +38,7 @@ case $job in
 		;;
 esac
 
-I_DIR=INPUT_FILES
+I_DIR=DATA
 
 stat=0
 
@@ -85,12 +85,12 @@ LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
 #else
 
 	NCMT=0
-	for CMTs in INPUT_FILES/CMTSOLUTION_*
+	for CMTs in DATA/CMTSOLUTION_*
 	do
 		NCMT=$(($NCMT+1))
 		CMTSOLUTION=`basename $CMTs`
 
-		hdur=`sed -n 4p INPUT_FILES/$CMTSOLUTION | awk '{print $3}'`
+		hdur=`sed -n 4p DATA/$CMTSOLUTION | awk '{print $3}'`
 
 		t=(`echo "$hdur == 0.0" | bc -l`)
 
@@ -98,7 +98,7 @@ LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
 		then
 
 			flag_check=
-        		read -p "Is the value of hdur=$hdur in INPUT_FILES/CMTSOLUTION ok? [y] " flag_check
+        		read -p "Is the value of hdur=$hdur in DATA/CMTSOLUTION ok? [y] " flag_check
     			flag=$flag_check
     			case $flag_check in '') flag=y; ;; esac
 
@@ -106,7 +106,7 @@ LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
 	  		then 
         			read -p " Please give new value for hdur! [0.0000] " hdur_new
     				case $hdur_new in '') hdur_new='0.0000'; ;; esac
-				vi -e -s -c "4s/:.*/:   $hdur_new/" -c 'x' INPUT_FILES/$CMTSOLUTION
+				vi -e -s -c "4s/:.*/:   $hdur_new/" -c 'x' DATA/$CMTSOLUTION
 			fi
 		fi
 
@@ -135,7 +135,7 @@ LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
 	#then
 		if [ $NCMT -eq 1 ]
 		then
-			cp INPUT_FILES/$CMTSOLUTION INPUT_FILES/CMTSOLUTION 
+			cp DATA/$CMTSOLUTION DATA/CMTSOLUTION 
 
 			rm OUTPUT_FILES/seismograms
 			ln -sv seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
@@ -257,23 +257,23 @@ then
 	grep -A 3 -B 3  'Maybe better change half duration to 0.0' check_input.log
 
 	flag_check=
-        read -p "Is the value of hdur in INPUT_FILES/CMTSOLUTION ok? [y] " flag_check
+        read -p "Is the value of hdur in DATA/CMTSOLUTION ok? [y] " flag_check
     	flag=$flag_check
     	case $flag_check in '') flag=y; ;; esac
 
 	if [ $flag == y ]
 	then
 		echo ""
-		echo "*** Leaving hdur as is in INPUT_FILES/CMTSOLUTION! ***"
+		echo "*** Leaving hdur as is in DATA/CMTSOLUTION! ***"
 		echo ""
 	else
 		echo ""
-		echo "*** Please edit and correct INPUT_FILES/CMTSOLUTION!     ***"
+		echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
 		read -p "*** Please enter the editor command to use! " edit_cmd
 		echo ""
-		$edit_cmd INPUT_FILES/CMTSOLUTION
+		$edit_cmd DATA/CMTSOLUTION
 		echo ""
-		hdur=`grep 'half duration:' INPUT_FILES/CMTSOLUTION`
+		hdur=`grep 'half duration:' DATA/CMTSOLUTION`
 		echo "*** New value of $hdur! ***"
 		echo ""
 	fi

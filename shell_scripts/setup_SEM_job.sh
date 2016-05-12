@@ -26,7 +26,7 @@ create_Par_file_type=$5
 
 jobfile=job_run_SEM3D
 
-I_DIR=INPUT_FILES
+I_DIR=DATA
 
 read -p " Please specify, which version of MPI should be used [$MPI_VERSION] " MPI_VERSION_IN
 case $MPI_VERSION_IN in '') MPI_VERSION_IN=$MPI_VERSION; esac
@@ -55,7 +55,7 @@ then
   ln -s $SEM_HOME/DATA $SETUP_DIR/$dir/DATA
 
   rm -Rf $SETUP_DIR/$dir/.svn
-  rm -Rf $SETUP_DIR/$dir/INPUT_FILES/.svn
+  rm -Rf $SETUP_DIR/$dir/DATA/.svn
   rm -Rf $SETUP_DIR/$dir/OUTPUT_FILES/.svn
   rm -Rf $SETUP_DIR/$dir/Visualization/.svn
 
@@ -87,9 +87,9 @@ NCMT=1
 while [ $get_src == 'y' ]
 do
 
-	#NCMT=$(($NCMT+1)) # now we check how many CMTSOLUTION files do already exist in INPUT_FILES/
+	#NCMT=$(($NCMT+1)) # now we check how many CMTSOLUTION files do already exist in DATA/
 	$SEM_HOME/shell_scripts/get_CMTSOLUTION.sh $dir $NCMT # multiple source in one run
-	NCMT=`ls INPUT_FILES/CMTSOLUTION* | wc -l`
+	NCMT=`ls DATA/CMTSOLUTION* | wc -l`
 
   read -p ' Do you want to add another source? [y]/n ' get_src
         case $get_src in '') get_src='y'; esac
@@ -103,22 +103,22 @@ read -p ' Do you want to set the half duration of all sources to 0.0? [y]/n ' se
 if [ $set_hdur = y ]
 then
 
-	for icmt in INPUT_FILES/CMTSOLUTION*
+	for icmt in DATA/CMTSOLUTION*
 	do
 
 		vi -e -s -c '4s/[1-9]/0/g' -c 'x' $icmt
 
 	done
 
-	grep 'half duration' INPUT_FILES/CMTSOLUTION*
+	grep 'half duration' DATA/CMTSOLUTION*
 
 fi
 
 $SEM_HOME/shell_scripts/get_STATIONS.sh $dir
 
-LOCAL_PATH=`grep LOCAL_PATH INPUT_FILES/Par_file | sed 's/.*= //'`
+LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
 
-CMTSOLUTION=`basename $(ls INPUT_FILES/CMTSOLUTION_* | sed -n 1p)`
+CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
 
 test -d $LOCAL_PATH
 if [ $? != 0 ]; then mkdir $LOCAL_PATH; fi
@@ -135,7 +135,7 @@ case $job_type in
         #np=(`grep NPROC_XI $I_DIR/Par_file`)
         #nproc=$[${np[2]}*${np[2]}*${NCHUNKS[2]}]
 	# Now conform with calculation in create_batch_script.sh
-	#nproc=`awk '/^NCHUNKS/ || /^NPROC/ {print $3}' INPUT_FILES/Par_file |
+	#nproc=`awk '/^NCHUNKS/ || /^NPROC/ {print $3}' DATA/Par_file |
 	#	awk 'BEGIN {tmp=1}; {tmp=tmp*$1}; END {print tmp}'`
 	nproc=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
 

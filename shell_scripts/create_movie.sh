@@ -14,7 +14,7 @@ read -p ' Please specify region [0,1,2,3]. 0 means all (1-3)  ' region
 
 read -p ' Please specify if wavefield should be normalized [y/n]  ' norm
 
-NTSTEP_BETWEEN_FRAMES=(`grep NTSTEP_BETWEEN_FRAMES INPUT_FILES/Par_file`)
+NTSTEP_BETWEEN_FRAMES=(`grep NTSTEP_BETWEEN_FRAMES DATA/Par_file`)
 NTBF=${NTSTEP_BETWEEN_FRAMES[2]}
 
 case $region in 

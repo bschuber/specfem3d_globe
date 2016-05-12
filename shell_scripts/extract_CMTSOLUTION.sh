@@ -90,16 +90,16 @@ read -p ' Please specify another name for the chosen CMTSOLUTION   ' cmt_name
 fi
 
 
-cp CMT_tmp/CMTSOLUTION_$ev_nr INPUT_FILES/CMTSOLUTION_$cmt_name
-cp INPUT_FILES/CMTSOLUTION_$cmt_name INPUT_FILES/CMTSOLUTION
-cp INPUT_FILES/CMTSOLUTION_$cmt_name $SEM_HOME/DATA_SEMCM/CMT_DATABASE
+cp CMT_tmp/CMTSOLUTION_$ev_nr DATA/CMTSOLUTION_$cmt_name
+cp DATA/CMTSOLUTION_$cmt_name DATA/CMTSOLUTION
+cp DATA/CMTSOLUTION_$cmt_name $SEM_HOME/DATA_SEMCM/CMT_DATABASE
 
 svn add $SEM_HOME/DATA_SEMCM/CMT_DATABASE/CMTSOLUTION_$cmt_name
 
 echo ''
 echo ' *** Created CMTSOLUTION_'$cmt_name' in '$SEM_HOME'/DATA_SEMCM/CMT_DATABASE *** '
 echo ''
-echo ' *** and copied it to INPUT_FILES/CMTSOLUTION!                         *** '
+echo ' *** and copied it to DATA/CMTSOLUTION!                         *** '
 
 rm -R CMT_tmp
 

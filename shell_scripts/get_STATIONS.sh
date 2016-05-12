@@ -50,11 +50,11 @@ read -p '   Choose one of the files by corresponding number, otherwise hit retur
 
 if [ $copy == y ]
 then
-cp $STATIONS_dir${afiles[ $STATIONS_NR ]} INPUT_FILES
-cp INPUT_FILES/${afiles[ $STATIONS_NR ]} INPUT_FILES/STATIONS
+cp $STATIONS_dir${afiles[ $STATIONS_NR ]} DATA
+cp DATA/${afiles[ $STATIONS_NR ]} DATA/STATIONS
 
 echo ''
-echo ' *** Copied '${afiles[ $STATIONS_NR ]}' to INPUT_FILES *** '
+echo ' *** Copied '${afiles[ $STATIONS_NR ]}' to DATA *** '
 
 fi
 

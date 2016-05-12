@@ -97,18 +97,18 @@ if [ $cp_all == y ]
 then
 	for af in ${afiles[@]}
 	do
-		cp $CMT_dir`basename ${af}` INPUT_FILES/
+		cp $CMT_dir`basename ${af}` DATA/
 
 		counter=$[$counter+1];
 
 		#if [ $NCMT -eq 1 ] && [ $af_counter -eq 1 ]
 		#then
-		#	cp INPUT_FILES/`basename ${afiles[ $CMT_NR ]}` INPUT_FILES/CMTSOLUTION
+		#	cp DATA/`basename ${afiles[ $CMT_NR ]}` DATA/CMTSOLUTION
 		#fi
 
 
 		echo ''
-		echo ' *** Copied '${af}' to INPUT_FILES/ *** '
+		echo ' *** Copied '${af}' to DATA/ *** '
 
 	done
 
@@ -119,15 +119,15 @@ fi
 
 if [ $copy == y ]
 then
-cp $CMT_dir`basename ${afiles[ $CMT_NR ]}` INPUT_FILES
+cp $CMT_dir`basename ${afiles[ $CMT_NR ]}` DATA
 
 #if [ $NCMT -eq 1 ]
 #then
-#	cp INPUT_FILES/`basename ${afiles[ $CMT_NR ]}` INPUT_FILES/CMTSOLUTION
+#	cp DATA/`basename ${afiles[ $CMT_NR ]}` DATA/CMTSOLUTION
 #fi
 
 echo ''
-echo ' *** Copied '${afiles[ $CMT_NR ]}' to INPUT_FILES/CMTSOLUTION *** '
+echo ' *** Copied '${afiles[ $CMT_NR ]}' to DATA/CMTSOLUTION *** '
 
 search=n
 
@@ -255,11 +255,11 @@ echo ''
 if [ $flag != y ]
 then
 
-mv INPUT_FILES/CMTSOLUTION tmp.txt
+mv DATA/CMTSOLUTION tmp.txt
 
-sed -n 1,3p tmp.txt > INPUT_FILES/CMTSOLUTION
-echo 'half duration:   0.0' >> INPUT_FILES/CMTSOLUTION
-sed -n 5,13p tmp.txt >> INPUT_FILES/CMTSOLUTION
+sed -n 1,3p tmp.txt > DATA/CMTSOLUTION
+echo 'half duration:   0.0' >> DATA/CMTSOLUTION
+sed -n 5,13p tmp.txt >> DATA/CMTSOLUTION
 
 rm tmp.txt
 
@@ -267,7 +267,7 @@ echo ''
 echo ' *** A half duration of 0.0 seconds is used --> Delta Peak! *** '
 
 else
-tmp=(`grep 'half duration' INPUT_FILES/CMTSOLUTION`)
+tmp=(`grep 'half duration' DATA/CMTSOLUTION`)
 
 echo ''
 echo ' *** A half duration of '${tmp[2]}' seconds is used! *** '
