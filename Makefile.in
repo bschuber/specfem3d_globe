@@ -272,6 +272,7 @@ OUTPUT = $B/OUTPUT_FILES
 SUBDIRS = \
 	shared \
 	create_header_file \
+	SEMCM \
 	meshfem3D \
 	specfem3D \
 	auxiliaries \
