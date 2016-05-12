@@ -83,6 +83,13 @@
 
     case (REFERENCE_MODEL_SEA1D)
       call model_sea1d_broadcast(myrank,CRUSTAL)
+
+! BS BS MCM begin
+    ! Initialize and broadcast model_MCM in all cases (e.g., 1-D and 3-D)
+    case (REFERENCE_MODEL_MCM)
+      call model_MCM_init_parallel(myrank)
+! BS BS end
+
   end select
 
 
@@ -127,6 +134,12 @@
         ! GAP model
         call model_gapp2_broadcast(myrank)
 
+! BS BS MCM begin
+      case(THREE_D_MODEL_MCM)
+        ! do nothing here
+! BS BS MCM end
+
+
       case default
         call exit_MPI(myrank,'3D model not defined')
 
@@ -168,8 +181,16 @@
     else
       ! sets up attenuation coefficients according to the chosen, "pure" 1D model
       ! (including their 1D-crustal profiles)
+! BS BS MCM begin
+     if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MCM) then
+      call model_attenuation_setup(myrank,REFERENCE_MODEL_PREM,RICB,RCMB, &
+                                   R670,R220,R80,AM_V,AM_S,AS_V,CRUSTAL)
+     else
       call model_attenuation_setup(myrank,REFERENCE_1D_MODEL,RICB,RCMB, &
                                    R670,R220,R80,AM_V,AM_S,AS_V,CRUSTAL)
+     endif ! REFERENCE_MODEL_MCM
+! BS BS MCM end
+
     endif
 
   endif
@@ -320,6 +341,18 @@
       ! SEA1D (by Lebedev & Nolet) - pure isotropic model, used also as background for 3D models
       call model_sea1d(r_prem,rho,vp,vs,Qkappa,Qmu,iregion_code)
 
+! BS BS MCM begin
+    case(REFERENCE_MODEL_MCM)
+      ! As we have to use r_prem instead of r here (r is not passed to this
+      ! routine) we have to also use r_prem in the call to model MCM (3-D) to
+      ! be consistent and to get drho,dvp and dvs correct (see subroutine 
+      ! meshfem3D_models_get3Dmntl_val below
+      call model_MCM_1D_SEM3D(myrank,r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL, &
+                  ONE_CRUST,.true.,RICB,RCMB,RTOPDDOUBLEPRIME, &
+                  R600,R670,R220,R771,R400,R80,RMOHO,RMIDDLE_CRUST,ROCEAN)
+
+! BS BS MCM end
+
     case default
       stop 'unknown 1D reference Earth model in meshfem3D_models_get1D_val()'
 
@@ -421,6 +454,15 @@
     if (r_prem > RCMB/R_EARTH .and. r_prem < RMOHO/R_EARTH) then
       ! GLL point is in mantle region, takes exact location
       r_used = r
+
+! BS BS MCM begin
+      if(THREE_D_MODEL == THREE_D_MODEL_MCM) r_used = r_prem
+      ! As we have to use r_prem instead of r when calculating the 1-D values
+      ! for the MCM (r is not passed to the routine
+      ! meshfem3D_models_get1D_val, see above), we have to also use r_prem here to be
+      ! consistent and to get drho,dvp and dvs correct
+! BS BS MCM end
+
     else ! else if (r_prem >= RMOHO/R_EARTH) then
       if (CRUSTAL) then
         ! GLL point is above moho
@@ -543,6 +585,11 @@
         vsv=vsv*(1.0d0+dvs)
         vsh=vsh*(1.0d0+dvs)
         rho=rho*(1.0d0+drho)
+
+! BS BS MCM begin
+      case(THREE_D_MODEL_MCM) 
+        call model_MCM_SEM3D(xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho)
+! BS BS MCM end
 
       case default
         stop 'unknown 3D Earth model in meshfem3D_models_get3Dmntl_val() '

@@ -431,6 +431,11 @@
     THREE_D_MODEL = THREE_D_MODEL_GAPP2
     TRANSVERSE_ISOTROPY = .true.
 
+! BS BS MCM begin
+  else if(MODEL_ROOT(1:3) == 'MCM') then
+    call set_model_MCM_params_SEM3D(MODEL_ROOT)
+! BS BS MCM end
+
   else
     print *
     print *,'Error model: ',trim(MODEL)
