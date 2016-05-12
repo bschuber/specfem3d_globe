@@ -42,10 +42,10 @@ fi
 if [ $RUN_SOLVER == true ] 
 then
 	k=0
-	for i in INPUT_FILES/CMTSOLUTION_*
+	for i in DATA/CMTSOLUTION_*
 	do
 		k=$(($k+1))
-		cd INPUT_FILES
+		cd DATA
 		rm -f CMTSOLUTION
 		ln -s `basename $i` CMTSOLUTION
 		cd -
@@ -62,7 +62,7 @@ then
 
 		if [ $? -eq 0 ]
 		then
-			mv $i INPUT_FILES/finished_`basename $i`
+			mv $i DATA/finished_`basename $i`
 			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_`printf %02i $k`
 		else
 			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_`printf %02i $k`_crashed
