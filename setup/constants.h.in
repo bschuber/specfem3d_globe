@@ -674,6 +674,7 @@
   integer, parameter :: REFERENCE_MODEL_1DREF = 5
   integer, parameter :: REFERENCE_MODEL_JP1D  = 6
   integer, parameter :: REFERENCE_MODEL_SEA1D = 7
+  integer, parameter :: REFERENCE_MODEL_MCM = 903 ! BS BS MCM
 
 ! define flag for 3D Earth model
   integer, parameter :: THREE_D_MODEL_S20RTS   = 1
@@ -689,6 +690,7 @@
   integer, parameter :: THREE_D_MODEL_S40RTS = 11
   integer, parameter :: THREE_D_MODEL_GAPP2  = 12
   integer, parameter :: THREE_D_MODEL_MANTLE_SH  = 13
+  integer, parameter :: THREE_D_MODEL_MCM = 903 ! BS BS MCM
 
 ! number of standard linear solids for attenuation
   integer, parameter :: N_SLS = 3

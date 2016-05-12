@@ -397,6 +397,8 @@
       stop 'MOVIE_VOLUME_TYPE has to be in range from 1 to 9'
   endif
 
+  if(MOVIE_SURFACE .or. MOVIE_VOLUME) SAVE_MESH_FILES=.true. ! BS BS 
+
   ! noise simulations
   if (NOISE_TOMOGRAPHY /= 0) then
     if ((NOISE_TOMOGRAPHY == 1 .or. NOISE_TOMOGRAPHY == 2) .and. SIMULATION_TYPE /= 1) &

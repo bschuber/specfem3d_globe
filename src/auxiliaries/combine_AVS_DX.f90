@@ -129,6 +129,8 @@
 
   integer proc_p1,proc_p2
 
+  integer NORM ! BS BS for having the option to visualize dvs/dvp without normalization
+
 ! ************** PROGRAM STARTS HERE **************
 
   print *
@@ -199,6 +201,13 @@
     print *
     print *,'enter value of target doubling flag:'
     read(5,*) itarget_doubling
+  elseif (icolor == 5 .or. icolor == 6) then          !  BS BS begin
+    print *                                           !  BS BS
+    print *,'enter value normalization flag:'         !  BS BS
+    print *                                           !  BS BS
+    print *,'1 = normalization is used'               !  BS BS
+    print *,'2 = no normalization'                    !  BS BS
+    read(5,*) NORM                                    !  BS BS end
   endif
 
 ! for oceans only
@@ -736,6 +745,8 @@
 
    if (ISOTROPIC_3D_MANTLE) then
 
+  if (NORM == 1) then ! BS BS
+
 ! compute absolute maximum for dvp
     rnorm_factor = maxval(dabs(dvp(:)))
 
@@ -767,6 +778,8 @@
         dvs(ispec_scale_AVS_DX) = - dabs(xval) ** SCALE_NON_LINEAR
       endif
     enddo
+ 
+  endif ! endif NORM==1 ! BS BS
 
    endif
   endif
