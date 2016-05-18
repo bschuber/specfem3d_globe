@@ -625,11 +625,6 @@
         call model_MCM_SEM3D(xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho)
 ! BS BS MCM end
 
-! BS BS MCM begin
-      case(THREE_D_MODEL_MCM) 
-        call model_MCM_SEM3D(xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho)
-! BS BS MCM end
-
       case default
         stop 'unknown 3D Earth model in meshfem3D_models_get3Dmntl_val() '
 
