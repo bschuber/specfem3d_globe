@@ -73,6 +73,7 @@
 
   ! local parameters
   integer :: iphase,ier
+  integer :: num_elements
 
   ! inverse arrays use 1D indexing for better compiler vectorization
   ! only used for Deville routines and FORCE_VECTORIZATION)
@@ -88,6 +89,23 @@
     use_inversed_arrays = .false.
   endif
 
+  ! uses local array to store all element contributions
+  if (USE_DEVILLE_PRODUCTS_VAL) then
+    ! note: we use allocate for sum_terms arrays rather than defining within subroutine compute_forces_**_Dev() itself
+    !       as it will crash when using OpenMP and operating systems with small stack sizes
+    !       e.g. see http://stackoverflow.com/questions/22649827/illegal-instruction-error-when-running-openmp-in-gfortran-mac
+    allocate(sum_terms_crust_mantle(NDIM,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+             sum_terms_inner_core(NDIM,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE), &
+             sum_terms_outer_core(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE), &
+             stat=ier)
+    if (ier /= 0) stop 'Error allocating sum_terms arrays'
+    sum_terms_crust_mantle(:,:,:,:,:) = 0._CUSTOM_REAL
+    sum_terms_inner_core(:,:,:,:,:) = 0._CUSTOM_REAL
+    sum_terms_outer_core(:,:,:,:) = 0._CUSTOM_REAL
+  endif
+
+  ! inverse table
+  ! this helps to speedup the assembly, especially with OpenMP (or on MIC) threading
   if (use_inversed_arrays) then
     ! allocating arrays
     allocate(ibool_inv_tbl_crust_mantle(NGLLX*NGLLY*NGLLZ*NSPEC_CRUST_MANTLE,2), &
@@ -123,53 +141,51 @@
     phase_iglob_outer_core(:,:) = 0
 
     !---- make inv. table ----------------------
-    !---- crust mantle : outer elements (iphase=1)
-    iphase = 1
-    call make_inv_table(iphase,NGLOB_CRUST_MANTLE,NSPEC_CRUST_MANTLE, &
-                        nspec_outer_crust_mantle,phase_ispec_inner_crust_mantle, &
-                        ibool_crust_mantle,phase_iglob_crust_mantle, &
-                        ibool_inv_tbl_crust_mantle, ibool_inv_st_crust_mantle, &
-                        num_globs_crust_mantle)
+    ! loops over phases
+    ! (1 == outer elements / 2 == inner elements)
+    do iphase = 1,2
+      ! crust mantle
+      if (iphase == 1) then
+        ! outer elements (iphase=1)
+        num_elements = nspec_outer_crust_mantle
+      else
+        ! inner elements (iphase=2)
+        num_elements = nspec_inner_crust_mantle
+      endif
+      call make_inv_table(iphase,NGLOB_CRUST_MANTLE,NSPEC_CRUST_MANTLE, &
+                          num_elements,phase_ispec_inner_crust_mantle, &
+                          ibool_crust_mantle,phase_iglob_crust_mantle, &
+                          ibool_inv_tbl_crust_mantle, ibool_inv_st_crust_mantle, &
+                          num_globs_crust_mantle)
 
-    !---- crust mantle : inner elements (iphase=2)
-    iphase = 2
-    call make_inv_table(iphase,NGLOB_CRUST_MANTLE,NSPEC_CRUST_MANTLE, &
-                        nspec_inner_crust_mantle,phase_ispec_inner_crust_mantle, &
-                        ibool_crust_mantle,phase_iglob_crust_mantle, &
-                        ibool_inv_tbl_crust_mantle, ibool_inv_st_crust_mantle, &
-                        num_globs_crust_mantle)
+      ! inner core
+      if (iphase == 1) then
+        ! outer elements (iphase=1)
+        num_elements = nspec_outer_inner_core
+      else
+        ! inner elements (iphase=2)
+        num_elements = nspec_inner_inner_core
+      endif
+      call make_inv_table(iphase,NGLOB_INNER_CORE,NSPEC_INNER_CORE, &
+                          num_elements,phase_ispec_inner_inner_core, &
+                          ibool_inner_core,phase_iglob_inner_core, &
+                          ibool_inv_tbl_inner_core, ibool_inv_st_inner_core, &
+                          num_globs_inner_core,idoubling_inner_core)
 
-    !---- inner core : outer elements (iphase=1)
-    iphase = 1
-    call make_inv_table(iphase,NGLOB_INNER_CORE,NSPEC_INNER_CORE, &
-                        nspec_outer_inner_core,phase_ispec_inner_inner_core, &
-                        ibool_inner_core,phase_iglob_inner_core, &
-                        ibool_inv_tbl_inner_core, ibool_inv_st_inner_core, &
-                        num_globs_inner_core)
-
-    !---- inner core : inner elements (iphase=2)
-    iphase = 2
-    call make_inv_table(iphase,NGLOB_INNER_CORE,NSPEC_INNER_CORE, &
-                        nspec_inner_inner_core,phase_ispec_inner_inner_core, &
-                        ibool_inner_core,phase_iglob_inner_core, &
-                        ibool_inv_tbl_inner_core, ibool_inv_st_inner_core, &
-                        num_globs_inner_core)
-
-    !---- outer core : outer elements (iphase=1)
-    iphase = 1
-    call make_inv_table(iphase,NGLOB_OUTER_CORE,NSPEC_OUTER_CORE, &
-                        nspec_outer_outer_core,phase_ispec_inner_outer_core, &
-                        ibool_outer_core,phase_iglob_outer_core, &
-                        ibool_inv_tbl_outer_core, ibool_inv_st_outer_core, &
-                        num_globs_outer_core)
-
-    !---- outer core : inner elements (iphase=2)
-    iphase = 2
-    call make_inv_table(iphase,NGLOB_OUTER_CORE,NSPEC_OUTER_CORE, &
-                        nspec_inner_outer_core,phase_ispec_inner_outer_core, &
-                        ibool_outer_core,phase_iglob_outer_core, &
-                        ibool_inv_tbl_outer_core, ibool_inv_st_outer_core, &
-                        num_globs_outer_core)
+      ! outer core
+      if (iphase == 1) then
+        ! outer elements (iphase=1)
+        num_elements = nspec_outer_outer_core
+      else
+        ! inner elements (iphase=2)
+        num_elements = nspec_inner_outer_core
+      endif
+      call make_inv_table(iphase,NGLOB_OUTER_CORE,NSPEC_OUTER_CORE, &
+                          num_elements,phase_ispec_inner_outer_core, &
+                          ibool_outer_core,phase_iglob_outer_core, &
+                          ibool_inv_tbl_outer_core, ibool_inv_st_outer_core, &
+                          num_globs_outer_core)
+    enddo
 
     ! user output
     if (myrank == 0) then
@@ -185,7 +201,7 @@
 
     subroutine make_inv_table(iphase,nglob,nspec, &
                               phase_nspec,phase_ispec,ibool,phase_iglob, &
-                              ibool_inv_tbl,ibool_inv_st,num_globs)
+                              ibool_inv_tbl,ibool_inv_st,num_globs,idoubling)
 
     implicit none
 
@@ -202,6 +218,8 @@
     integer, dimension(:,:),intent(inout) :: ibool_inv_st
     integer, dimension(:),intent(inout) :: num_globs
 
+    integer,dimension(:),optional :: idoubling
+
     ! local parameters
     integer, dimension(:),   allocatable :: ibool_inv_num
     integer, dimension(:,:), allocatable :: ibool_inv_tbl_tmp
@@ -214,9 +232,20 @@
 #else
     integer :: i,j,k
 #endif
+    logical :: is_inner_core
 
     ! tolerance number of shared degrees per node
     integer, parameter :: N_TOL = 20
+
+    ! checks if anything to do (e.g., no outer elements for single process simulations)
+    if (phase_nspec == 0) return
+
+    ! checks if inner core region
+    if (present(idoubling)) then
+      is_inner_core = .true.
+    else
+      is_inner_core = .false.
+    endif
 
     ! allocates temporary arrays
     allocate(ibool_inv_num(nglob),stat=ier)
@@ -226,6 +255,12 @@
     ibool_inv_num(:) = 0
     do ispec_p = 1,phase_nspec
       ispec = phase_ispec(ispec_p,iphase)
+
+      ! exclude fictitious elements in central cube
+      if (is_inner_core) then
+        if (idoubling(ispec) == IFLAG_IN_FICTITIOUS_CUBE) cycle
+      endif
+
       DO_LOOP_IJK
         iglob = ibool(INDEX_IJK,ispec)
         ! increases valence counter
@@ -257,6 +292,11 @@
     ibool_inv_num(:) = 0
     do ispec_p = 1,phase_nspec
       ispec = phase_ispec(ispec_p,iphase)
+
+      ! exclude fictitious elements in central cube
+      if (is_inner_core) then
+        if (idoubling(ispec) == IFLAG_IN_FICTITIOUS_CUBE) cycle
+      endif
 
       DO_LOOP_IJK
 
@@ -349,6 +389,8 @@
 
   use specfem_par
   use specfem_par_crustmantle
+  use specfem_par_innercore
+  use specfem_par_outercore
 
   implicit none
 
@@ -363,11 +405,13 @@
 
   ! fused array only needed for compute forces in crust/mantle (Deville routine)
   if (USE_DEVILLE_PRODUCTS_VAL) then
+
+    ! crust/mantle
     ! allocates fused array
     allocate(deriv_mapping_crust_mantle(9,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
     if (ier /= 0) stop 'Error allocating array deriv_mapping_crust_mantle'
 
-    !---- fused array of mapping matrix ----------------------
+    !---- fused array of mapping matrix
     do ispec = 1,NSPEC_CRUST_MANTLE
 
       DO_LOOP_IJK
@@ -381,6 +425,54 @@
         deriv_mapping_crust_mantle(7,INDEX_IJK,ispec) = gammax_crust_mantle(INDEX_IJK,ispec)
         deriv_mapping_crust_mantle(8,INDEX_IJK,ispec) = gammay_crust_mantle(INDEX_IJK,ispec)
         deriv_mapping_crust_mantle(9,INDEX_IJK,ispec) = gammaz_crust_mantle(INDEX_IJK,ispec)
+
+      ENDDO_LOOP_IJK
+
+    enddo
+
+    ! inner core
+    ! allocates fused array
+    allocate(deriv_mapping_inner_core(9,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE),stat=ier)
+    if (ier /= 0) stop 'Error allocating array deriv_mapping_inner_core'
+
+    !---- fused array of mapping matrix
+    do ispec = 1,NSPEC_INNER_CORE
+
+      DO_LOOP_IJK
+
+        deriv_mapping_inner_core(1,INDEX_IJK,ispec) = xix_inner_core(INDEX_IJK,ispec)
+        deriv_mapping_inner_core(2,INDEX_IJK,ispec) = xiy_inner_core(INDEX_IJK,ispec)
+        deriv_mapping_inner_core(3,INDEX_IJK,ispec) = xiz_inner_core(INDEX_IJK,ispec)
+        deriv_mapping_inner_core(4,INDEX_IJK,ispec) = etax_inner_core(INDEX_IJK,ispec)
+        deriv_mapping_inner_core(5,INDEX_IJK,ispec) = etay_inner_core(INDEX_IJK,ispec)
+        deriv_mapping_inner_core(6,INDEX_IJK,ispec) = etaz_inner_core(INDEX_IJK,ispec)
+        deriv_mapping_inner_core(7,INDEX_IJK,ispec) = gammax_inner_core(INDEX_IJK,ispec)
+        deriv_mapping_inner_core(8,INDEX_IJK,ispec) = gammay_inner_core(INDEX_IJK,ispec)
+        deriv_mapping_inner_core(9,INDEX_IJK,ispec) = gammaz_inner_core(INDEX_IJK,ispec)
+
+      ENDDO_LOOP_IJK
+
+    enddo
+
+    ! outer core
+    ! allocates fused array
+    allocate(deriv_mapping_outer_core(9,NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE),stat=ier)
+    if (ier /= 0) stop 'Error allocating array deriv_mapping_outer_core'
+
+    !---- fused array of mapping matrix
+    do ispec = 1,NSPEC_OUTER_CORE
+
+      DO_LOOP_IJK
+
+        deriv_mapping_outer_core(1,INDEX_IJK,ispec) = xix_outer_core(INDEX_IJK,ispec)
+        deriv_mapping_outer_core(2,INDEX_IJK,ispec) = xiy_outer_core(INDEX_IJK,ispec)
+        deriv_mapping_outer_core(3,INDEX_IJK,ispec) = xiz_outer_core(INDEX_IJK,ispec)
+        deriv_mapping_outer_core(4,INDEX_IJK,ispec) = etax_outer_core(INDEX_IJK,ispec)
+        deriv_mapping_outer_core(5,INDEX_IJK,ispec) = etay_outer_core(INDEX_IJK,ispec)
+        deriv_mapping_outer_core(6,INDEX_IJK,ispec) = etaz_outer_core(INDEX_IJK,ispec)
+        deriv_mapping_outer_core(7,INDEX_IJK,ispec) = gammax_outer_core(INDEX_IJK,ispec)
+        deriv_mapping_outer_core(8,INDEX_IJK,ispec) = gammay_outer_core(INDEX_IJK,ispec)
+        deriv_mapping_outer_core(9,INDEX_IJK,ispec) = gammaz_outer_core(INDEX_IJK,ispec)
 
       ENDDO_LOOP_IJK
 
