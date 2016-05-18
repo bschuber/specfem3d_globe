@@ -193,10 +193,7 @@
   integer, parameter :: ICRUST_CRUST2 = 2
   integer, parameter :: ICRUST_CRUSTMAPS = 3
   integer, parameter :: ICRUST_EPCRUST = 4
-<<<<<<< HEAD
   integer, parameter :: ICRUST_CRUST_SH = 5
-=======
->>>>>>> 349f44c7f557ee9e28fddaad703d7b76f987b8a4
 
 !-------------------------------
 ! crustal model cap smoothing - extension range in degree
@@ -224,11 +221,8 @@
 ! integer, parameter :: ITYPE_CRUSTAL_MODEL = ICRUST_CRUSTMAPS
 !-- uncomment for using EPcrust instead (European regional model)
 ! integer, parameter :: ITYPE_CRUSTAL_MODEL = ICRUST_EPCRUST
-<<<<<<< HEAD
 !-- uncomment for using SHcrust
 ! integer, parameter :: ITYPE_CRUSTAL_MODEL = ICRUST_CRUST_SH
-=======
->>>>>>> 349f44c7f557ee9e28fddaad703d7b76f987b8a4
 
 
 !!-----------------------------------------------------------
