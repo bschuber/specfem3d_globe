@@ -2,15 +2,34 @@
 How to update SEM3D in the SEMCM git repository from SPECFEM3D_GLOBE:
 
   - go to SPECFEM3D_GLOBE git repository on
-    orig=/import/netapp-m-02-terra/bernhard/SPECFEM3D_GLOBE/specfem3d_globe_with_core
+    orig=~/DATA/SPECFEM3D_GLOBE/specfem3d_globe
     cd $orig
-  - rebase the own local work (we should be on the branch core)
-    (git co core)
-    git pull --rebase
-  - There is a shallow single-branch clone of "core" at
+  - We should be on the branch SEM3D (which actually has remote
+    gitlab.lrz.de/bschuberth/SEM3D.git)
+    (git co SEM3D)
+  - First, we pull changes from lrz/SEM3D with:
+    git pull
+  - Then we rebase the own local work onto the latest version of SPECFEM3D_GLOBE
+    git pull --rebase origin devel
+
+  - There is also a (shallow single-branch) clone of "SEM3D" at
     shallow=~/work/Codes/SPECFEM3D_GLOBE/SEM3D
-    - There, we also pull any changes from "core" in $orig by
-      git pull --rebase
+  - There, we also pull from gitlab.lrz.de "SEM3D" and this is the repository from
+    which we can also PUSH to lrz/SEM3D (otherwise, the whole index of
+    SPECFEM3D_GLOBE with ~2 GB will be pushed to gitlab.lrz.de)
+  - The changes introduced by the latest update to SPECFEM3D_GLOBE need to be copied
+    from $orig  branch SEM3D here and then are committed and pushed to gitlab.lrz.de
+    
+
+   In SEMCM, SEM3D is included via git-subtree. To pull or push changes from to
+   SEM3D, use:
+   git subtree pull -P SEM3D git@gitlab.lrz.de:bschuberth/SEM3D.git SEM3D
+   git subtree push -P SEM3D git@gitlab.lrz.de:bschuberth/SEM3D.git SEM3D
+
+
+
+
+Old stuff:
     - pushing to the remote "core" at $orig
       requires that the remote is not checked out. So we do:
       cd $orig
@@ -19,3 +38,5 @@ How to update SEM3D in the SEMCM git repository from SPECFEM3D_GLOBE:
       git push
       cd $orig
       git branch -d tmp
+
+
