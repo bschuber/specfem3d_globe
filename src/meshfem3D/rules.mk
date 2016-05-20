@@ -206,6 +206,7 @@ meshfem3D_SEMCM_OBJECTS = \
   $O/MP_parallel.SEMCMmpi.o \
   $O/model_MCM_params.SEMCM.o \
   $O/model_MCM.SEMCM.o \
+  $O/model_MCM_params_SEM3D.SEMCM.o \
   $O/model_MCM_SEM3D.SEMCM.o \
   $O/model_MCM_parallel.SEMCMmpi.o \
 	$(EMPTY_MACRO)
@@ -256,7 +257,7 @@ endif
 #### rules for executables
 ####
 
-${E}/xmeshfem3D: $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_OBJECTS) # BS BS
+${E}/xmeshfem3D: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_OBJECTS) # BS BS
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 

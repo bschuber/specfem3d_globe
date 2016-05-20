@@ -57,6 +57,16 @@ create_header_file_SHARED_OBJECTS = \
 	$O/save_header_file.shared.o \
 	$(EMPTY_MACRO)
 
+# BS BS MCM These files come from the SEMCM directory
+meshfem3D_SEMCM_OBJECTS = \
+  $O/string_utility.SEMCM.o \
+	$O/kdtree2.SEMCM.o \
+  $O/MP_params.SEMCM.o \
+  $O/model_MCM_params.SEMCM.o \
+  $O/model_MCM_params_SEM3D.SEMCM.o \
+	$(EMPTY_MACRO)
+	# BS BS MCM
+
 #######################################
 
 ####
@@ -106,7 +116,7 @@ endif
 #### rules for executables
 ####
 
-${E}/xcreate_header_file: $(create_header_file_SHARED_OBJECTS) $(create_header_file_OBJECTS)
+${E}/xcreate_header_file: $(create_header_file_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(create_header_file_OBJECTS) # BS BS
 	${FCCOMPILE_CHECK} -o $@ $+
 
 ## uses MPI compiler to link executable instead (useful for cross-compilation)
