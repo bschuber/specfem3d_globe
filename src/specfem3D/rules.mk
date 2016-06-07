@@ -157,6 +157,16 @@ specfem3D_SHARED_OBJECTS = \
 	$O/write_VTK_file.shared.o \
 	$(EMPTY_MACRO)
 
+# BS BS MCM These files come from the SEMCM directory
+specfem3D_SEMCM_OBJECTS = \
+  $O/string_utility.SEMCM.o \
+	$O/kdtree2.SEMCM.o \
+  $O/MP_params.SEMCM.o \
+  $O/model_MCM_params.SEMCM.o \
+  $O/model_MCM_params_SEM3D.SEMCM.o \
+	$(EMPTY_MACRO)
+	# BS BS MCM
+
 ###
 ### GPU
 ###
@@ -263,7 +273,7 @@ endif
 #### rules for executables
 ####
 
-specfem3D_ALL_OBJECTS = $(specfem3D_OBJECTS) $(specfem3D_SHARED_OBJECTS)
+specfem3D_ALL_OBJECTS = $(specfem3D_OBJECTS) $(specfem3D_SEMCM_OBJECTS) $(specfem3D_SHARED_OBJECTS)
 
 ifeq ($(CUDA),yes)
 SPECFEM_LINK_FLAGS = $(LDFLAGS) $(MPILIBS) $(CUDA_LINK) $(LIBS)
