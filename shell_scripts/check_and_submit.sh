@@ -42,19 +42,26 @@ I_DIR=DATA
 
 stat=0
 
-LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
-
-#if ! test -d ${LP[2]}
-#then
-#echo ' Directory "'${LP[2]}'" does not exist! '
-#  read -p ' Do you want to create it?                          [y] ' flag
-#        case $flag in '') flag=y; esac
+#LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
 #
-#  if [ $flag != y ]; then stat=1; 
-#  else 
-  mkdir -p ${LP[2]}
-#  fi
-#fi
+##if ! test -d ${LP[2]}
+##then
+##echo ' Directory "'${LP[2]}'" does not exist! '
+##  read -p ' Do you want to create it?                          [y] ' flag
+##        case $flag in '') flag=y; esac
+##
+##  if [ $flag != y ]; then stat=1; 
+##  else 
+#  mkdir -p ${LP[2]}
+##  fi
+##fi
+
+LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
+LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$dir 
+
+test -d $LOCAL_PATH_LINK
+if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
+ln -sf $LOCAL_PATH_LINK $LOCAL_PATH
 
 #if ! test -d OUTPUT_FILES
 #then

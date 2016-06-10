@@ -38,7 +38,7 @@ NPROC_ETA                       = 12
 #                          to take the 1D crustal model from the
 #                          associated reference model rather than the default 3D crustal model
 # e.g. s20rts_1Dcrust, s362ani_1Dcrust, etc.
-MODEL                           = MCM3D00_MPS11_XPY_QSL8-alpha030-E500_C1D2L_S09-M2 
+MODEL                           = MCM3D00_MPS16_XPY_Elastic_C1D2L_S09-M2 
 
 # parameters describing the Earth model
 OCEANS                          = .false.

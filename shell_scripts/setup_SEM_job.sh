@@ -116,12 +116,16 @@ fi
 
 $SEM_HOME/shell_scripts/get_STATIONS.sh $dir
 
-LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
-
 CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
 
-test -d $LOCAL_PATH
-if [ $? != 0 ]; then mkdir $LOCAL_PATH; fi
+## The checking for LOCAL_PATH is now done in check_and_submit.sh
+#LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
+#LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$dir 
+#
+#test -d $LOCAL_PATH_LINK
+#if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
+#ln -sf $LOCAL_PATH_LINK $LOCAL_PATH
+
 # from now on, we will store the seismograms always locally in OUTPUT_FILES
 # to prevent loosing the results on temporary file systems with watermark deletion 
 test -d OUTPUT_FILES/seismograms_$CMTSOLUTION
