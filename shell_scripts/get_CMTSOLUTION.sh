@@ -4,7 +4,7 @@ search=y
 database=y
 finished=1
 
-CMT_dir=$SEM_HOME/DATA_SEMCM/CMT_DATABASE/
+CMT_dir=$SEM_HOME/DATA/CMT_DATABASE/
 
 echo ''
 echo '            *** GET CMTSOLUTION ***       '

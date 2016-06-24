@@ -3,7 +3,7 @@
 . /etc/profile 
 . /etc/profile.d/modules.sh
 
-source ~/.bashrc
+#source ~/.bashrc
 
 export SEM_BINDIR=./bin/
 export SEM_MESHER=xmeshfem3D
@@ -13,9 +13,9 @@ RUN_SOLVER=false # default
 
 export NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
 
-source $SEMCM_HOME/bash_SETUP/setup_MPI.sh
+source $SEMCM_HOME/bash_SETUP/set_MPIRUN_NPROC.sh
 
-if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep ibm`" || test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep ibm`" ; 
+if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" || test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 
 then
 	COMPILER_USED=INTEL
 else
@@ -24,8 +24,10 @@ fi
 
 if [ $MPI_VERSION != $COMPILER_USED ]
 then
-        make clean
-				make $SEM_MESHER $SEM_SOLVER
+  make clean
+  make $SEM_MESHER $SEM_SOLVER
+else
+  echo "Compiler and MPI version used: $COMPILER_USED"
 fi
 
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
