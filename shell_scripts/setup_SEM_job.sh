@@ -13,10 +13,14 @@ esac
 dir=$1
 job_type=$2
 job=$3
-do_dtam=$4
-create_Par_file_type=$5
+tmp=$4
+tmp2=$5
 #tmp_dir=$4
 #multiple=$4
+
+do_dtam=${tmp:='n'}
+create_Par_file_type=${tmp2:='-s'}
+
 
 #case $tmp_dir in
 #	'') echo 'Please specify a temporary directory in which to run the job!'
@@ -51,8 +55,15 @@ echo '             *** SETUP-SCRIPT for SEM3D jobs ***             '
 if (! test -d $SETUP_DIR/$dir )
 then
   mkdir $SETUP_DIR/$dir
-  cp -RL $SEM_HOME/RUNS/RUN_TEMPLATE/[^D][^A]* $SETUP_DIR/$dir/
-  ln -s $SEM_HOME/DATA $SETUP_DIR/$dir/DATA
+  cp -RL $SEM_HOME/RUNS/RUN_TEMPLATE/* $SETUP_DIR/$dir/
+  
+  for li in $SEM_HOME/DATA/*
+  do
+    if test -L $li
+    then
+      ln -s $li $SETUP_DIR/$dir/DATA/`basename $li`
+    fi
+  done
 
   rm -Rf $SETUP_DIR/$dir/.svn
   rm -Rf $SETUP_DIR/$dir/DATA/.svn

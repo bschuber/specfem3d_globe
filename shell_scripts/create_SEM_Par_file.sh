@@ -13,12 +13,12 @@ esac
 
 name=$1
 
-Pfile_default=DATA/Par_file_default
+Pfile_default=$SEM_HOME/DATA/Par_file_default
 Pfile=DATA/Par_file_$name
 
 # Get the defaults!
 
-shell_scripts/create_SEM_Par_file_defaults.sh $Pfile_default Par_file_defaults_tmp.sh
+$SEM_HOME/shell_scripts/create_SEM_Par_file_defaults.sh $Pfile_default Par_file_defaults_tmp.sh
 
 source Par_file_defaults_tmp.sh
 
