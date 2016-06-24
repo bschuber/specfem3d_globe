@@ -90,11 +90,11 @@ fi
 # Create temporary sed script to modify the default Par_file
 for i in `awk '/=/ && /^[^#]/ {print $1}' DATA/Par_file_default`; 
 do
-  awk '/^'$i'/ {print "s|@'$i'|'`eval echo '$'$i`'|"}' DATA/Par_file_default ;
+  awk '/^'$i'/ {print "/^'$i' / s|@'$i'|'`eval echo '$'$i`'|"}' DATA/Par_file_default ;
 done > tmp.sed
 
 # Create temporary Par_file.in 
-sed  '/^[^#]/ s/\([^ ]*\)\([ ]*\)=.*/\1\2= @\1/' $Pfile_default > $Pfile
+sed  '/^[^#]/ s/\([^ ]*\)\([ ]*\)= [^# ]*/\1\2= @\1/' $Pfile_default > $Pfile
 
 # Modify file with the newly set variables via the sed script
 sed -i -f tmp.sed $Pfile
