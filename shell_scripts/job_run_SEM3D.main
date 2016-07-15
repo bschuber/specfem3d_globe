@@ -11,9 +11,14 @@ export SEM_SOLVER=xspecfem3D
 
 RUN_SOLVER=false # default
 
+# Make sure to unload any python modules
+module unload python
+
+
 export NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
 
 source $SEMCM_HOME/bash_SETUP/set_MPIRUN_NPROC.sh
+
 
 if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" || test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 
 then
@@ -24,8 +29,10 @@ fi
 
 if [ $MPI_VERSION != $COMPILER_USED ]
 then
-  make clean
-  make $SEM_MESHER $SEM_SOLVER
+  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC
+  module list
+  #make clean
+  #make $SEM_MESHER $SEM_SOLVER
 else
   echo "Compiler and MPI version used: $COMPILER_USED"
 fi
