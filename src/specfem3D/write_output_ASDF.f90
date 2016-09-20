@@ -80,7 +80,8 @@
   use specfem_par,only: &
     station_name,network_name, &
     seismo_current, NTSTEP_BETWEEN_OUTPUT_SEISMOS, myrank, &
-    stlat, stlon, stele, stbur
+    stlat, stlon, stele, stbur, &
+    ROTATE_SEISMOGRAMS_RT ! BS BS
 
   use asdf_data,only: asdf_container
 
@@ -93,10 +94,21 @@
 
   ! local Variables
   integer :: length_station_name, length_network_name
-  integer :: ier, i
+  integer :: ier, i, index_increment
+
+
+  ! BS BS: In case that components are rotated to radial and transverse, we need to
+  ! change the way the trace index is incremented below. Otherwise, the code crashes
+  ! in close_asdf_data() when trying to deallocate the records in asdf_container
+  if (ROTATE_SEISMOGRAMS_RT) then
+    index_increment = iorientation - 2
+  else
+    index_increment = iorientation
+  endif
 
   ! trace index
-  i = (irec_local-1)*(3) + (iorientation)
+  !i = (irec_local-1)*(3) + (iorientation)
+  i = (irec_local-1)*(3) + (index_increment)
 
   length_station_name = len_trim(station_name(irec))
   length_network_name = len_trim(network_name(irec))

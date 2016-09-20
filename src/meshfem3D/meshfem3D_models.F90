@@ -354,8 +354,9 @@
       ! routine) we have to also use r_prem in the call to model MCM (3-D) to
       ! be consistent and to get drho,dvp and dvs correct (see subroutine 
       ! meshfem3D_models_get3Dmntl_val below
-      call model_MCM_1D_SEM3D(myrank,r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL, &
-                  ONE_CRUST,.true.,RICB,RCMB,RTOPDDOUBLEPRIME, &
+      call model_MCM_SEM3D(myrank,r_prem,0.d0,0.d0,rho,drhodr,vp,vs,Qkappa,Qmu,.false.,ATTENUATION, & ! second to last parameter is ISOTROPIC_3D_MANTLE (here .false. for 1-D)
+                  idoubling,CRUSTAL,ONE_CRUST,.true., & ! last parameter here is check_doubling_flag
+                  RICB,RCMB,RTOPDDOUBLEPRIME, &
                   R600,R670,R220,R771,R400,R80,RMOHO,RMIDDLE_CRUST,ROCEAN)
 
 ! BS BS MCM end
@@ -622,7 +623,7 @@
 
 ! BS BS MCM begin
       case(THREE_D_MODEL_MCM) 
-        call model_MCM_SEM3D(xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho)
+        call model_MCM_3D_SEM3D(xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho)
 ! BS BS MCM end
 
       case default

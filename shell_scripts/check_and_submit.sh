@@ -1,5 +1,7 @@
 #!/bin/bash
 
+source ~/.bashrc
+
 job=$1
 job_type=$2
 tmp=$3
@@ -42,19 +44,26 @@ I_DIR=DATA
 
 stat=0
 
-LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
-
-#if ! test -d ${LP[2]}
-#then
-#echo ' Directory "'${LP[2]}'" does not exist! '
-#  read -p ' Do you want to create it?                          [y] ' flag
-#        case $flag in '') flag=y; esac
+#LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
 #
-#  if [ $flag != y ]; then stat=1; 
-#  else 
-  mkdir -p ${LP[2]}
-#  fi
-#fi
+##if ! test -d ${LP[2]}
+##then
+##echo ' Directory "'${LP[2]}'" does not exist! '
+##  read -p ' Do you want to create it?                          [y] ' flag
+##        case $flag in '') flag=y; esac
+##
+##  if [ $flag != y ]; then stat=1; 
+##  else 
+#  mkdir -p ${LP[2]}
+##  fi
+##fi
+
+LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
+LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$dir 
+
+test -d $LOCAL_PATH_LINK
+if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
+ln -sf $LOCAL_PATH_LINK $LOCAL_PATH
 
 #if ! test -d OUTPUT_FILES
 #then
@@ -67,6 +76,8 @@ LP=(`grep LOCAL_PATH $I_DIR/Par_file`)
   mkdir -p OUTPUT_FILES
 #  fi
 #fi
+
+mkdir -p log-files
 
 #if [ $ARCH == 'THERA' ]
 #then
@@ -194,8 +205,9 @@ case $job_type in --batch-job) job_type=-b;esac
 
 if [ $do_config == 'y' ]
 then
-	#./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC
-	./my_configure $SEM_FC $SEM_CC $SEM_MPIFC
+	./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC --with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS
+
+	#./my_configure $SEM_FC $SEM_CC $SEM_MPIFC
 fi
 
 if [ $do_compile == 'y' ]
@@ -209,12 +221,36 @@ then
 		exit
 	fi
 
-  make xcheck_input
+   make xcheck_input
   if [ $? -ne 0 ]
   then
 	  echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
 	  echo " *** Unable to compile xcheck_input *** " 
 	  exit
+  fi
+
+else # do_compile == 'n'
+
+  if ! test -x $BINDIR/$executable
+  then
+    make $executable
+ 	  if [ $? -ne 0 ]
+	  then
+		  echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+		  echo " *** Unable to compile $executable *** " 
+		  exit
+	  fi
+  fi
+
+ if ! test -x $BINDIR/xcheck_input
+  then
+    make xcheck_input
+ 	  if [ $? -ne 0 ]
+	  then
+		  echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+		  echo " *** Unable to compile xcheck_input *** " 
+		  exit
+	  fi
   fi
 
 fi
@@ -231,8 +267,13 @@ fi
 #	echo 0               >> in.txt
 #fi
 
-#$BINDIR/xcheck_input < in.txt > check_input.log #2> /dev/null
-$BINDIR/xcheck_input  > check_input.log #2> /dev/null
+if [ $SEM_MACHINE == 'SUPERMUC' ]
+then
+  poe $BINDIR/xcheck_input  > check_input.log 2> /dev/null
+else
+  #$BINDIR/xcheck_input < in.txt > check_input.log #2> /dev/null
+  $BINDIR/xcheck_input  > check_input.log 2> /dev/null
+fi
 
 nproc_check_input=`grep 'MPI processes' check_input.log | awk '{print $3}'`
 
@@ -251,33 +292,67 @@ success=(`grep -o SUCCESFUL check_input.log`)
 #rm in.txt
 
 
-hdur_test=`grep 'Maybe better change half duration to 0.0' check_input.log`
-if [ ! -z "$hdur_test" ]
+## BS BS 13.06.2016: We do not check DATA/CMTSOLUTION in check_input.f90 any more
+## If these tests are necessary, they can be done from within this script
+NLINES_PER_CMTSOLUTION=`grep NLINES_PER_CMTSOLUTION_SOURCE setup/constants.h | sed 's/.* = //'`
+NLINES_CMTSOLUTION=`wc -l DATA/CMTSOLUTION | awk '{print $1}'`
+hdur=`grep 'half duration:' DATA/CMTSOLUTION | awk '{print $3}' | sort -n | head -1`
+
+if [ $NLINES_PER_CMTSOLUTION != $NLINES_CMTSOLUTION ]
 then
-	grep -A 3 -B 3  'Maybe better change half duration to 0.0' check_input.log
-
-	flag_check=
-        read -p "Is the value of hdur in DATA/CMTSOLUTION ok? [y] " flag_check
-    	flag=$flag_check
-    	case $flag_check in '') flag=y; ;; esac
-
-	if [ $flag == y ]
-	then
+  if [ `isequal $hdur 0.0` != 0 ]
+  then
 		echo ""
-		echo "*** Leaving hdur as is in DATA/CMTSOLUTION! ***"
-		echo ""
-	else
-		echo ""
+		echo "*** One t_cmt must be zero, others positive!      ***"
 		echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
 		read -p "*** Please enter the editor command to use! " edit_cmd
 		echo ""
 		$edit_cmd DATA/CMTSOLUTION
-		echo ""
-		hdur=`grep 'half duration:' DATA/CMTSOLUTION`
-		echo "*** New value of $hdur! ***"
-		echo ""
-	fi
+  fi
+else
+  if [ `isequal $hdur 0.0` != 0 ]
+  then
+    MOVIE_S=`grep MOVIE_SURFACE DATA/Par_file | awk '{print $3}'`
+    MOVIE_V=`grep MOVIE_VOLUME DATA/Par_file | awk '{print $3}'`
+
+    if [ $MOVIE_S == '.false.' && $MOVIE_V == '.false.' ]
+    then
+
+		  echo ""
+	    echo "*** Half duration is not 0.0, but MOVIE_* = .false."
+	    echo "*** Maybe better change half duration to 0.0    ***"
+    	flag_check=
+            read -p "Is the value of hdur in DATA/CMTSOLUTION ok? [y] " flag_check
+        	flag=$flag_check
+        	case $flag_check in '') flag=y; ;; esac
+    
+    	if [ $flag == y ]
+    	then
+    		echo ""
+    		echo "*** Leaving hdur as is in DATA/CMTSOLUTION! ***"
+    		echo ""
+    	else
+    		echo ""
+    		echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
+    		read -p "*** Please enter the editor command to use! " edit_cmd
+    		echo ""
+    		$edit_cmd DATA/CMTSOLUTION
+    		echo ""
+    		hdur=`grep 'half duration:' DATA/CMTSOLUTION`
+    		echo "*** New value of $hdur! ***"
+    		echo ""
+    	fi
+
+    fi
+  fi
 fi
+
+
+#hdur_test=`grep 'Maybe better change half duration to 0.0' check_input.log`
+#if [ ! -z "$hdur_test" ]
+#then
+#	grep -A 3 -B 3  'Maybe better change half duration to 0.0' check_input.log
+#fi
 
 
   #NCHUNKS=(`grep NCHUNKS $I_DIR/Par_file`)
@@ -321,7 +396,7 @@ fi
 
         # check_batch_script
 
-	echo Here 1
+	#echo Here 1
 
 	if [ $SEM_MACHINE = SUPERMUC ]
 	then
@@ -364,8 +439,9 @@ fi
 		if [ $do_compile == 'y' ]
 		then
       make clean
-			make xcreate_header_file
-			./xcreate_header_file
+      make xmeshfem3D
+			#make xcreate_header_file
+			#./xcreate_header_file
 			make xspecfem3D
 			if [ $? != 0 ]
 			then
@@ -378,7 +454,21 @@ fi
 				cd $this_path
 				#rm xspecfem3D
 			fi
-		fi # do_compile
+
+    else # do_compile == 'n'
+
+      if ! test -x $BINDIR/xspecfem3D
+      then
+        make xspecfem3D
+ 	      if [ $? -ne 0 ]
+	      then
+		      echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+		      echo " *** Unable to compile xspecfem3D *** " 
+		      exit
+	      fi
+      fi
+
+    fi # do_compile
 	
 #		if ! [ $SEM_MACHINE = SUPERMUC ]
 #		then
@@ -402,7 +492,7 @@ fi
 		submit_cmd=qsub
 	fi
 	
-	echo Here 
+	#echo Here 
 	$submit_cmd $jobfile
 	
 	if [ $? -eq 0 ]

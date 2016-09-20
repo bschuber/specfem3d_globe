@@ -29,6 +29,7 @@
 
 meshfem3D_TARGETS = \
 	$E/xmeshfem3D \
+	$E/xcheck_input \
 	$(EMPTY_MACRO)
 
 meshfem3D_OBJECTS = \
@@ -206,10 +207,15 @@ meshfem3D_SEMCM_OBJECTS = \
   $O/MP_parallel.SEMCMmpi.o \
   $O/model_MCM_params.SEMCM.o \
   $O/model_MCM.SEMCM.o \
+  $O/model_MCM_params_SEM3D.SEMCM.o \
   $O/model_MCM_SEM3D.SEMCM.o \
   $O/model_MCM_parallel.SEMCMmpi.o \
 	$(EMPTY_MACRO)
-	# BS BS MCM
+
+meshfem3D_SEMCM_check_input_OBJECTS = \
+	$O/check_input.SEMCM.o \
+	$(EMPTY_MACRO)
+# BS BS MCM
 
 ###
 ### ADIOS
@@ -256,7 +262,11 @@ endif
 #### rules for executables
 ####
 
-${E}/xmeshfem3D: $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_OBJECTS) # BS BS
+${E}/xmeshfem3D: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_OBJECTS) # BS BS
+## use MPI here
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
+
+${E}/xcheck_input: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_SEMCM_check_input_OBJECTS) $O/lgndr.check.o # BS BS
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 

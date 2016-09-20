@@ -251,7 +251,10 @@ fi
 
 
 echo ''																												>> $JOBFILE 	
-echo 'source $SEMCM_HOME/bash_SETUP/setup_MPI.sh'						  >> $JOBFILE
+echo 'source $SEMCM_HOME/bash_SETUP/setup_MPI.sh $MPI_VERSION' >> $JOBFILE
+
+echo ''																												>> $JOBFILE 	
+echo 'source $SEMCM_HOME/bash_SETUP/setup_ASDF.sh'						>> $JOBFILE
 
 echo ''																												>> $JOBFILE 	
 #echo 'NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`' 			>> $JOBFILE
