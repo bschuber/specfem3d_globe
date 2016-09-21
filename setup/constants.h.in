@@ -312,6 +312,13 @@
 !!
 !!-----------------------------------------------------------
 
+! Courant number for time step suggestion
+! (empirical choice for distorted elements to estimate time step)
+  double precision,parameter :: COURANT_SUGGESTED = 0.55d0
+
+! number of points per minimum wavelength for minimum period estimate
+  integer,parameter :: NPTS_PER_WAVELENGTH = 5
+
 ! the first doubling is implemented right below the Moho
 ! it seems optimal to implement the three other doublings at these depths
 ! in the mantle
@@ -367,7 +374,7 @@
 
   integer, parameter :: ADIOS_BUFFER_SIZE_IN_MB = 200
   character(len=*), parameter :: ADIOS_TRANSPORT_METHOD = "MPI"
-  character(len=*), parameter :: ADIOS_TRANSPORT_METHOD_UNDO_ATT = "POSIX"
+  character(len=*), parameter :: ADIOS_TRANSPORT_METHOD_UNDO_ATT = "MPI"   ! or check with: "POSIX"
   character(len=*), parameter :: ADIOS_METHOD_PARAMS_UNDO_ATT =  ""
 
 !!-----------------------------------------------------------
@@ -394,7 +401,7 @@
 !! new version compatibility
 !!
 !!-----------------------------------------------------------
-! old version 5.1.5 uses full 3d attenuation arrays (set to .true.), custom_real for attenuation arrays (Qmu_store, tau_e_store)
+! old version 5.1.5 uses full 3d attenuation arrays (set to .true.), CUSTOM_REAL for attenuation arrays (Qmu_store, tau_e_store)
 ! new version uses optional full 3d attenuation
   logical, parameter :: USE_OLD_VERSION_5_1_5_FORMAT = .false.
 
@@ -442,6 +449,7 @@
 !! for gravity integrals
 !!
 !!-----------------------------------------------------------
+! (for using gravity integral computations, please make sure you compile with double-precision --enable-double-precision)
 
   logical, parameter :: GRAVITY_INTEGRALS = .false.
 
@@ -491,9 +499,6 @@
 ! how often (every how many spectral elements computed) we print a timestamp to monitor the behavior of the code
   integer, parameter :: NSPEC_DISPLAY_INTERVAL = 100
 
-! for the FORCE_VECTORIZATION 1D version of some loops
-  integer, parameter :: NTOTAL_OBSERVATION = NX_OBSERVATION * NY_OBSERVATION * NCHUNKS_MAX
-
 
 !!-----------------------------------------------------------
 !!
@@ -533,6 +538,8 @@
   logical, parameter :: EXACT_UNDOING_TO_DISK = .false.
   ! ID of the huge file in which we dump all the time steps of the simulation
   integer, parameter :: IFILE_FOR_EXACT_UNDOING = 244
+  ! Number of time steps between dumping the forward run
+  integer, parameter :: NSTEP_FOR_EXACT_UNDOING = 500
 
 !------------------------------------------------------
 !----------- do not modify anything below -------------
@@ -903,14 +910,14 @@
 
 ! coefficients from Table 1, Berland et al. (2006)
   real(kind=CUSTOM_REAL), dimension(NSTAGE), parameter :: ALPHA_LDDRK = &
-    (/0.0_CUSTOM_REAL,-0.737101392796_CUSTOM_REAL, -1.634740794341_CUSTOM_REAL,&
+    (/0.0_CUSTOM_REAL,-0.737101392796_CUSTOM_REAL, -1.634740794341_CUSTOM_REAL, &
       -0.744739003780_CUSTOM_REAL,-1.469897351522_CUSTOM_REAL,-2.813971388035_CUSTOM_REAL/)
 
   real(kind=CUSTOM_REAL), dimension(NSTAGE), parameter :: BETA_LDDRK = &
-    (/0.032918605146_CUSTOM_REAL,0.823256998200_CUSTOM_REAL,0.381530948900_CUSTOM_REAL,&
+    (/0.032918605146_CUSTOM_REAL,0.823256998200_CUSTOM_REAL,0.381530948900_CUSTOM_REAL, &
       0.200092213184_CUSTOM_REAL,1.718581042715_CUSTOM_REAL,0.27_CUSTOM_REAL/)
 
   real(kind=CUSTOM_REAL), dimension(NSTAGE), parameter :: C_LDDRK = &
-    (/0.0_CUSTOM_REAL,0.032918605146_CUSTOM_REAL,0.249351723343_CUSTOM_REAL,&
+    (/0.0_CUSTOM_REAL,0.032918605146_CUSTOM_REAL,0.249351723343_CUSTOM_REAL, &
       0.466911705055_CUSTOM_REAL,0.582030414044_CUSTOM_REAL,0.847252983783_CUSTOM_REAL/)
 

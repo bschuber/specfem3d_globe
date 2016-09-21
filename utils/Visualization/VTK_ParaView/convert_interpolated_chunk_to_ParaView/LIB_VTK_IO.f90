@@ -147,14 +147,14 @@
 !!
 !!\begin{boxred}{Fortran 2003 instructions}
 !!\begin{verbatim}
-!!open(unit       = ...,           &
-!!     file       = ...,           &
-!!     form       = ...,           &
-!!     access     = ...,           &
-!!     action     = ...,           &
-!!     convert    = 'BIG_ENDIAN',  &
-!!     recordtype = 'STREAM',      &
-!!     buffered   = 'YES',         &
+!!open(unit       = ..., &
+!!     file       = ..., &
+!!     form       = ..., &
+!!     access     = ..., &
+!!     action     = ..., &
+!!     convert    = 'BIG_ENDIAN', &
+!!     recordtype = 'STREAM', &
+!!     buffered   = 'YES', &
 !!     iostat     = ...)
 !!\end{verbatim}
 !!\end{boxred}
@@ -286,7 +286,7 @@
 !!errors occur (the error handling is only at its embryonal phase). Therefore the functions calling must be done in the following
 !!way:
 !!
-!!\begin{boxred}{Functions Calling}
+!!\begin{boxred}{functions Calling}
 !!\begin{verbatim}
 !!...
 !!integer(4):: E_IO
@@ -338,7 +338,7 @@ module LIB_VTK_IO
 !!
 !!The functions actually present are:
 !!
-!!\begin{boxred}{Functions for Legacy VTK file format}
+!!\begin{boxred}{functions for Legacy VTK file format}
 !!\begin{enumerate1Red}
 !! \item \MaiuscolettoS{VTK\_INI}
 !! \item \MaiuscolettoS{VTK\_GEO}
@@ -349,7 +349,7 @@ module LIB_VTK_IO
 !!\end{enumerate1Red}
 !!\end{boxred}
 !!
-!!\begin{boxred}{Functions for XML VTK file format}
+!!\begin{boxred}{functions for XML VTK file format}
 !!\begin{enumerate1Red}
 !! \item \MaiuscolettoS{VTK\_INI\_XML}
 !! \item \MaiuscolettoS{VTK\_GEO\_XML}
@@ -530,10 +530,10 @@ contains
   Free_Unit = -1_I4P                                      ! initializing free logic unit
   n1=1_I4P                                                ! initializing counter
   do
-    if ((n1/=5_I4P).and.(n1/=6_I4P).and.(n1/=9_I4P)) then
+    if ((n1 /= 5_I4P) .and. (n1 /= 6_I4P) .and. (n1 /= 9_I4P)) then
       inquire (unit=n1,opened=lopen,iostat=ios)           ! verify logic units
-      if (ios==0_I4P) then
-        if (.not.lopen) then
+      if (ios == 0_I4P) then
+        if (.not. lopen) then
           Free_Unit = n1                                  ! assignment of free logic
           return
         endif
@@ -545,7 +545,7 @@ contains
   !(doc/)codesnippet
   !!GetUnit function is private and cannot be called outside \LIBVTKIO. If you are interested to use it change its scope to public.
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction GetUnit
+  end function GetUnit
 
   function Upper_Case(string)
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -580,7 +580,7 @@ contains
   !!Upper\_Case function is private and cannot be called outside \LIBVTKIO. If you are interested to use it change its scope
   !!to public.
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction Upper_Case
+  end function Upper_Case
 
   !!\chapter{VTK LEGACY functions}
   !!\minitoc
@@ -598,7 +598,7 @@ contains
   character(*), intent(IN):: filename      ! name of file
   character(*), intent(IN):: title         ! title
   character(*), intent(IN):: mesh_topology ! mesh topology
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   !!The VTK\_INI variables have the following meaning:
   !!
   !!\begin{description}
@@ -637,12 +637,12 @@ contains
   select case(trim(Upper_Case(output_format)))
   case('ASCII')
     f_out = f_out_ascii
-    open(unit     = Unit_VTK,       &
+    open(unit     = Unit_VTK, &
          file     = trim(filename), &
-         form     = 'FORMATTED',    &
-         access   = 'SEQUENTIAL',   &
-         action   = 'WRITE',        &
-         buffered = 'YES',          &
+         form     = 'FORMATTED', &
+         access   = 'SEQUENTIAL', &
+         action   = 'WRITE', &
+         buffered = 'YES', &
          iostat   = E_IO)
     ! writing header of file
     write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)'# vtk DataFile Version 3.0'
@@ -651,14 +651,14 @@ contains
     write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)'DATASET '//trim(topology)
   case('BINARY')
     f_out = f_out_binary
-    open(unit       = Unit_VTK,       &
+    open(unit       = Unit_VTK, &
          file       = trim(filename), &
-         form       = 'UNFORMATTED',  &
-         access     = 'SEQUENTIAL',   &
-         action     = 'WRITE',        &
-         convert    = 'BIG_ENDIAN',   &
-         recordtype = 'STREAM',       &
-         buffered   = 'YES',          &
+         form       = 'UNFORMATTED', &
+         access     = 'SEQUENTIAL', &
+         action     = 'WRITE', &
+         convert    = 'BIG_ENDIAN', &
+         recordtype = 'STREAM', &
+         buffered   = 'YES', &
          iostat     = E_IO)
     ! writing header of file
     write(unit=Unit_VTK,iostat=E_IO)'# vtk DataFile Version 3.0'//end_rec
@@ -668,7 +668,7 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_INI
+  end function VTK_INI
 
   !!\section{VTK\_GEO}
   !!
@@ -897,7 +897,7 @@ contains
   !(\doc)skippedblock
   function VTK_GEO_STRP_R8(Nx,Ny,Nz,X0,Y0,Z0,Dx,Dy,Dz) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = STRUCTURED\_POINTS (R8P).
+  !! function for saving mesh; topology = STRUCTURED\_POINTS (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -912,7 +912,7 @@ contains
   real(R8P),    intent(IN):: Dx        ! space step in x direction
   real(R8P),    intent(IN):: Dy        ! space step in y direction
   real(R8P),    intent(IN):: Dz        ! space step in z direction
-  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer  ! buffer string
   !--------------------------------------------------------------------------------------------------------------------------------
 
@@ -932,11 +932,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_STRP_R8
+  end function VTK_GEO_STRP_R8
 
   function VTK_GEO_STRP_R4(Nx,Ny,Nz,X0,Y0,Z0,Dx,Dy,Dz) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = STRUCTURED\_POINTS (R4P).
+  !! function for saving mesh; topology = STRUCTURED\_POINTS (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -951,7 +951,7 @@ contains
   real(R4P),    intent(IN):: Dx        ! space step in x direction
   real(R4P),    intent(IN):: Dy        ! space step in y direction
   real(R4P),    intent(IN):: Dz        ! space step in z direction
-  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer  ! buffer string
   !--------------------------------------------------------------------------------------------------------------------------------
 
@@ -971,11 +971,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_STRP_R4
+  end function VTK_GEO_STRP_R4
 
   function VTK_GEO_STRG_R8(Nx,Ny,Nz,NN,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = STRUCTURED\_GRID (R8P).
+  !! function for saving mesh; topology = STRUCTURED\_GRID (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -988,7 +988,7 @@ contains
   real(R8P),    intent(IN):: X(1:NN)  ! x coordinates
   real(R8P),    intent(IN):: Y(1:NN)  ! y coordinates
   real(R8P),    intent(IN):: Z(1:NN)  ! z coordinates
-  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer ! buffer string
   integer(I4P)::             n1       ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1009,11 +1009,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_STRG_R8
+  end function VTK_GEO_STRG_R8
 
   function VTK_GEO_STRG_R4(Nx,Ny,Nz,NN,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = STRUCTURED\_GRID (R4P).
+  !! function for saving mesh; topology = STRUCTURED\_GRID (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1026,7 +1026,7 @@ contains
   real(R4P),    intent(IN):: X(1:NN)  ! x coordinates
   real(R4P),    intent(IN):: Y(1:NN)  ! y coordinates
   real(R4P),    intent(IN):: Z(1:NN)  ! z coordinates
-  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer ! buffer string
   integer(I4P)::             n1       ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1047,11 +1047,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_STRG_R4
+  end function VTK_GEO_STRG_R4
 
   function VTK_GEO_RECT_R8(Nx,Ny,Nz,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = RECTILINEAR\_GRID (R8P).
+  !! function for saving mesh; topology = RECTILINEAR\_GRID (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1063,7 +1063,7 @@ contains
   real(R8P),    intent(IN):: X(1:Nx)   ! x coordinates
   real(R8P),    intent(IN):: Y(1:Ny)   ! y coordinates
   real(R8P),    intent(IN):: Z(1:Nz)   ! z coordinates
-  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer  ! buffer string
   integer(I4P)::             n1        ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1096,11 +1096,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_RECT_R8
+  end function VTK_GEO_RECT_R8
 
   function VTK_GEO_RECT_R4(Nx,Ny,Nz,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = RECTILINEAR\_GRID (R4P).
+  !! function for saving mesh; topology = RECTILINEAR\_GRID (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1112,7 +1112,7 @@ contains
   real(R4P),    intent(IN):: X(1:Nx)   ! x coordinates
   real(R4P),    intent(IN):: Y(1:Ny)   ! y coordinates
   real(R4P),    intent(IN):: Z(1:Nz)   ! z coordinates
-  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer  ! buffer string
   integer(I4P)::             n1        ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1145,11 +1145,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_RECT_R4
+  end function VTK_GEO_RECT_R4
 
   function VTK_GEO_UNST_R8(NN,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = UNSTRUCTURED\_GRID (R8P).
+  !! function for saving mesh; topology = UNSTRUCTURED\_GRID (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1159,7 +1159,7 @@ contains
   real(R8P),    intent(IN):: X(1:NN)   ! x coordinates of all nodes
   real(R8P),    intent(IN):: Y(1:NN)   ! y coordinates of all nodes
   real(R8P),    intent(IN):: Z(1:NN)   ! z coordinates of all nodes
-  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer  ! buffer string
   integer(I4P)::             n1        ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1177,11 +1177,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_UNST_R8
+  end function VTK_GEO_UNST_R8
 
   function VTK_GEO_UNST_R4(NN,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = UNSTRUCTURED\_GRID (R4P).
+  !! function for saving mesh; topology = UNSTRUCTURED\_GRID (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1191,7 +1191,7 @@ contains
   real(R4P),    intent(IN):: X(1:NN)   ! x coordinates of all nodes
   real(R4P),    intent(IN):: Y(1:NN)   ! y coordinates of all nodes
   real(R4P),    intent(IN):: Z(1:NN)   ! z coordinates of all nodes
-  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer  ! buffer string
   integer(I4P)::             n1        ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1209,7 +1209,7 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_UNST_R4
+  end function VTK_GEO_UNST_R4
   !(doc/)skippedblock
 
   function VTK_CON(NC,connect,cell_type) result(E_IO)
@@ -1224,7 +1224,7 @@ contains
   integer(I4P), intent(IN):: NC              ! number of cells
   integer(I4P), intent(IN):: connect(:)      ! mesh connectivity
   integer(I4P), intent(IN):: cell_type(1:NC) ! VTK cell type
-  integer(I4P)::             E_IO            ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO            ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer        ! buffer string
   integer(I4P)::             ncon            ! dimension of connectivity vector
   !!The VTK\_CON variables have the following meaning:
@@ -1254,22 +1254,22 @@ contains
   !!\begin{boxred}{Connectivity vector example for VTK legacy standard}
   !!\begin{verbatim}
   !!! first cell
-  !!connect(1)  = 8  => number of vertices of 1? cell
-  !!connect(2)  = 0  => identification flag of 1? vertex of 1? cell
-  !!connect(3)  = 1  => identification flag of 2? vertex of 1? cell
-  !!connect(4)  = 2  => identification flag of 3? vertex of 1? cell
-  !!connect(5)  = 3  => identification flag of 4? vertex of 1? cell
-  !!connect(6)  = 4  => identification flag of 5? vertex of 1? cell
-  !!connect(7)  = 5  => identification flag of 6? vertex of 1? cell
-  !!connect(8)  = 6  => identification flag of 7? vertex of 1? cell
-  !!connect(9)  = 7  => identification flag of 8? vertex of 1? cell
+  !!connect(1)  = 8 => number of vertices of 1? cell
+  !!connect(2)  = 0 => identification flag of 1? vertex of 1? cell
+  !!connect(3)  = 1 => identification flag of 2? vertex of 1? cell
+  !!connect(4)  = 2 => identification flag of 3? vertex of 1? cell
+  !!connect(5)  = 3 => identification flag of 4? vertex of 1? cell
+  !!connect(6)  = 4 => identification flag of 5? vertex of 1? cell
+  !!connect(7)  = 5 => identification flag of 6? vertex of 1? cell
+  !!connect(8)  = 6 => identification flag of 7? vertex of 1? cell
+  !!connect(9)  = 7 => identification flag of 8? vertex of 1? cell
   !!! second cell
-  !!connect(10) = 5  => number of vertices of 2? cell
-  !!connect(11) = 0  => identification flag of 1? vertex of 2? cell
-  !!connect(12) = 1  => identification flag of 2? vertex of 2? cell
-  !!connect(13) = 2  => identification flag of 3? vertex of 2? cell
-  !!connect(14) = 3  => identification flag of 4? vertex of 2? cell
-  !!connect(15) = 8  => identification flag of 5? vertex of 2? cell
+  !!connect(10) = 5 => number of vertices of 2? cell
+  !!connect(11) = 0 => identification flag of 1? vertex of 2? cell
+  !!connect(12) = 1 => identification flag of 2? vertex of 2? cell
+  !!connect(13) = 2 => identification flag of 3? vertex of 2? cell
+  !!connect(14) = 3 => identification flag of 4? vertex of 2? cell
+  !!connect(15) = 8 => identification flag of 5? vertex of 2? cell
   !!\end{verbatim}
   !!\end{boxred}
   !!
@@ -1284,8 +1284,8 @@ contains
   !!
   !!\begin{boxred}{Cell-Type vector example for VTK legacy standard}
   !!\begin{verbatim}
-  !!tipo(1) = 12  => VTK hexahedron type of 1? cell
-  !!tipo(2) = 14  => VTK pyramid type of 2? cell
+  !!tipo(1) = 12 => VTK hexahedron type of 1? cell
+  !!tipo(2) = 14 => VTK pyramid type of 2? cell
   !!\end{verbatim}
   !!\end{boxred}
   !!
@@ -1327,7 +1327,7 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_CON
+  end function VTK_CON
 
   function VTK_DAT(NC_NN,var_location) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1340,7 +1340,7 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   integer(I4P), intent(IN):: NC_NN        ! number of cells or nodes of field
   character(*), intent(IN):: var_location ! location of saving variables: cell for cell-centered, node for node-centered
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer     ! buffer string
   !!The VTK\_DAT variables have the following meaning:
   !!
@@ -1388,7 +1388,7 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_DAT
+  end function VTK_DAT
 
   !!\section{VTK\_VAR}
   !!
@@ -1606,7 +1606,7 @@ contains
   !(\doc)skippedblock
   function VTK_VAR_SCAL_R8(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving field of scalar variable (R8P).
+  !! function for saving field of scalar variable (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1615,7 +1615,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of nodes or cells
   character(*), intent(IN):: varname      ! variable name
   real(R8P),    intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   !--------------------------------------------------------------------------------------------------------------------------------
 
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1632,11 +1632,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_SCAL_R8
+  end function VTK_VAR_SCAL_R8
 
   function VTK_VAR_SCAL_R4(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving field of scalar variable (R4P).
+  !! function for saving field of scalar variable (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1645,7 +1645,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of nodes or cells
   character(*), intent(IN):: varname      ! variable name
   real(R4P),    intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   !--------------------------------------------------------------------------------------------------------------------------------
 
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1662,11 +1662,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_SCAL_R4
+  end function VTK_VAR_SCAL_R4
 
   function VTK_VAR_SCAL_I4(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving field of scalar variable (I4P).
+  !! function for saving field of scalar variable (I4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1675,7 +1675,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of nodes or cells
   character(*), intent(IN):: varname      ! variable name
   integer(I4P), intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   !--------------------------------------------------------------------------------------------------------------------------------
 
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1692,11 +1692,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_SCAL_I4
+  end function VTK_VAR_SCAL_I4
 
   function VTK_VAR_VECT_R8(vec_type,NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving field of vectorial variable (R8P).
+  !! function for saving field of vectorial variable (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1708,7 +1708,7 @@ contains
   real(R8P),    intent(IN):: varX(1:NC_NN) ! x component of vector
   real(R8P),    intent(IN):: varY(1:NC_NN) ! y component of vector
   real(R8P),    intent(IN):: varZ(1:NC_NN) ! z component of vector
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   integer(I8P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
 
@@ -1734,11 +1734,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_VECT_R8
+  end function VTK_VAR_VECT_R8
 
   function VTK_VAR_VECT_R4(vec_type,NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving field of vectorial variable (R4P).
+  !! function for saving field of vectorial variable (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1750,7 +1750,7 @@ contains
   real(R4P),    intent(IN):: varX(1:NC_NN) ! x component of vector
   real(R4P),    intent(IN):: varY(1:NC_NN) ! y component of vector
   real(R4P),    intent(IN):: varZ(1:NC_NN) ! z component of vector
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   integer(I8P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
 
@@ -1776,11 +1776,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_VECT_R4
+  end function VTK_VAR_VECT_R4
 
   function VTK_VAR_VECT_I4(NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving field of vectorial variable (I4P).
+  !! function for saving field of vectorial variable (I4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1791,7 +1791,7 @@ contains
   integer(I4P), intent(IN):: varX(1:NC_NN) ! x component of vector
   integer(I4P), intent(IN):: varY(1:NC_NN) ! y component of vector
   integer(I4P), intent(IN):: varZ(1:NC_NN) ! z component of vector
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   integer(I8P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
 
@@ -1807,11 +1807,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_VECT_I4
+  end function VTK_VAR_VECT_I4
 
   function VTK_VAR_TEXT_R8(NC_NN,dimm,varname,textCoo) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving texture variable (R8P).
+  !! function for saving texture variable (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1821,7 +1821,7 @@ contains
   integer(I4P), intent(IN):: dimm                    ! texture dimensions
   character(*), intent(IN):: varname                 ! variable name
   real(R8P),    intent(IN):: textCoo(1:NC_NN,1:dimm) ! texture
-  integer(I4P)::             E_IO                    ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO                    ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer                ! buffer string
   integer(I8P)::             n1,n2                   ! counters
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1841,11 +1841,11 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_TEXT_R8
+  end function VTK_VAR_TEXT_R8
 
   function VTK_VAR_TEXT_R4(NC_NN,dimm,varname,textCoo) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving texture variable (R4P).
+  !! function for saving texture variable (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -1855,7 +1855,7 @@ contains
   integer(I4P), intent(IN):: dimm                    ! texture dimensions
   character(*), intent(IN):: varname                 ! variable name
   real(R4P),    intent(IN):: textCoo(1:NC_NN,1:dimm) ! texture
-  integer(I4P)::             E_IO                    ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO                    ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer                ! buffer string
   integer(I8P)::             n1,n2                   ! counters
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -1875,7 +1875,7 @@ contains
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_TEXT_R4
+  end function VTK_VAR_TEXT_R4
   !(doc/)skippedblock
 
   function VTK_END() result(E_IO)
@@ -1887,7 +1887,7 @@ contains
   implicit none
 
   !--------------------------------------------------------------------------------------------------------------------------------
-  integer(I4P):: E_IO ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P):: E_IO ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   !!The VTK\_END variables have the following meaning:
   !!
   !!\begin{description}
@@ -1909,7 +1909,7 @@ contains
   close(unit=Unit_VTK,iostat=E_IO)
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_END
+  end function VTK_END
 
   !!\chapter{VTK XML functions}
   !!\minitoc
@@ -1924,7 +1924,7 @@ contains
   !!\MaiuscolettoBS{4-byte integer function}: the output of these functions is an integer that is $0$ if the function calling
   !!has been done right while it is $> 0$  if some errors occur. The functions calling is the same as legacy functions:
   !!
-  !!\begin{boxred}{Functions Calling}
+  !!\begin{boxred}{functions Calling}
   !!\begin{verbatim}
   !!...
   !!integer(4):: E_IO
@@ -1950,7 +1950,7 @@ contains
   integer(I4P), intent(IN), optional:: nx1,nx2       ! initial and final nodes of x axis
   integer(I4P), intent(IN), optional:: ny1,ny2       ! initial and final nodes of y axis
   integer(I4P), intent(IN), optional:: nz1,nz2       ! initial and final nodes of z axis
-  integer(I4P)::                       E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::                       E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::              s_buffer      ! buffer string
   !!The VTK\_INI\_XML variables have the following meaning:
   !!
@@ -1983,9 +1983,9 @@ contains
   !!...
   !!...
   !!E_IO = VTK_INI_XML('BINARY','XML_RECT_BINARY.vtr', &
-  !!                   'RectilinearGrid',              &
-  !!                   nx1=nx1,nx2=nx2,                &
-  !!                   ny1=ny1,ny2=ny2,                &
+  !!                   'RectilinearGrid', &
+  !!                   nx1=nx1,nx2=nx2, &
+  !!                   ny1=ny1,ny2=ny2, &
   !!                   nz1=nz1,nz2=nz2)
   !!...
   !!\end{verbatim}
@@ -2001,63 +2001,63 @@ contains
   select case(trim(Upper_Case(output_format)))
   case('ASCII')
     f_out = f_out_ascii
-    open(unit   = Unit_VTK,       &
+    open(unit   = Unit_VTK, &
          file   = trim(filename), &
-         form   = 'FORMATTED',    &
-         access = 'SEQUENTIAL',   &
-         action = 'WRITE',        &
-         buffered   = 'YES',      &
+         form   = 'FORMATTED', &
+         access = 'SEQUENTIAL', &
+         action = 'WRITE', &
+         buffered   = 'YES', &
          iostat = E_IO)
     ! writing header of file
-    write(unit=Unit_VTK,fmt='(A)',                iostat=E_IO)'<?xml version="1.0"?>'
-    write(unit=Unit_VTK,fmt='(A)',                iostat=E_IO)'<VTKFile type="'//trim(topology)//'" version="0.1" byte_order="BigEndian">'
+    write(unit=Unit_VTK,fmt='(A)',                iostat=E_IO)' < ?xml version="1.0"? > '
+    write(unit=Unit_VTK,fmt='(A)',                iostat=E_IO)' < VTKFile type="'//trim(topology)//'" version="0.1" byte_order="BigEndian" > '
     indent = 2
     select case(trim(topology))
     case('RectilinearGrid','StructuredGrid')
-      write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<'//trim(topology)//' WholeExtent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+      write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < '//trim(topology)//' WholeExtent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     case('UnstructuredGrid')
-      write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<'//trim(topology)//'>'
+      write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < '//trim(topology)//' > '
     endselect
     indent = indent + 2
   case('BINARY')
     f_out = f_out_binary
-    open(unit       = Unit_VTK,       &
+    open(unit       = Unit_VTK, &
          file       = trim(filename), &
-         form       = 'UNFORMATTED',  &
-         access     = 'SEQUENTIAL',   &
-         action     = 'WRITE',        &
-         convert    = 'BIG_ENDIAN',   &
-         recordtype = 'STREAM',       &
-         buffered   = 'YES',          &
+         form       = 'UNFORMATTED', &
+         access     = 'SEQUENTIAL', &
+         action     = 'WRITE', &
+         convert    = 'BIG_ENDIAN', &
+         recordtype = 'STREAM', &
+         buffered   = 'YES', &
          iostat     = E_IO)
     ! writing header of file
-    write(unit=Unit_VTK,                     iostat=E_IO)'<?xml version="1.0"?>'//end_rec
-    write(unit=Unit_VTK,                     iostat=E_IO)'<VTKFile type="'//trim(topology)//'" version="0.1" byte_order="BigEndian">'//end_rec
+    write(unit=Unit_VTK,                     iostat=E_IO)' < ?xml version="1.0"? > '//end_rec
+    write(unit=Unit_VTK,                     iostat=E_IO)' < VTKFile type="'//trim(topology)//'" version="0.1" byte_order="BigEndian" > '//end_rec
     indent = 2
     select case(trim(topology))
     case('RectilinearGrid','StructuredGrid')
-      write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<'//trim(topology)//' WholeExtent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+      write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < '//trim(topology)//' WholeExtent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     case('UnstructuredGrid')
-      write(s_buffer,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<'//trim(topology)//'>'
+      write(s_buffer,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < '//trim(topology)//' > '
     endselect
     write(unit=Unit_VTK,                     iostat=E_IO)trim(s_buffer)//end_rec
     indent = indent + 2
     Unit_VTK_Append=GetUnit()
     ! opening the SCRATCH file used for appending raw binary data
     open(unit       = Unit_VTK_Append, &
-         form       = 'UNFORMATTED',   &
-         access     = 'SEQUENTIAL',    &
-         action     = 'WRITE',         &
-         convert    = 'BIG_ENDIAN',    &
-         recordtype = 'STREAM',        &
-         buffered   = 'YES',           &
-         status     = 'SCRATCH',       &
+         form       = 'UNFORMATTED', &
+         access     = 'SEQUENTIAL', &
+         action     = 'WRITE', &
+         convert    = 'BIG_ENDIAN', &
+         recordtype = 'STREAM', &
+         buffered   = 'YES', &
+         status     = 'SCRATCH', &
          iostat     = E_IO)
     ioffset = 0 ! initializing offset puntator
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_INI_XML
+  end function VTK_INI_XML
 
   !!\section{VTK\_GEO\_XML}
   !!
@@ -2119,7 +2119,7 @@ contains
   !!real(4):: X(1:NN),Y(1:NN),Z(1:NN)
   !!...
   !!E_IO = VTK_GEO_XML(nx1,nx2,ny1,ny2,nz1,nz2, &
-  !!                   NN,                      &
+  !!                   NN, &
   !!                   X,Y,Z)
   !!...
   !!\end{verbatim}
@@ -2273,7 +2273,7 @@ contains
   !(\doc)skippedblock
   function VTK_GEO_XML_STRG_R8(nx1,nx2,ny1,ny2,nz1,nz2,NN,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = StructuredGrid (R8P).
+  !! function for saving mesh; topology = StructuredGrid (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -2286,7 +2286,7 @@ contains
   real(R8P),    intent(IN):: X(1:NN)  ! x coordinates
   real(R8P),    intent(IN):: Y(1:NN)  ! y coordinates
   real(R8P),    intent(IN):: Z(1:NN)  ! z coordinates
-  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer ! buffer string
   integer(I4P)::             n1       ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -2294,38 +2294,38 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+    write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<Points>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < Points > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" NumberOfComponents="3" Name="Point" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" NumberOfComponents="3" Name="Point" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FR8P//')',    iostat=E_IO)(X(n1),Y(n1),Z(n1),n1=1,NN)
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
     indent = indent - 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</Points>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /Points > '
   case(f_out_binary)
-    write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+    write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     indent = indent + 2
     write(unit=Unit_VTK,                   iostat=E_IO)trim(s_buffer)//end_rec
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<Points>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < Points > '//end_rec
     indent = indent + 2
     write(s_buffer,fmt='(I8)',             iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" NumberOfComponents="3" Name="Point" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" NumberOfComponents="3" Name="Point" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NN*sizeof(Tipo_R8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,            iostat=E_IO)N_Byte,'R8',3*NN
     write(unit=Unit_VTK_Append,            iostat=E_IO)(X(n1),Y(n1),Z(n1),n1=1,NN)
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     indent = indent - 2
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</Points>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /Points > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_XML_STRG_R8
+  end function VTK_GEO_XML_STRG_R8
 
   function VTK_GEO_XML_STRG_R4(nx1,nx2,ny1,ny2,nz1,nz2,NN,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = StructuredGrid (R4P).
+  !! function for saving mesh; topology = StructuredGrid (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -2338,7 +2338,7 @@ contains
   real(R4P),    intent(IN):: X(1:NN)  ! x coordinates
   real(R4P),    intent(IN):: Y(1:NN)  ! y coordinates
   real(R4P),    intent(IN):: Z(1:NN)  ! z coordinates
-  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer ! buffer string
   integer(I4P)::             n1       ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -2346,38 +2346,38 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+    write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<Points>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < Points > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" NumberOfComponents="3" Name="Point" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" NumberOfComponents="3" Name="Point" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FR4P//')',    iostat=E_IO)(X(n1),Y(n1),Z(n1),n1=1,NN)
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
     indent = indent - 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</Points>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /Points > '
   case(f_out_binary)
-    write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+    write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     indent = indent + 2
     write(unit=Unit_VTK,                   iostat=E_IO)trim(s_buffer)//end_rec
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<Points>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < Points > '//end_rec
     indent = indent + 2
     write(s_buffer,fmt='(I8)',             iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" NumberOfComponents="3" Name="Point" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" NumberOfComponents="3" Name="Point" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NN*sizeof(Tipo_R4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,            iostat=E_IO)N_Byte,'R4',3*NN
     write(unit=Unit_VTK_Append,            iostat=E_IO)(X(n1),Y(n1),Z(n1),n1=1,NN)
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     indent = indent - 2
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</Points>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /Points > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_XML_STRG_R4
+  end function VTK_GEO_XML_STRG_R4
 
   function VTK_GEO_XML_RECT_R8(nx1,nx2,ny1,ny2,nz1,nz2,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = RectilinearGrid (R8P).
+  !! function for saving mesh; topology = RectilinearGrid (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -2389,7 +2389,7 @@ contains
   real(R8P),    intent(IN):: X(nx1:nx2) ! x coordinates
   real(R8P),    intent(IN):: Y(ny1:ny2) ! y coordinates
   real(R8P),    intent(IN):: Z(nz1:nz2) ! z coordinates
-  integer(I4P)::             E_IO       ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO       ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer   ! buffer string
   integer(I4P)::             n1         ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -2397,58 +2397,58 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+    write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<Coordinates>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < Coordinates > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="X" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="X" format="ascii" > '
     write(unit=Unit_VTK,fmt=FR8P,               iostat=E_IO)(X(n1),n1=nx1,nx2)
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</DataArray>'
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="Y" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="Y" format="ascii" > '
     write(unit=Unit_VTK,fmt=FR8P,               iostat=E_IO)(Y(n1),n1=ny1,ny2)
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</DataArray>'
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="Z" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="Z" format="ascii" > '
     write(unit=Unit_VTK,fmt=FR8P,               iostat=E_IO)(Z(n1),n1=nz1,nz2)
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
     indent = indent - 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</Coordinates>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /Coordinates > '
   case(f_out_binary)
-    write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+    write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     indent = indent + 2
     write(unit=Unit_VTK,                   iostat=E_IO)trim(s_buffer)//end_rec
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<Coordinates>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < Coordinates > '//end_rec
     indent = indent + 2
     write(s_buffer,fmt='(I8)',             iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="X" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="X" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = (nx2-nx1+1)*sizeof(Tipo_R8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,            iostat=E_IO)N_Byte,'R8',nx2-nx1+1
     write(unit=Unit_VTK_Append,            iostat=E_IO)(X(n1),n1=nx1,nx2)
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     write(s_buffer,fmt='(I8)',             iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="Y" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="Y" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = (ny2-ny1+1)*sizeof(Tipo_R8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,            iostat=E_IO)N_Byte,'R8',ny2-ny1+1
     write(unit=Unit_VTK_Append,            iostat=E_IO)(Y(n1),n1=ny1,ny2)
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     write(s_buffer,fmt='(I8)',             iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="Z" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="Z" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = (nz2-nz1+1)*sizeof(Tipo_R8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,            iostat=E_IO)N_Byte,'R8',nz2-nz1+1
     write(unit=Unit_VTK_Append,            iostat=E_IO)(Z(n1),n1=nz1,nz2)
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     indent = indent - 2
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</Coordinates>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /Coordinates > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_XML_RECT_R8
+  end function VTK_GEO_XML_RECT_R8
 
   function VTK_GEO_XML_RECT_R4(nx1,nx2,ny1,ny2,nz1,nz2,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = RectilinearGrid (R4P).
+  !! function for saving mesh; topology = RectilinearGrid (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -2460,7 +2460,7 @@ contains
   real(R4P),    intent(IN):: X(nx1:nx2) ! x coordinates
   real(R4P),    intent(IN):: Y(ny1:ny2) ! y coordinates
   real(R4P),    intent(IN):: Z(nz1:nz2) ! z coordinates
-  integer(I4P)::             E_IO       ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO       ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer   ! buffer string
   integer(I4P)::             n1         ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -2468,58 +2468,58 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+    write(unit=Unit_VTK,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<Coordinates>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < Coordinates > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="X" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="X" format="ascii" > '
     write(unit=Unit_VTK,fmt=FR4P,               iostat=E_IO)(X(n1),n1=nx1,nx2)
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</DataArray>'
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="Y" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="Y" format="ascii" > '
     write(unit=Unit_VTK,fmt=FR4P,               iostat=E_IO)(Y(n1),n1=ny1,ny2)
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</DataArray>'
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="Z" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="Z" format="ascii" > '
     write(unit=Unit_VTK,fmt=FR4P,               iostat=E_IO)(Z(n1),n1=nz1,nz2)
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
     indent = indent - 2
-    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//'</Coordinates>'
+    write(unit=Unit_VTK,fmt='(A)',              iostat=E_IO)repeat(' ',indent)//' < /Coordinates > '
   case(f_out_binary)
-    write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'">'
+    write(s_buffer,fmt='(A,6'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece Extent="',nx1,nx2,ny1,ny2,nz1,nz2,'" > '
     indent = indent + 2
     write(unit=Unit_VTK,                   iostat=E_IO)trim(s_buffer)//end_rec
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<Coordinates>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < Coordinates > '//end_rec
     indent = indent + 2
     write(s_buffer,fmt='(I8)',             iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="X" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="X" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = (nx2-nx1+1)*sizeof(Tipo_R4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,            iostat=E_IO)N_Byte,'R4',nx2-nx1+1
     write(unit=Unit_VTK_Append,            iostat=E_IO)(X(n1),n1=nx1,nx2)
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     write(s_buffer,fmt='(I8)',             iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="Y" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="Y" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = (ny2-ny1+1)*sizeof(Tipo_R4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,            iostat=E_IO)N_Byte,'R4',ny2-ny1+1
     write(unit=Unit_VTK_Append,            iostat=E_IO)(Y(n1),n1=ny1,ny2)
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     write(s_buffer,fmt='(I8)',             iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="Z" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="Z" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = (nz2-nz1+1)*sizeof(Tipo_R4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,            iostat=E_IO)N_Byte,'R4',nz2-nz1+1
     write(unit=Unit_VTK_Append,            iostat=E_IO)(Z(n1),n1=nz1,nz2)
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     indent = indent - 2
-    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//'</Coordinates>'//end_rec
+    write(unit=Unit_VTK,                   iostat=E_IO)repeat(' ',indent)//' < /Coordinates > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_XML_RECT_R4
+  end function VTK_GEO_XML_RECT_R4
 
   function VTK_GEO_XML_UNST_R8(NN,NC,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = UnstructuredGrid (R8P).
+  !! function for saving mesh; topology = UnstructuredGrid (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -2530,7 +2530,7 @@ contains
   real(R8P),    intent(IN):: X(1:NN)  ! x coordinates
   real(R8P),    intent(IN):: Y(1:NN)  ! y coordinates
   real(R8P),    intent(IN):: Z(1:NN)  ! z coordinates
-  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer ! buffer string
   integer(I4P)::             n1       ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -2538,38 +2538,38 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A,'//FI4P//',A,'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece NumberOfPoints="',NN,'" NumberOfCells="',NC,'">'
+    write(unit=Unit_VTK,fmt='(A,'//FI4P//',A,'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece NumberOfPoints="',NN,'" NumberOfCells="',NC,'" > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//'<Points>'
+    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//' < Points > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" NumberOfComponents="3" Name="Point" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" NumberOfComponents="3" Name="Point" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FR8P//')',                iostat=E_IO)(X(n1),Y(n1),Z(n1),n1=1,NN)
-    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
     indent = indent - 2
-    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//'</Points>'
+    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//' < /Points > '
   case(f_out_binary)
-    write(s_buffer,fmt='(A,'//FI4P//',A,'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece NumberOfPoints="',NN,'" NumberOfCells="',NC,'">'
+    write(s_buffer,fmt='(A,'//FI4P//',A,'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece NumberOfPoints="',NN,'" NumberOfCells="',NC,'" > '
     indent = indent + 2
     write(unit=Unit_VTK,                               iostat=E_IO)trim(s_buffer)//end_rec
-    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//'<Points>'//end_rec
+    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//' < Points > '//end_rec
     indent = indent + 2
     write(s_buffer,fmt='(I8)',                         iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" NumberOfComponents="3" Name="Point" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" NumberOfComponents="3" Name="Point" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NN*sizeof(Tipo_R8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,                        iostat=E_IO)N_Byte,'R8',3*NN
     write(unit=Unit_VTK_Append,                        iostat=E_IO)(X(n1),Y(n1),Z(n1),n1=1,NN)
-    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     indent = indent - 2
-    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//'</Points>'//end_rec
+    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//' < /Points > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_XML_UNST_R8
+  end function VTK_GEO_XML_UNST_R8
 
   function VTK_GEO_XML_UNST_R4(NN,NC,X,Y,Z) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving mesh; topology = UnstructuredGrid (R4P).
+  !! function for saving mesh; topology = UnstructuredGrid (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -2580,7 +2580,7 @@ contains
   real(R4P),    intent(IN):: X(1:NN)  ! x coordinates
   real(R4P),    intent(IN):: Y(1:NN)  ! y coordinates
   real(R4P),    intent(IN):: Z(1:NN)  ! z coordinates
-  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO     ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer ! buffer string
   integer(I4P)::             n1       ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -2588,57 +2588,57 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A,'//FI4P//',A,'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece NumberOfPoints="',NN,'" NumberOfCells="',NC,'">'
+    write(unit=Unit_VTK,fmt='(A,'//FI4P//',A,'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece NumberOfPoints="',NN,'" NumberOfCells="',NC,'" > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//'<Points>'
+    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//' < Points > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" NumberOfComponents="3" Name="Point" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" NumberOfComponents="3" Name="Point" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FR4P//')',                iostat=E_IO)(X(n1),Y(n1),Z(n1),n1=1,NN)
-    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
     indent = indent - 2
-    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//'</Points>'
+    write(unit=Unit_VTK,fmt='(A)',                          iostat=E_IO)repeat(' ',indent)//' < /Points > '
   case(f_out_binary)
-    write(s_buffer,fmt='(A,'//FI4P//',A,'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//'<Piece NumberOfPoints="',NN,'" NumberOfCells="',NC,'">'
+    write(s_buffer,fmt='(A,'//FI4P//',A,'//FI4P//',A)',iostat=E_IO)repeat(' ',indent)//' < Piece NumberOfPoints="',NN,'" NumberOfCells="',NC,'" > '
     indent = indent + 2
     write(unit=Unit_VTK,                               iostat=E_IO)trim(s_buffer)//end_rec
-    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//'<Points>'//end_rec
+    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//' < Points > '//end_rec
     indent = indent + 2
     write(s_buffer,fmt='(I8)',                         iostat=E_IO)ioffset
-    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" NumberOfComponents="3" Name="Point" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" NumberOfComponents="3" Name="Point" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NN*sizeof(Tipo_R4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,                        iostat=E_IO)N_Byte,'R4',3*NN
     write(unit=Unit_VTK_Append,                        iostat=E_IO)(X(n1),Y(n1),Z(n1),n1=1,NN)
-    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     indent = indent - 2
-    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//'</Points>'//end_rec
+    write(unit=Unit_VTK,                               iostat=E_IO)repeat(' ',indent)//' < /Points > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_XML_UNST_R4
+  end function VTK_GEO_XML_UNST_R4
 
   function VTK_GEO_XML_CLOSEP() result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for closing mesh block data.
+  !! function for closing mesh block data.
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
 
   !--------------------------------------------------------------------------------------------------------------------------------
-  integer(I4P):: E_IO ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P):: E_IO ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   !--------------------------------------------------------------------------------------------------------------------------------
 
   !--------------------------------------------------------------------------------------------------------------------------------
   indent = indent - 2
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</Piece>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /Piece > '
   case(f_out_binary)
-    write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//'</Piece>'//end_rec
+    write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//' < /Piece > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_GEO_XML_CLOSEP
+  end function VTK_GEO_XML_CLOSEP
   !(doc/)skippedblock
 
   function VTK_CON_XML(NC,connect,offset,cell_type) result(E_IO)
@@ -2653,7 +2653,7 @@ contains
   integer(I4P), intent(IN):: connect(:)      ! mesh connectivity
   integer(I4P), intent(IN):: offset(1:NC)    ! cell offset
   integer(I1P), intent(IN):: cell_type(1:NC) ! VTK cell type
-  integer(I4P)::             E_IO            ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO            ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer        ! buffer string
   integer(I4P)::             n1              ! counter
   !!The VTK\_CON\_XML variables have the following meaning:
@@ -2686,20 +2686,20 @@ contains
   !!\begin{boxred}{Connectivity vector example for VTK XML standard}
   !!\begin{verbatim}
   !!! first cell
-  !!connect(1)  = 0  => identification flag of 1? vertex of 1? cell
-  !!connect(2)  = 1  => identification flag of 2? vertex of 1? cell
-  !!connect(3)  = 2  => identification flag of 3? vertex of 1? cell
-  !!connect(4)  = 3  => identification flag of 4? vertex of 1? cell
-  !!connect(5)  = 4  => identification flag of 5? vertex of 1? cell
-  !!connect(6)  = 5  => identification flag of 6? vertex of 1? cell
-  !!connect(7)  = 6  => identification flag of 7? vertex of 1? cell
-  !!connect(8)  = 7  => identification flag of 8? vertex of 1? cell
+  !!connect(1)  = 0 => identification flag of 1? vertex of 1? cell
+  !!connect(2)  = 1 => identification flag of 2? vertex of 1? cell
+  !!connect(3)  = 2 => identification flag of 3? vertex of 1? cell
+  !!connect(4)  = 3 => identification flag of 4? vertex of 1? cell
+  !!connect(5)  = 4 => identification flag of 5? vertex of 1? cell
+  !!connect(6)  = 5 => identification flag of 6? vertex of 1? cell
+  !!connect(7)  = 6 => identification flag of 7? vertex of 1? cell
+  !!connect(8)  = 7 => identification flag of 8? vertex of 1? cell
   !!! second cell
-  !!connect(9)  = 0  => identification flag of 1? vertex of 2? cell
-  !!connect(10) = 1  => identification flag of 2? vertex of 2? cell
-  !!connect(11) = 2  => identification flag of 3? vertex of 2? cell
-  !!connect(12) = 3  => identification flag of 4? vertex of 2? cell
-  !!connect(13) = 8  => identification flag of 5? vertex of 2? cell
+  !!connect(9)  = 0 => identification flag of 1? vertex of 2? cell
+  !!connect(10) = 1 => identification flag of 2? vertex of 2? cell
+  !!connect(11) = 2 => identification flag of 3? vertex of 2? cell
+  !!connect(12) = 3 => identification flag of 4? vertex of 2? cell
+  !!connect(13) = 8 => identification flag of 5? vertex of 2? cell
   !!\end{verbatim}
   !!\end{boxred}
   !!
@@ -2710,7 +2710,7 @@ contains
   !!\begin{boxred}{Offset vector example for VTK XML standard}
   !!\begin{verbatim}
   !!! first cell
-  !!offset(1) = 8  => summ of nodes of 1? cell
+  !!offset(1) = 8 => summ of nodes of 1? cell
   !!! second cell
   !!offset(2) = 13 => summ of nodes of 1? and 2? cells
   !!\end{verbatim}
@@ -2735,8 +2735,8 @@ contains
   !!
   !!\begin{boxred}{Cell-Type vector example for VTK legacy standard}
   !!\begin{verbatim}
-  !!tipo(1) = 12  => VTK hexahedron type of 1? cell
-  !!tipo(2) = 14  => VTK pyramid type of 2? cell
+  !!tipo(1) = 12 => VTK hexahedron type of 1? cell
+  !!tipo(2) = 14 => VTK pyramid type of 2? cell
   !!\end{verbatim}
   !!\end{boxred}
   !!
@@ -2762,49 +2762,49 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<Cells>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < Cells > '
     indent = indent + 2
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int32" Name="connectivity" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int32" Name="connectivity" format="ascii" > '
     write(unit=Unit_VTK,fmt=FI4P, iostat=E_IO)(connect(n1),n1=1,size(connect))
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</DataArray>'
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int32" Name="offsets" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int32" Name="offsets" format="ascii" > '
     write(unit=Unit_VTK,fmt=FI4P, iostat=E_IO)(offset(n1),n1=1,NC)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</DataArray>'
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int8" Name="types" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int8" Name="types" format="ascii" > '
     write(unit=Unit_VTK,fmt=FI1P, iostat=E_IO)(cell_type(n1),n1=1,NC)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
     indent = indent - 2
-    write(unit=Unit_VTK,fmt='(A)', iostat=E_IO)repeat(' ',indent)//'</Cells>'
+    write(unit=Unit_VTK,fmt='(A)', iostat=E_IO)repeat(' ',indent)//' < /Cells > '
   case(f_out_binary)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<Cells>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < Cells > '//end_rec
     indent = indent + 2
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int32" Name="connectivity" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int32" Name="connectivity" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = size(connect)*sizeof(Tipo_I4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I4',size(connect)
     write(unit=Unit_VTK_Append,iostat=E_IO)(connect(n1),n1=1,size(connect))
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int32" Name="offsets" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int32" Name="offsets" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = NC*sizeof(Tipo_I4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I4',NC
     write(unit=Unit_VTK_Append,iostat=E_IO)(offset(n1),n1=1,NC)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int8" Name="types" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int8" Name="types" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = NC*sizeof(Tipo_I1)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I1',NC
     write(unit=Unit_VTK_Append,iostat=E_IO)(cell_type(n1),n1=1,NC)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
     indent = indent - 2
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</Cells>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /Cells > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_CON_XML
+  end function VTK_CON_XML
 
   function VTK_DAT_XML(var_location,var_block_action) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -2817,7 +2817,7 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   character(*), intent(IN):: var_location     ! location of saving variables: CELL for cell-centered, NODE for node-centered
   character(*), intent(IN):: var_block_action ! variables block action: OPEN or CLOSE block
-  integer(I4P)::             E_IO             ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO             ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   !!The VTK\_DAT\_XML variables have the following meaning:
   !!
   !!\begin{description}
@@ -2862,20 +2862,20 @@ contains
     case('CELL')
       select case(trim(Upper_Case(var_block_action)))
       case('OPEN')
-        write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<CellData>'
+        write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < CellData > '
         indent = indent + 2
       case('CLOSE')
         indent = indent - 2
-        write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</CellData>'
+        write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /CellData > '
       endselect
     case('NODE')
       select case(trim(Upper_Case(var_block_action)))
       case('OPEN')
-        write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<PointData>'
+        write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < PointData > '
         indent = indent + 2
       case('CLOSE')
         indent = indent - 2
-        write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</PointData>'
+        write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /PointData > '
       endselect
     endselect
   case(f_out_binary)
@@ -2883,26 +2883,26 @@ contains
     case('CELL')
       select case(trim(Upper_Case(var_block_action)))
       case('OPEN')
-        write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//'<CellData>'//end_rec
+        write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//' < CellData > '//end_rec
         indent = indent + 2
       case('CLOSE')
         indent = indent - 2
-        write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//'</CellData>'//end_rec
+        write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//' < /CellData > '//end_rec
       endselect
     case('NODE')
       select case(trim(Upper_Case(var_block_action)))
       case('OPEN')
-        write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//'<PointData>'//end_rec
+        write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//' < PointData > '//end_rec
         indent = indent + 2
       case('CLOSE')
         indent = indent - 2
-        write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//'</PointData>'//end_rec
+        write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//' < /PointData > '//end_rec
       endselect
     endselect
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_DAT_XML
+  end function VTK_DAT_XML
 
   !!\section{VTK\_VAR\_XML}
   !!
@@ -3021,7 +3021,7 @@ contains
   !(\doc)skippedblock
   function VTK_VAR_XML_SCAL_R8(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving scalar variable (R8P).
+  !! function for saving scalar variable (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3030,7 +3030,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of cells or nodes
   character(*), intent(IN):: varname      ! variable name
   real(R8P),    intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer     ! buffer string
   integer(I4P)::             n1           ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3038,25 +3038,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii" > '
     write(unit=Unit_VTK,fmt=FR8P, iostat=E_IO)(var(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = NC_NN*sizeof(Tipo_R8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'R8',NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(var(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_SCAL_R8
+  end function VTK_VAR_XML_SCAL_R8
 
   function VTK_VAR_XML_SCAL_R4(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving scalar variable (R4P).
+  !! function for saving scalar variable (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3065,7 +3065,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of cells or nodes
   character(*), intent(IN):: varname      ! variable name
   real(R4P),    intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer     ! buffer string
   integer(I4P)::             n1           ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3073,25 +3073,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii" > '
     write(unit=Unit_VTK,fmt=FR4P, iostat=E_IO)var
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = NC_NN*sizeof(Tipo_R4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'R4',NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(var(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_SCAL_R4
+  end function VTK_VAR_XML_SCAL_R4
 
   function VTK_VAR_XML_SCAL_I8(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving scalar variable (I8P).
+  !! function for saving scalar variable (I8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3100,7 +3100,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of cells or nodes
   character(*), intent(IN):: varname      ! variable name
   integer(I8P), intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer     ! buffer string
   integer(I4P)::             n1           ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3108,25 +3108,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int64" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int64" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii" > '
     write(unit=Unit_VTK,fmt=FI8P, iostat=E_IO)var
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int64" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int64" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = NC_NN*sizeof(Tipo_I8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I8',NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(var(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_SCAL_I8
+  end function VTK_VAR_XML_SCAL_I8
 
   function VTK_VAR_XML_SCAL_I4(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving scalar variable (I4P).
+  !! function for saving scalar variable (I4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3135,7 +3135,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of cells or nodes
   character(*), intent(IN):: varname      ! variable name
   integer(I4P), intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer     ! buffer string
   integer(I4P)::             n1           ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3143,25 +3143,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int32" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int32" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii" > '
     write(unit=Unit_VTK,fmt=FI4P, iostat=E_IO)var
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int32" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int32" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = NC_NN*sizeof(Tipo_I4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I4',NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(var(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_SCAL_I4
+  end function VTK_VAR_XML_SCAL_I4
 
   function VTK_VAR_XML_SCAL_I2(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving scalar variable (I2P).
+  !! function for saving scalar variable (I2P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3170,7 +3170,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of cells or nodes
   character(*), intent(IN):: varname      ! variable name
   integer(I2P), intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer     ! buffer string
   integer(I4P)::             n1           ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3178,25 +3178,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int16" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int16" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii" > '
     write(unit=Unit_VTK,fmt=FI2P, iostat=E_IO)var
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int16" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int16" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = NC_NN*sizeof(Tipo_I2)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I2',NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(var(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_SCAL_I2
+  end function VTK_VAR_XML_SCAL_I2
 
   function VTK_VAR_XML_SCAL_I1(NC_NN,varname,var) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving scalar variable (I1P).
+  !! function for saving scalar variable (I1P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3205,7 +3205,7 @@ contains
   integer(I4P), intent(IN):: NC_NN        ! number of cells or nodes
   character(*), intent(IN):: varname      ! variable name
   integer(I1P), intent(IN):: var(1:NC_NN) ! variable to be saved
-  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO         ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer     ! buffer string
   integer(I4P)::             n1           ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3213,25 +3213,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int8" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int8" Name="'//trim(varname)//'" NumberOfComponents="1" format="ascii" > '
     write(unit=Unit_VTK,fmt=FI1P, iostat=E_IO)var
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int8" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int8" Name="'//trim(varname)//'" NumberOfComponents="1" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = NC_NN*sizeof(Tipo_I1)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I1',NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(var(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_SCAL_I1
+  end function VTK_VAR_XML_SCAL_I1
 
   function VTK_VAR_XML_VECT_R8(NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving vectorial variable (R8P).
+  !! function for saving vectorial variable (R8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3242,7 +3242,7 @@ contains
   real(R8P),    intent(IN):: varX(1:NC_NN) ! x component
   real(R8P),    intent(IN):: varY(1:NC_NN) ! y component
   real(R8P),    intent(IN):: varZ(1:NC_NN) ! z component
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer      ! buffer string
   integer(I4P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3250,25 +3250,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FR8P//')',iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float64" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float64" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NC_NN*sizeof(Tipo_R8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'R8',3*NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_VECT_R8
+  end function VTK_VAR_XML_VECT_R8
 
   function VTK_VAR_XML_VECT_R4(NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving vectorial variable (R4P).
+  !! function for saving vectorial variable (R4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3279,7 +3279,7 @@ contains
   real(R4P),    intent(IN):: varX(1:NC_NN) ! x component
   real(R4P),    intent(IN):: varY(1:NC_NN) ! y component
   real(R4P),    intent(IN):: varZ(1:NC_NN) ! z component
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer      ! buffer string
   integer(I4P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3287,25 +3287,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FR4P//')',iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Float32" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Float32" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NC_NN*sizeof(Tipo_R4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'R4',3*NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_VECT_R4
+  end function VTK_VAR_XML_VECT_R4
 
   function VTK_VAR_XML_VECT_I8(NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving vectorial variable (I8P).
+  !! function for saving vectorial variable (I8P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3316,7 +3316,7 @@ contains
   integer(I8P), intent(IN):: varX(1:NC_NN) ! x component
   integer(I8P), intent(IN):: varY(1:NC_NN) ! y component
   integer(I8P), intent(IN):: varZ(1:NC_NN) ! z component
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer      ! buffer string
   integer(I4P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3324,25 +3324,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int64" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int64" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FI8P//')',iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int64" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int64" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NC_NN*sizeof(Tipo_I8)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I8',3*NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_VECT_I8
+  end function VTK_VAR_XML_VECT_I8
 
   function VTK_VAR_XML_VECT_I4(NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving vectorial variable (I4P).
+  !! function for saving vectorial variable (I4P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3353,7 +3353,7 @@ contains
   integer(I4P), intent(IN):: varX(1:NC_NN) ! x component
   integer(I4P), intent(IN):: varY(1:NC_NN) ! y component
   integer(I4P), intent(IN):: varZ(1:NC_NN) ! z component
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer      ! buffer string
   integer(I4P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3361,25 +3361,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int32" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int32" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FI4P//')',iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int32" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int32" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NC_NN*sizeof(Tipo_I4)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I4',3*NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_VECT_I4
+  end function VTK_VAR_XML_VECT_I4
 
   function VTK_VAR_XML_VECT_I2(NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving vectorial variable (I2P).
+  !! function for saving vectorial variable (I2P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3390,7 +3390,7 @@ contains
   integer(I2P), intent(IN):: varX(1:NC_NN) ! x component
   integer(I2P), intent(IN):: varY(1:NC_NN) ! y component
   integer(I2P), intent(IN):: varZ(1:NC_NN) ! z component
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer      ! buffer string
   integer(I4P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3398,25 +3398,25 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int16" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int16" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FI2P//')',iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int16" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int16" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NC_NN*sizeof(Tipo_I2)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I2',3*NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_VECT_I2
+  end function VTK_VAR_XML_VECT_I2
 
   function VTK_VAR_XML_VECT_I1(NC_NN,varname,varX,varY,varZ) result(E_IO)
   !--------------------------------------------------------------------------------------------------------------------------------
-  !! Function for saving vectorial variable (I1P).
+  !! function for saving vectorial variable (I1P).
   !--------------------------------------------------------------------------------------------------------------------------------
 
   implicit none
@@ -3427,7 +3427,7 @@ contains
   integer(I1P), intent(IN):: varX(1:NC_NN) ! x component
   integer(I1P), intent(IN):: varY(1:NC_NN) ! y component
   integer(I1P), intent(IN):: varZ(1:NC_NN) ! z component
-  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::             E_IO          ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(len=maxlen)::    s_buffer      ! buffer string
   integer(I4P)::             n1            ! counter
   !--------------------------------------------------------------------------------------------------------------------------------
@@ -3435,21 +3435,21 @@ contains
   !--------------------------------------------------------------------------------------------------------------------------------
   select case(f_out)
   case(f_out_ascii)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int8" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii">'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int8" Name="'//trim(varname)//'" NumberOfComponents="3" format="ascii" > '
     write(unit=Unit_VTK,fmt='(3'//FI1P//')',iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//'</DataArray>'
+    write(unit=Unit_VTK,fmt='(A)',          iostat=E_IO)repeat(' ',indent)//' < /DataArray > '
   case(f_out_binary)
     write(s_buffer,fmt='(I8)', iostat=E_IO)ioffset
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<DataArray type="Int8" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'">'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < DataArray type="Int8" Name="'//trim(varname)//'" NumberOfComponents="3" format="appended" offset="',trim(s_buffer),'" > '//end_rec
     N_Byte  = 3*NC_NN*sizeof(Tipo_I1)
     ioffset = ioffset + sizeof(Tipo_I4) + N_Byte
     write(unit=Unit_VTK_Append,iostat=E_IO)N_Byte,'I1',3*NC_NN
     write(unit=Unit_VTK_Append,iostat=E_IO)(varX(n1),varY(n1),varZ(n1),n1=1,NC_NN)
-    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</DataArray>'//end_rec
+    write(unit=Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /DataArray > '//end_rec
   endselect
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_VAR_XML_VECT_I1
+  end function VTK_VAR_XML_VECT_I1
   !(doc/)skippedblock
 
   function VTK_END_XML() result(E_IO)
@@ -3460,7 +3460,7 @@ contains
   implicit none
 
   !--------------------------------------------------------------------------------------------------------------------------------
-  integer(I4P)::              E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $> 0$ if IO is not done
+  integer(I4P)::              E_IO      ! Input/Output inquiring flag: $0$ if IO is done, $ > 0$ if IO is not done
   character(2)::              var_type  ! var\_type = R8,R4,I8,I4,I2,I1
   real(R8P),    allocatable:: v_R8(:)   ! R8 vector for IO in AppendData
   real(R4P),    allocatable:: v_R4(:)   ! R4 vector for IO in AppendData
@@ -3485,12 +3485,12 @@ contains
   select case(f_out)
   case(f_out_ascii)
     indent = indent - 2
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//'</'//trim(topology)//'>'
-    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)'</VTKFile>'
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)repeat(' ',indent)//' < /'//trim(topology)//' > '
+    write(unit=Unit_VTK,fmt='(A)',iostat=E_IO)' < /VTKFile > '
   case(f_out_binary)
     indent = indent - 2
-    write(unit  =Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'</'//trim(topology)//'>'//end_rec
-    write(unit  =Unit_VTK,       iostat=E_IO)repeat(' ',indent)//'<AppendedData encoding="raw">'//end_rec
+    write(unit  =Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < /'//trim(topology)//' > '//end_rec
+    write(unit  =Unit_VTK,       iostat=E_IO)repeat(' ',indent)//' < AppendedData encoding="raw" > '//end_rec
     write(unit  =Unit_VTK,       iostat=E_IO)'_'
     endfile(unit=Unit_VTK_Append,iostat=E_IO)
     rewind(unit =Unit_VTK_Append,iostat=E_IO)
@@ -3531,15 +3531,15 @@ contains
     enddo
     100 continue
     write(unit=Unit_VTK,iostat=E_IO)end_rec
-    write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//'</AppendedData>'//end_rec
-    write(unit=Unit_VTK,iostat=E_IO)'</VTKFile>'//end_rec
+    write(unit=Unit_VTK,iostat=E_IO)repeat(' ',indent)//' < /AppendedData > '//end_rec
+    write(unit=Unit_VTK,iostat=E_IO)' < /VTKFile > '//end_rec
     ! closing AppendData file
     close(unit=Unit_VTK_Append,iostat=E_IO)
   endselect
   close(unit=Unit_VTK,iostat=E_IO)
   return
   !--------------------------------------------------------------------------------------------------------------------------------
-  endfunction VTK_END_XML
+  end function VTK_END_XML
 endmodule LIB_VTK_IO
 !!
 !!\appendix
@@ -3570,32 +3570,32 @@ endmodule LIB_VTK_IO
 !!integer(4)::               i
 !!...
 !!x=(/(i, i=1, Nx, 1)/)
-!!E_IO = VTK_INI(output_format = 'ascii',                &
+!!E_IO = VTK_INI(output_format = 'ascii', &
 !!               filene        = trim(filename)//'.vtk', &
-!!               title         = 'Field',                &
+!!               title         = 'Field', &
 !!               mesh_topology = 'RECTILINEAR_GRID')
-!!E_IO = VTK_GEO(Nx        = Nx,        &
-!!               Ny        = 1,         &
-!!               Nz        = 1,         &
-!!               X         = x,         &
+!!E_IO = VTK_GEO(Nx        = Nx, &
+!!               Ny        = 1, &
+!!               Nz        = 1, &
+!!               X         = x, &
 !!               Y         = (/0.0_8/), &
 !!               Z         = (/0.0_8/))
-!!E_IO = VTK_DAT(NC_NN   = Nx,      &
+!!E_IO = VTK_DAT(NC_NN   = Nx, &
 !!               tipo    = 'node')
-!!E_IO = VTK_VAR(NC_NN   = Nx,      &
-!!               varname = 'p',     &
+!!E_IO = VTK_VAR(NC_NN   = Nx, &
+!!               varname = 'p', &
 !!               var     = p)
-!!E_IO = VTK_VAR(NC_NN   = Nx,      &
-!!               varname = 'rho',   &
+!!E_IO = VTK_VAR(NC_NN   = Nx, &
+!!               varname = 'rho', &
 !!               var     = rho)
-!!E_IO = VTK_VAR(NC_NN   = Nx,      &
-!!               varname = 'u',     &
+!!E_IO = VTK_VAR(NC_NN   = Nx, &
+!!               varname = 'u', &
 !!               var     = u)
-!!E_IO = VTK_VAR(NC_NN   = Nx,      &
+!!E_IO = VTK_VAR(NC_NN   = Nx, &
 !!               varname = 'gamma', &
 !!               var     = gamma)
-!!E_IO = VTK_VAR(NC_NN   = Nx,      &
-!!               varname = 'a',     &
+!!E_IO = VTK_VAR(NC_NN   = Nx, &
+!!               varname = 'a', &
 !!               var     = sqrt(gamma*p/rho))
 !!E_IO = VTK_END()
 !!...
@@ -3619,30 +3619,30 @@ endmodule LIB_VTK_IO
 !!integer(4)::               i
 !!...
 !!x=(/(i, i=1, Nx, 1)/)
-!!E_IO = VTK_INI_XML(output_format = 'ascii',                &
+!!E_IO = VTK_INI_XML(output_format = 'ascii', &
 !!                   filename      = trim(filename)//'.vtr', &
-!!                   mesh_topology = 'RectilinearGrid',      &
+!!                   mesh_topology = 'RectilinearGrid', &
 !!                   nx1=1,nx2=Nx,ny1=1,ny2=1,nz1=1,nz2=1)
 !!E_IO = VTK_GEO_XML(nx1=1,nx2=Nx,ny1=1,ny2=1,nz1=1,nz2=1, &
 !!                   X=x,Y=(/0.0_8/),Z=(/0.0_8/))
-!!E_IO = VTK_DAT_XML(tipo    = 'node',   &
+!!E_IO = VTK_DAT_XML(tipo    = 'node', &
 !!                   azione  = 'OPEN')
-!!E_IO = VTK_VAR_XML(NC_NN   = Nx,      &
-!!                   varname = 'p',     &
+!!E_IO = VTK_VAR_XML(NC_NN   = Nx, &
+!!                   varname = 'p', &
 !!                   var     = p)
-!!E_IO = VTK_VAR_XML(NC_NN   = Nx,      &
-!!                   varname = 'rho',   &
+!!E_IO = VTK_VAR_XML(NC_NN   = Nx, &
+!!                   varname = 'rho', &
 !!                   var     = rho)
-!!E_IO = VTK_VAR_XML(NC_NN   = Nx,      &
-!!                   varname = 'u',     &
+!!E_IO = VTK_VAR_XML(NC_NN   = Nx, &
+!!                   varname = 'u', &
 !!                   var     = u)
-!!E_IO = VTK_VAR_XML(NC_NN   = Nx,      &
+!!E_IO = VTK_VAR_XML(NC_NN   = Nx, &
 !!                   varname = 'gamma', &
 !!                   var     = gamma)
-!!E_IO = VTK_VAR_XML(NC_NN   = Nx,      &
-!!                   varname = 'a',     &
+!!E_IO = VTK_VAR_XML(NC_NN   = Nx, &
+!!                   varname = 'a', &
 !!                   var     = sqrt(gamma*p/rho))
-!!E_IO = VTK_DAT_XML(tipo    = 'node',  &
+!!E_IO = VTK_DAT_XML(tipo    = 'node', &
 !!                   azione  = 'CLOSE')
 !!E_IO = VTK_GEO_XML()
 !!E_IO = VTK_END_XML()
@@ -3668,8 +3668,8 @@ endmodule LIB_VTK_IO
 !!integer(4), dimension(1:Nn):: var_uns_grid_Y
 !!integer(4), dimension(1:Nn):: var_uns_grid_Z
 !!...
-!!E_IO = VTK_INI(output_format  = 'BINARY',                   &
-!!               filename       = 'UNST_GRID_BIN.vtk',        &
+!!E_IO = VTK_INI(output_format  = 'BINARY', &
+!!               filename       = 'UNST_GRID_BIN.vtk', &
 !!               title          = 'Unstructured Grid Example' &
 !!               mesh_topology  = 'UNSTRUCTURED_GRID')
 !!
@@ -3694,14 +3694,14 @@ endmodule LIB_VTK_IO
 !!
 !!connect = (/ 8, 0, 1, 4, 3, 6, 7,10, 9, &
 !!             8, 1, 2, 5, 4, 7, 8,11,10, &
-!!             4, 6,10, 9,12,             &
-!!             4, 5,11,10,14,             &
-!!             6,15,16,17,14,13,12,       &
-!!             6,18,15,19,16,20,17,       &
-!!             4,22,23,20,19,             &
-!!             3,21,22,18,                &
-!!             3,22,19,18,                &
-!!             2,26,25,                   &
+!!             4, 6,10, 9,12, &
+!!             4, 5,11,10,14, &
+!!             6,15,16,17,14,13,12, &
+!!             6,18,15,19,16,20,17, &
+!!             4,22,23,20,19, &
+!!             3,21,22,18, &
+!!             3,22,19,18, &
+!!             2,26,25, &
 !!             1,24/)
 !!tipo = (/12, &
 !!         12, &
@@ -3714,10 +3714,10 @@ endmodule LIB_VTK_IO
 !!          5, &
 !!          3, &
 !!          1/)
-!!E_IO = VTK_CON(NCelle  = Ne,       &
-!!               connect = connect,  &
+!!E_IO = VTK_CON(NCelle  = Ne, &
+!!               connect = connect, &
 !!               tipo    = tipo)
-!!E_IO = VTK_DAT(NC_NN   = Nn,       &
+!!E_IO = VTK_DAT(NC_NN   = Nn, &
 !!               tipo    = 'node')
 !!
 !!var_uns_grid =(/ 0.0, 1.0, 2.0, 3.0, 4.0, 5.0, &
@@ -3726,7 +3726,7 @@ endmodule LIB_VTK_IO
 !!                18.0,19.0,20.0,21.0,22.0,23.0, &
 !!                24.0,25.0,26.0/)
 !!
-!!E_IO = VTK_VAR(NC_NN   = Nn,        &
+!!E_IO = VTK_VAR(NC_NN   = Nn, &
 !!               varname = 'scalars', &
 !!               var     = var_uns_grid)
 !!
@@ -3745,8 +3745,8 @@ endmodule LIB_VTK_IO
 !!                 1,1,1,1,1,1, &
 !!                 1,1,1,1,1,1, &
 !!                 1,1,1/)
-!!E_IO = VTK_VAR(NC_NN   = Nn,             &
-!!               varname = 'vectors',      &
+!!E_IO = VTK_VAR(NC_NN   = Nn, &
+!!               varname = 'vectors', &
 !!               varX    = var_uns_grid_X, &
 !!               varY    = var_uns_grid_Y, &
 !!               varZ    = var_uns_grid_Z)
@@ -3774,7 +3774,7 @@ endmodule LIB_VTK_IO
 !!integer(4), dimension(1:Nn):: var_uns_grid_Y
 !!integer(4), dimension(1:Nn):: var_uns_grid_Z
 !!...
-!!E_IO = VTK_INI_XML(output_format = 'BINARY',              &
+!!E_IO = VTK_INI_XML(output_format = 'BINARY', &
 !!                   filename      = 'XML_UNST_BINARY.vtu', &
 !!                   mesh_topology = 'UnstructuredGrid')
 !!
@@ -3800,14 +3800,14 @@ endmodule LIB_VTK_IO
 !!
 !!connect_xml = (/ 0, 1, 4, 3, 6, 7,10, 9, &
 !!                 1, 2, 5, 4, 7, 8,11,10, &
-!!                 6,10, 9,12,             &
-!!                 5,11,10,14,             &
-!!                15,16,17,14,13,12,       &
-!!                18,15,19,16,20,17,       &
-!!                22,23,20,19,             &
-!!                21,22,18,                &
-!!                22,19,18,                &
-!!                26,25,                   &
+!!                 6,10, 9,12, &
+!!                 5,11,10,14, &
+!!                15,16,17,14,13,12, &
+!!                18,15,19,16,20,17, &
+!!                22,23,20,19, &
+!!                21,22,18, &
+!!                22,19,18, &
+!!                26,25, &
 !!                24/)
 !!offset_xml = (/ 8, &
 !!               16, &
@@ -3821,9 +3821,9 @@ endmodule LIB_VTK_IO
 !!               48, &
 !!               49/)
 !!
-!!E_IO = VTK_CON_XML(NCelle  = Ne,          &
+!!E_IO = VTK_CON_XML(NCelle  = Ne, &
 !!                   connect = connect_xml, &
-!!                   offset  = offset_xml,  &
+!!                   offset  = offset_xml, &
 !!                   tipo    = (/12_1, &
 !!                               12_1, &
 !!                               10_1, &
@@ -3845,7 +3845,7 @@ endmodule LIB_VTK_IO
 !!                18.0,19.0,20.0,21.0,22.0,23.0, &
 !!                24.0,25.0,26.0/)
 !!
-!!E_IO = VTK_VAR_XML(NC_NN   = Nn,        &
+!!E_IO = VTK_VAR_XML(NC_NN   = Nn, &
 !!                   varname = 'scalars', &
 !!                   var     = var_uns_grid)
 !!
@@ -3865,12 +3865,12 @@ endmodule LIB_VTK_IO
 !!                 1,1,1,1,1,1, &
 !!                 1,1,1/)
 !!
-!!E_IO = VTK_VAR_XML(NC_NN   = Nn,             &
-!!                   varname = 'vector',       &
+!!E_IO = VTK_VAR_XML(NC_NN   = Nn, &
+!!                   varname = 'vector', &
 !!                   varX    = var_uns_grid_X, &
 !!                   varY    = var_uns_grid_Y, &
 !!                   varZ    = var_uns_grid_Z)
-!!E_IO = VTK_DAT_XML(tipo    = 'node',   &
+!!E_IO = VTK_DAT_XML(tipo    = 'node', &
 !!                   azione  = 'CLOSE')
 !!E_IO = VTK_GEO_XML()
 !!E_IO = VTK_END_XML()
@@ -4696,9 +4696,9 @@ endmodule LIB_VTK_IO
 !!
 !!{\footnotesize
 !!\begin{verbatim}
-!!<one line to give the program's name and a brief idea of what it does.>
+!! < one line to give the program's name and a brief idea of what it does.>
 !!
-!!Copyright (C) <textyear>  <name of author>
+!!Copyright (C) < textyear> < name of author>
 !!
 !!This program is free software: you can redistribute it and/or modify
 !!it under the terms of the GNU General Public License as published by
@@ -4711,7 +4711,7 @@ endmodule LIB_VTK_IO
 !!GNU General Public License for more details.
 !!
 !!You should have received a copy of the GNU General Public License
-!!along with this program.  If not, see <http://www.gnu.org/licenses/>.
+!!along with this program.  If not, see < http://www.gnu.org/licenses/>.
 !!\end{verbatim}
 !!}
 !!
@@ -4722,7 +4722,7 @@ endmodule LIB_VTK_IO
 !!
 !!{\footnotesize
 !!\begin{verbatim}
-!!<program>  Copyright (C) <year>  <name of author>
+!! < program>  Copyright (C) < year> < name of author>
 !!
 !!This program comes with ABSOLUTELY NO WARRANTY; for details type `show w'.
 !!This is free software, and you are welcome to redistribute it

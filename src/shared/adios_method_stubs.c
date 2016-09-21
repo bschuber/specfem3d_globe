@@ -37,12 +37,11 @@ typedef float realw;
 
 // for xmeshfem3D compilation
 
-void FC_FUNC_(crm_save_mesh_files_adios,CRM_SAVE_MESH_FILES_ADIOS)(int* nspec, int* npointot, int* iregion_code,
-                                                                   int* num_ibool_AVS_DX, int* mask_ibool) {}
-
 void FC_FUNC_(get_absorb_adios,GET_ABSORB_ADIOS)(int* myrank, int* iregion,
                                                  int* nimin, int* nimax, int* njmin, int* njmax, int* nkmin_xi, int* nkmin_eta,
                                                  int* NSPEC2DMAX_XMIN_XMAX, int* NSPEC2DMAX_YMIN_YMAX) {}
+
+void FC_FUNC_(read_gll_model_adios,READ_GLL_MODEL_ADIOS)(void) {}
 
 void FC_FUNC_(save_arrays_solver_adios,SAVE_ARRAYS_SOLVER_ADIOS)(int* myrank, int* nspec, int* nglob,
                                                                  int* idoubling, int* ibool,
@@ -57,7 +56,8 @@ void FC_FUNC_(save_arrays_boundary_adios,SAVE_ARRAYS_BOUNDARY_ADIOS)(void) {}
 
 void FC_FUNC_(save_mpi_arrays_adios,SAVE_MPI_ARRAYS_ADIOS)(void) {}
 
-void FC_FUNC_(read_gll_model_adios,READ_GLL_MODEL_ADIOS)(void) {}
+void FC_FUNC_(write_avs_dx_output_adios,WRITE_AVS_DX_OUTPUT_ADIOS)(int* nspec, int* npointot, int* iregion_code,
+                                                                   int* num_ibool_AVS_DX, int* mask_ibool) {}
 
 // for xspecfem3D compilation
 
@@ -89,7 +89,9 @@ void FC_FUNC_(save_intermediate_forward_arrays_adios,SAVE_INTERMEDIATE_FORWARD_A
 
 void FC_FUNC_(define_kernel_adios_variables,DEFINE_KERNEL_ADIOS_VARIABLES)(void) {}
 
-void FC_FUNC_(write_kernels_cm_adios,WRITE_KERNELS_CM_ADIOS)(void) {}
+void FC_FUNC_(write_kernels_cm_ani_adios,WRITE_KERNELS_CM_ADIOS)(void) {}
+
+void FC_FUNC_(write_kernels_cm_iso_adios,WRITE_KERNELS_CM_ADIOS)(void) {}
 
 void FC_FUNC_(write_kernels_oc_adios,WRITE_KERNELS_OC_ADIOS)(void) {}
 

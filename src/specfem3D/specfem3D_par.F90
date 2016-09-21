@@ -144,7 +144,7 @@ module specfem_par
 
   double precision, dimension(:), allocatable :: Mxx,Myy,Mzz,Mxy,Mxz,Myz
   double precision, dimension(:), allocatable :: xi_source,eta_source,gamma_source
-  double precision, dimension(:), allocatable :: tshift_cmt,hdur,hdur_gaussian
+  double precision, dimension(:), allocatable :: tshift_cmt,hdur,hdur_Gaussian
   double precision, dimension(:), allocatable :: theta_source,phi_source
   double precision :: Mrr,Mtt,Mpp,Mrt,Mrp,Mtp,Mw,M0
   double precision :: t0
@@ -279,7 +279,7 @@ module specfem_par
   ! GPU
   !-----------------------------------------------------------------
 
-  ! CUDA mesh pointer <-> integer wrapper
+  ! CUDA mesh pointer to integer wrapper
   integer(kind=8) :: Mesh_pointer
 
   !-----------------------------------------------------------------
@@ -317,6 +317,10 @@ module specfem_par
   integer :: iteration_on_subset,it_of_this_subset
   integer :: it_subset_end
 
+! if one wants to detect slow nodes compared to a reference time on normal nodes on a given cluster
+! and exclude them from the runs in order not to slow down all the others when NUMBER_OF_SIMULTANEOUS_RUNS > 1.
+  logical :: I_am_running_on_a_slow_node
+
   ! serial i/o mesh reading
 #ifdef USE_SERIAL_CASCADE_FOR_IOs
   logical :: you_can_start_doing_IOs
@@ -324,7 +328,9 @@ module specfem_par
 
   ! for EXACT_UNDOING_TO_DISK
   integer, dimension(:), allocatable :: integer_mask_ibool_exact_undo
-  real(kind=CUSTOM_REAL), dimension(:), allocatable :: buffer_for_disk
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: buffer_for_disk
+  integer :: it_exact_subset
+  integer :: it_of_this_exact_subset, it_exact_subset_offset, it_exact_subset_end
 
   ! for optimized arrays
   logical :: use_inversed_arrays
@@ -355,7 +361,7 @@ module specfem_par_crustmantle
   integer, dimension(2) :: num_globs_crust_mantle
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE) :: &
-    xix_crust_mantle,xiy_crust_mantle,xiz_crust_mantle,&
+    xix_crust_mantle,xiy_crust_mantle,xiz_crust_mantle, &
     etax_crust_mantle,etay_crust_mantle,etaz_crust_mantle, &
     gammax_crust_mantle,gammay_crust_mantle,gammaz_crust_mantle
 
@@ -480,7 +486,7 @@ module specfem_par_crustmantle
     rho_kl_crust_mantle,beta_kl_crust_mantle,alpha_kl_crust_mantle
   ! For anisotropic kernels (see compute_kernels.f90 for a definition of the array)
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:),allocatable :: cijkl_kl_crust_mantle
-  ! approximate hessian
+  ! approximate Hessian
   real(kind=CUSTOM_REAL), dimension(:,:,:,:),allocatable :: hess_kl_crust_mantle
 
   ! Boundary Mesh and Kernels
@@ -549,7 +555,7 @@ module specfem_par_innercore
   integer, dimension(2) :: num_globs_inner_core
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE) :: &
-    xix_inner_core,xiy_inner_core,xiz_inner_core,&
+    xix_inner_core,xiy_inner_core,xiz_inner_core, &
     etax_inner_core,etay_inner_core,etaz_inner_core, &
     gammax_inner_core,gammay_inner_core,gammaz_inner_core
 
@@ -674,7 +680,7 @@ module specfem_par_outercore
   integer, dimension(2) :: num_globs_outer_core
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE) :: &
-    xix_outer_core,xiy_outer_core,xiz_outer_core,&
+    xix_outer_core,xiy_outer_core,xiz_outer_core, &
     etax_outer_core,etay_outer_core,etaz_outer_core, &
     gammax_outer_core,gammay_outer_core,gammaz_outer_core
 
