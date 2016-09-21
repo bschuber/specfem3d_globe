@@ -354,7 +354,7 @@
     call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                         rmass_ocean_load, &
                         num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
-                        nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle,&
+                        nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
                         my_neighbours_crust_mantle)
   endif
 
@@ -362,7 +362,7 @@
   call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                            rmassz_crust_mantle, &
                            num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
-                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle,&
+                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
                            my_neighbours_crust_mantle)
 
   if ((NCHUNKS_VAL /= 6 .and. ABSORBING_CONDITIONS) .or. &
@@ -370,13 +370,13 @@
     call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                            rmassx_crust_mantle, &
                            num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
-                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle,&
+                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
                            my_neighbours_crust_mantle)
 
     call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                            rmassy_crust_mantle, &
                            num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
-                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle,&
+                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
                            my_neighbours_crust_mantle)
   endif
 
@@ -385,13 +385,13 @@
       call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_CM, &
                            b_rmassx_crust_mantle, &
                            num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
-                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle,&
+                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
                            my_neighbours_crust_mantle)
 
       call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_CM, &
                            b_rmassy_crust_mantle, &
                            num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
-                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle,&
+                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
                            my_neighbours_crust_mantle)
     endif
   endif
@@ -402,40 +402,40 @@
   call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_OUTER_CORE, &
                            rmass_outer_core, &
                            num_interfaces_outer_core,max_nibool_interfaces_oc, &
-                           nibool_interfaces_outer_core,ibool_interfaces_outer_core,&
+                           nibool_interfaces_outer_core,ibool_interfaces_outer_core, &
                            my_neighbours_outer_core)
 
   ! inner core
   call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_INNER_CORE, &
                            rmassz_inner_core, &
                            num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                           nibool_interfaces_inner_core,ibool_interfaces_inner_core,&
+                           nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                            my_neighbours_inner_core)
 
   if (ROTATION_VAL .and. EXACT_MASS_MATRIX_FOR_ROTATION_VAL) then
     call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
                              rmassx_inner_core, &
                              num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                             nibool_interfaces_inner_core,ibool_interfaces_inner_core,&
+                             nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                              my_neighbours_inner_core)
 
     call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
                              rmassy_inner_core, &
                              num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                             nibool_interfaces_inner_core,ibool_interfaces_inner_core,&
+                             nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                              my_neighbours_inner_core)
 
     if (SIMULATION_TYPE == 3) then
       call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
                                b_rmassx_inner_core, &
                                num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                               nibool_interfaces_inner_core,ibool_interfaces_inner_core,&
+                               nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                                my_neighbours_inner_core)
 
       call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
                                b_rmassy_inner_core, &
                                num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                               nibool_interfaces_inner_core,ibool_interfaces_inner_core,&
+                               nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                                my_neighbours_inner_core)
     endif
   endif
@@ -858,7 +858,7 @@
   use specfem_par
   use specfem_par_crustmantle
   use specfem_par_innercore
-  use specfem_par_movie,only: muvstore_crust_mantle_3dmovie
+  use specfem_par_movie, only: muvstore_crust_mantle_3dmovie
 
   implicit none
 
@@ -1029,6 +1029,14 @@
    b_gammaval = gammaval
   endif
 
+  ! user output
+  if (myrank == 0) then
+    write(IMAIN,*) "  attenuation period range min/max: ",MIN_ATTENUATION_PERIOD,'/',MAX_ATTENUATION_PERIOD,' (s)'
+    write(IMAIN,*) "  ATTENUATION_1D_WITH_3D_STORAGE  : ",ATTENUATION_1D_WITH_3D_STORAGE_VAL
+    write(IMAIN,*) "  ATTENUATION_3D                  : ",ATTENUATION_3D_VAL
+    call flush_IMAIN()
+  endif
+
   ! synchronizes processes
   call synchronize_all()
 
@@ -1109,10 +1117,10 @@
       sigma_kl_crust_mantle(:,:,:,:) = 0._CUSTOM_REAL
     endif
 
-    ! approximate hessian
+    ! approximate Hessian
     if (APPROXIMATE_HESS_KL) then
       allocate( hess_kl_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE_ADJOINT),stat=ier)
-      if (ier /= 0 ) call exit_MPI(myrank,'Error allocating hessian')
+      if (ier /= 0 ) call exit_MPI(myrank,'Error allocating Hessian')
       hess_kl_crust_mantle(:,:,:,:) = 0._CUSTOM_REAL
     endif
 
@@ -1783,7 +1791,7 @@
   subroutine prepare_timerun_noise()
 
   use specfem_par
-  use specfem_par_crustmantle,only: NSPEC_TOP
+  use specfem_par_crustmantle, only: NSPEC_TOP
   use specfem_par_noise
 
   implicit none
@@ -1876,7 +1884,7 @@
   noise_surface_movie(:,:,:,:) = 0._CUSTOM_REAL
 
   ! file i/o buffer
-  ! checks integer size limit: size of buffer must fit onto an 4-byte integer (<2 GB)
+  ! checks integer size limit: size of buffer must fit onto an 4-byte integer ( < 2 GB)
   if (NSPEC_TOP > 2147483646 / (CUSTOM_REAL * NGLLX * NGLLY * NDIM * NT_DUMP_NOISE_BUFFER)) then
     print *,'buffer of noise surface_movie needed exceeds integer 4-byte limit: ',dble(reclen_noise) * dble(NT_DUMP_NOISE_BUFFER)
     print *,'  ',CUSTOM_REAL, NDIM, NGLLX * NGLLY, NSPEC_TOP,NT_DUMP_NOISE_BUFFER
@@ -1899,7 +1907,7 @@
   call read_parameters_noise()
 
   ! user output
-  if(myrank == 0) then
+  if (myrank == 0) then
     ! noise simulations ignore the CMTSOLUTIONS sources but employ a noise-spectrum source S_squared instead
     write(IMAIN,*) "  ignoring CMT sources"
     select case (NOISE_TOMOGRAPHY)

@@ -14,6 +14,19 @@ Instructions on how to install and use `SPECFEM3D_GLOBE` are available at https:
 
 ## Development
 
-Development is hosted on GitLab at LRZ in the repository
-https://:gitlab.lrz.de:bschuberth/SEM3D.git.
+[![Build Status](https://travis-ci.org/geodynamics/specfem3d_globe.svg?branch=devel)](https://travis-ci.org/geodynamics/specfem3d_globe) [![codecov](https://codecov.io/gh/geodynamics/specfem3d_globe/branch/devel/graph/badge.svg)](https://codecov.io/gh/geodynamics/specfem3d_globe)
+
+Development is hosted on GitHub in the
+[geodynamics/specfem3d_globe repository](https://github.com/geodynamics/specfem3d_globe).
+
+Git submodules for data files and examples are hosted on the CIG servers
+at:
+
+  * [Data](http://vcs.geodynamics.org/gitweb/?p=specfem3d_globe_data.git)
+  * [Examples](http://vcs.geodynamics.org/gitweb/?p=specfem3d_globe_examples.git)
+
+
+## Computational Infrastructure for Geodynamics (CIG)
+
+Seismology software repository: [SPECFEM3D_GLOBE](https://geodynamics.org/cig/software/specfem3d_globe/)
 

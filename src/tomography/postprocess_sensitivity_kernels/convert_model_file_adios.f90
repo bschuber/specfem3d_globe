@@ -25,16 +25,16 @@
 !
 !=====================================================================
 
-! Ebru & Daniel
+! Ebru Bozdag and Daniel Peter,
 ! Nice & Zurich, September 2014
 !
 ! converts between adios and binary format for a model file 'model_gll.bp'
 
 program convert_model_file_adios
 
-  use constants,only: ADIOS_TRANSPORT_METHOD
+  use constants, only: ADIOS_TRANSPORT_METHOD
 
-  use postprocess_par,only: CUSTOM_REAL,NGLLX,NGLLY,NGLLZ,IIN,IOUT, &
+  use postprocess_par, only: CUSTOM_REAL,NGLLX,NGLLY,NGLLZ,IIN,IOUT, &
     MAX_STRING_LEN,NPROCTOT_VAL,NSPEC_CRUST_MANTLE
 
   use adios_read_mod
@@ -169,6 +169,7 @@ program convert_model_file_adios
     model_name(1:3) = (/character(len=16) :: "reg1/vp ","reg1/vs ","reg1/rho"/)
     fname(1:3) = (/character(len=16) :: "vp ","vs ","rho"/)
   endif
+
   ! adds shear attenuation
   if (USE_ATTENUATION_Q) then
     nparams = nparams + 1
@@ -219,7 +220,7 @@ program convert_model_file_adios
   model_rho(:,:,:,:) = 0.0_CUSTOM_REAL
   model_qmu(:,:,:,:) = 0.0_CUSTOM_REAL
 
-  ! gets mpi communicator for adios calls
+  ! gets MPI communicator for adios calls
   call world_duplicate(comm)
 
 !--------------------------------------------
@@ -240,7 +241,7 @@ program convert_model_file_adios
       model(:,:,:,:) = 0.0_CUSTOM_REAL
 
       ! reads in associated model array
-      call read_adios_array_gll(myrank,NSPEC,model,model_name(iker))
+      call read_adios_array_gll(myrank,NSPEC,model_name(iker),model(:,:,:,:))
 
       if (USE_TRANSVERSE_ISOTROPY) then
         ! TI model
@@ -351,7 +352,7 @@ program convert_model_file_adios
       close(IOUT)
     enddo
 
-    if (myrank==0) print *, 'done writing the model in binary format'
+    if (myrank == 0) print *, 'done writing the model in binary format'
 
 !--------------------------------------------
   else if (convert_format == 2) then ! from binaries to adios
@@ -506,10 +507,10 @@ program convert_model_file_adios
     call adios_set_path(model_handle, "", ier)
     call adios_close(model_handle, ier)
 
-    if (myrank==0) print *, 'done writing the model in adios format'
+    if (myrank == 0) print *, 'done writing the model in adios format'
   endif
   ! user output
-  if (myrank==0) then
+  if (myrank == 0) then
     print *, ' '
     print *, 'see output file(s) in directory: ',trim(output_model_dir)
     print *, ' '

@@ -59,6 +59,12 @@ tomography/postprocess_sensitivity_kernels_OBJECTS = \
 	$(xconvert_model_file_adios_OBJECTS) \
 	$(EMPTY_MACRO)
 
+ifeq ($(ADIOS),yes)
+tomography/postprocess_sensitivity_kernels_OBJECTS += \
+	$(xinterpolate_model_adios_OBJECTS) \
+	$(EMPTY_MACRO)
+endif
+
 # These files come from the shared directory
 tomography/postprocess_sensitivity_kernels_SHARED_OBJECTS = \
 	$(xaddition_sem_SHARED_OBJECTS) \
@@ -351,7 +357,7 @@ $O/%.postprocess.o: $S/%.f90 $O/postprocess_par.postprocess_module.o $O/parallel
 $O/%.postprocess.o: $S/%.F90 $O/postprocess_par.postprocess_module.o $O/parallel.sharedmpi.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-
+### ADIOS
 $O/%.postprocess_adios.o: $S/%.F90 $O/postprocess_par.postprocess_module.o $O/parallel.sharedmpi.o $O/adios_helpers.shared_adios.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $< $(ADIOS_DEF)
 
