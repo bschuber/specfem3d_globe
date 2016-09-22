@@ -8,29 +8,32 @@ nproc=$3
 
 job=$4
 
-NCMT=$5
+#NCMT=$5
 
-do_dtam_in=$6
+ACTA_JOBFILE=$5
 
-do_dtam_default=n
+#do_ACTA_default=n
 
 duration_default=48 # default
 
 BINDIR=./bin
 
-MAIL=bernhard.schuberth@geophysik.uni-muenchen.de
+MAIL=$SEM_MAIL #bernhard.schuberth@geophysik.uni-muenchen.de
 
-#if [ $do_dtam_in == y ] && [ $MPI_VERSION == IBM ] 
-#then
-#  echo "dtam will not run as it needs mpi.intel!"
-#  read -p " Do you wish to switch to mpi.intel now y/[n] " do_dtam_in
-#  case $do_dtam_in in '') do_dtam_in=do_dtam_default; esac
-#  if [ $do_dtam_in == y ]
-#  then
-#    export MPI_VERSION=INTEL
-#  fi
-#fi
-do_dtam=$do_dtam_in
+if ! test -n $MAIL
+then
+echo ''
+  read -p " Give e-mail address for job notification " MAIL
+fi
+
+if test -n $ACTA_JOBFILE
+then
+  do_ACTA='y'
+  ln -sf $ACTA_JOBFILE .
+  ACTA_JF_LOCAL=`basename $ACTA_JOBFILE`
+else
+  do_ACTA='n'
+fi
 
 echo ''
   read -p " Give approximated duration of batch job (hours)   [$duration_default] " duration
@@ -190,6 +193,8 @@ echo 'cd '$SEM_HOME'/RUNS/'$name >> $JOBFILE
 echo '. /etc/profile ' >> $JOBFILE 
 echo 'source ~/.bashrc' >> $JOBFILE 
 
+
+
 elif [ $SEM_MACHINE == 'SUPERMUC' ]
 then
 
@@ -233,10 +238,11 @@ echo '. /etc/profile.d/modules.sh' 														>> $JOBFILE
 echo 'source ~/.bashrc'																				>> $JOBFILE
 echo ''																												>> $JOBFILE 	
 echo "export SEM_TASK=$job" 																	>> $JOBFILE
-echo "export DO_DTAM=$do_dtam" 																>> $JOBFILE
+echo "export DO_ACTA=$do_ACTA" 																>> $JOBFILE
 echo '' 																											>> $JOBFILE
 echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$4}'"'`'			>> $JOBFILE
 echo 'export jobname=`grep -m 1 job_name $0 | awk '"'{print \$4}'"'`'			>> $JOBFILE
+echo 'export NPROC=`grep -m 1 total_tasks $0 | awk '"'{print \$4}'"'`'     >> $JOBFILE
 echo '' 																											>> $JOBFILE
 echo 'if [ $jobtype == MPICH ]'																>> $JOBFILE
 echo 'then'																										>> $JOBFILE
@@ -250,26 +256,21 @@ fi
 
 
 
-echo ''																												>> $JOBFILE 	
-echo 'source $SEMCM_HOME/bash_SETUP/setup_MPI.sh $MPI_VERSION' >> $JOBFILE
-
-echo ''																												>> $JOBFILE 	
-echo 'source $SEMCM_HOME/bash_SETUP/setup_ASDF.sh'						>> $JOBFILE
-
-echo ''																												>> $JOBFILE 	
-#echo 'NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`' 			>> $JOBFILE
 #echo ''																												>> $JOBFILE 	
+#echo 'source $SEMCM_HOME/bash_SETUP/setup_MPI.sh $MPI_VERSION' >> $JOBFILE
+
+#echo ''																												>> $JOBFILE 	
+#echo 'source $SEMCM_HOME/bash_SETUP/setup_ASDF.sh'						>> $JOBFILE
+
+#echo ''																												>> $JOBFILE 	
+#echo 'NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`' 			>> $JOBFILE
+
+echo ''																												>> $JOBFILE 	
 echo 'source $SEM_HOME/shell_scripts/job_run_SEM3D.main' 		  >> $JOBFILE
 echo ''																												>> $JOBFILE 	
-echo 'if [ $DO_DTAM == y ] '                        					>> $JOBFILE
+echo 'if [ $DO_ACTA == y ] '                        					>> $JOBFILE
 echo 'then'						                                        >> $JOBFILE
-echo '  if [ $jobtype == MPICH ] '					                  >> $JOBFILE
-echo '  then'						                                      >> $JOBFILE
-echo '    echo " python mpi4py is not working with mpi.intel "'	>> $JOBFILE
-echo '    echo " !!!! dtam will not be started !!!! "'	      >> $JOBFILE
-echo '  else'						                                      >> $JOBFILE
-echo '    source job_run_dtam.main'						                >> $JOBFILE
-echo '  fi'						                                        >> $JOBFILE
+echo "    source $ACTA_JF_LOCAL \$NPROC"						          >> $JOBFILE
 echo 'fi'						                                          >> $JOBFILE
 
 

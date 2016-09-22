@@ -14,6 +14,10 @@ do_compile=${tmp2:='y'}
 
 jobfile=${tmp3:='job_run_SEM3D'}
 
+do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
+ACTA_INPUT_EX=$ACTA_HOME/utils/run_ACTA-Py.in.example
+ACTA_INPUT=run_ACTA-Py.in
+
 BINDIR=./bin
 
 NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
@@ -27,7 +31,8 @@ else
 	export MPI_VERSION=IBM
 fi
 
-source $SEMCM_HOME/bash_SETUP/setup_MPI.sh
+source $SEMCM_HOME/bash_SETUP/set_MPIRUN_NPROC.sh
+source $SEMCM_HOME/bash_SETUP/setup_ASDF.sh
 
 echo MPI command = $MPIRUN_NPROC
 
@@ -169,26 +174,24 @@ echo ' Directory "Visualization" does not exist! '
 fi
 
 
-do_dtam=`grep 'export DO_DTAM' $jobfile | sed -s 's/.*=//'`
-jobfile_dtam=job_run_dtam.main
-
-if [ $do_dtam == y ]
+if [ $do_ACTA == y ]
 then
-  if ! test -s $jobfile_dtam 
+  if ! test -s $ACTA_INPUT
   then
-    cp $DTAM_HOME/utils/$jobfile_dtam .
+    cp $ACTA_INPUT_EX $ACTA_INPUT
   fi
 
-  echo "*** Please edit the file $jobfile_dtam!     ***"
+
+  echo "*** Please edit the file $ACTA_INPUT!     ***"
   read -p "*** Please enter the editor command to use! " edit_cmd
   echo ""
-  $edit_cmd $jobfile_dtam
+  $edit_cmd $ACTA_INPUT
   if [ $? -ne 0 ]
   then
     stat=1
   fi
   echo ""
-  echo "*** New dtam job file $jobfile_dtam created! ***"
+  echo "*** New ACTA input file $ACTA_INPUT created! ***"
   echo ""
 
 fi

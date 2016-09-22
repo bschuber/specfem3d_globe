@@ -5,7 +5,7 @@ cur_dir=(`pwd`)
 case $1 in 
        ''|-h|--help)
 #echo ' Usage: setup_job dir job_type job tmp_dir'
-echo ' Usage: setup_job dir job_type job do_dtam'
+echo ' Usage: setup_job dir job_type job ACTA_JOBFILE'
 exit
 ;;
 esac
@@ -13,12 +13,11 @@ esac
 dir=$1
 job_type=$2
 job=$3
-tmp=$4
+ACTA_JOBFILE=$4
 tmp2=$5
 #tmp_dir=$4
 #multiple=$4
 
-do_dtam=${tmp:='n'}
 create_Par_file_type=${tmp2:='-s'}
 
 
@@ -65,11 +64,6 @@ then
     fi
   done
 
-  rm -Rf $SETUP_DIR/$dir/.svn
-  rm -Rf $SETUP_DIR/$dir/DATA/.svn
-  rm -Rf $SETUP_DIR/$dir/OUTPUT_FILES/.svn
-  rm -Rf $SETUP_DIR/$dir/Visualization/.svn
-
 else
   if (! test -L $SETUP_DIR/$dir/DATA )
   then
@@ -84,6 +78,11 @@ fi
 ln -sf $SETUP_DIR/$dir $SEM_HOME/RUNS/
 
 cd $SEM_HOME/RUNS/$dir
+
+
+# Make sure that the output and visualization directories exist
+mkdir -p OUTPUT_FILES
+mkdir -p Visualization
 
 #cp Makefile_$SEM_MACHINE Makefile
 
@@ -140,7 +139,7 @@ CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
 # from now on, we will store the seismograms always locally in OUTPUT_FILES
 # to prevent loosing the results on temporary file systems with watermark deletion 
 test -d OUTPUT_FILES/seismograms_$CMTSOLUTION
-if [ $? != 0 ]; then mkdir OUTPUT_FILES/seismograms_$CMTSOLUTION; fi
+if [ $? != 0 ]; then mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION; fi
 
 ln -sf seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
 
@@ -154,7 +153,7 @@ case $job_type in
 	#	awk 'BEGIN {tmp=1}; {tmp=tmp*$1}; END {print tmp}'`
 	nproc=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
 
-        $SEM_HOME/shell_scripts/create_batch_script.sh $jobfile $dir $nproc $job $NCMT $do_dtam # NCMT>1 multiple source in one run
+        $SEM_HOME/shell_scripts/create_batch_script.sh $jobfile $dir $nproc $job $ACTA_JOBFILE # NCMT>1 multiple source in one run
         ;;
 esac
 
