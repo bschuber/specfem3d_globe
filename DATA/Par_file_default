@@ -151,7 +151,7 @@ LOCAL_TMP_PATH                  = ./DATABASES_MPI
 NTSTEP_BETWEEN_OUTPUT_INFO      = 500
 
 # interval in time steps for temporary writing of seismograms
-NTSTEP_BETWEEN_OUTPUT_SEISMOS   = 5000
+NTSTEP_BETWEEN_OUTPUT_SEISMOS   = 500000
 NTSTEP_BETWEEN_READ_ADJSRC      = 1000
 
 # output format for the seismograms (one can use either or all of the three formats)
