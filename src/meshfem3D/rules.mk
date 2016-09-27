@@ -203,6 +203,7 @@ meshfem3D_SHARED_OBJECTS = \
 meshfem3D_SEMCM_OBJECTS = \
   $O/string_utility.SEMCM.o \
 	$O/num_recipes.SEMCM.o \
+	$O/lgndr_MCM.SEMCM.o \
 	$O/kdtree2.SEMCM.o \
 	$O/TERRA_aux.SEMCM.o \
   $O/xyz_2_rthetaphi_MCM.SEMCM.o \
@@ -270,7 +271,7 @@ ${E}/xmeshfem3D: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(meshfe
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 
-${E}/xcheck_input: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_SEMCM_check_input_OBJECTS) $O/lgndr.check.o # BS BS
+${E}/xcheck_input: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_SEMCM_check_input_OBJECTS) # BS BS
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 

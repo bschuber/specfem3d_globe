@@ -23,6 +23,7 @@ BINDIR=./bin
 NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
 
 export jobtype=`grep -m 1 job_type $jobfile | awk '{print $4}'`
+export jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
 
 if [ $jobtype == MPICH ]
 then
@@ -31,7 +32,13 @@ else
 	export MPI_VERSION=IBM
 fi
 
-source $SEMCM_HOME/bash_SETUP/set_MPIRUN_NPROC.sh
+MACHINE_FILE=
+if [ $MACHINE == $MACHINE_SUPERMUC ]
+then
+    read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
+fi
+
+source $SEMCM_HOME/bash_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
 source $SEMCM_HOME/bash_SETUP/setup_ASDF.sh
 
 echo MPI command = $MPIRUN_NPROC
@@ -64,11 +71,13 @@ stat=0
 ##fi
 
 LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
-LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$dir 
+LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
 
-test -d $LOCAL_PATH_LINK
-if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
-ln -sf $LOCAL_PATH_LINK $LOCAL_PATH
+#test -d $LOCAL_PATH_LINK
+#if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
+mkdir -p $LOCAL_PATH_LINK
+rm -f $LOCAL_PATH
+ln -s $LOCAL_PATH_LINK $LOCAL_PATH
 
 #if ! test -d OUTPUT_FILES
 #then
