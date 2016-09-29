@@ -28,7 +28,7 @@ else
 	export MPI_VERSION=IBM
 fi
 
-$include $SEMCM_HOME/bash_SETUP/setup_MPI.sh
+$include $SEMCM_SETUP/setup_MPI.sh
 
 export SEM_TASK=both
 

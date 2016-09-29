@@ -34,7 +34,7 @@ I_DIR=DATA
 read -p " Please specify, which version of MPI should be used [$MPI_VERSION] " MPI_VERSION_IN
 case $MPI_VERSION_IN in '') MPI_VERSION_IN=$MPI_VERSION; esac
 export MPI_VERSION=$MPI_VERSION_IN
-source $SEMCM_HOME/bash_SETUP/setup_MPI.sh
+source $SEMCM_SETUP/setup_MPI.sh
 
 case $job in
       mesher) executable=xmeshfem3D
