@@ -17,9 +17,9 @@ module unload python
 
 NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
 
-source $SEMCM_HOME/bash_SETUP/set_MPIRUN_NPROC.sh $NPROC
+source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
 
-source $SEMCM_HOME/bash_SETUP/setup_ASDF.sh
+source $SEMCM_SETUP/setup_ASDF.sh
 
 
 if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" || test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 

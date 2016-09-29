@@ -38,8 +38,8 @@ then
     read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
 fi
 
-source $SEMCM_HOME/bash_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
-source $SEMCM_HOME/bash_SETUP/setup_ASDF.sh
+source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
+source $SEMCM_SETUP/setup_ASDF.sh
 
 echo MPI command = $MPIRUN_NPROC
 
