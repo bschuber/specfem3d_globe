@@ -5,7 +5,7 @@ cur_dir=(`pwd`)
 case $1 in 
        ''|-h|--help)
 #echo ' Usage: setup_job dir job_type job tmp_dir'
-echo ' Usage: setup_job dir job_type job ACTA_JOBFILE'
+echo ' Usage: setup_job dir job_type job create_Par_file_type'
 exit
 ;;
 esac
@@ -13,8 +13,8 @@ esac
 dir=$1
 job_type=$2
 job=$3
-ACTA_JOBFILE=$4
-tmp2=$5
+#ACTA_JOBFILE=$4
+tmp2=$4
 #tmp_dir=$4
 #multiple=$4
 
@@ -153,7 +153,7 @@ case $job_type in
 	#	awk 'BEGIN {tmp=1}; {tmp=tmp*$1}; END {print tmp}'`
 	nproc=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
 
-        $SEM_HOME/shell_scripts/create_batch_script.sh $jobfile $dir $nproc $job $ACTA_JOBFILE # NCMT>1 multiple source in one run
+        $SEM_HOME/shell_scripts/create_batch_script.sh $jobfile $dir $nproc $job # NCMT>1 multiple source in one run
         ;;
 esac
 

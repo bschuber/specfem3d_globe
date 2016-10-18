@@ -183,6 +183,11 @@
   ! write out seismograms: all processes write their local seismograms themselves
   if (.not. WRITE_SEISMOGRAMS_BY_MASTER) then
 
+    if (OUTPUT_SEISMOS_SAC_ALPHANUM .or. OUTPUT_SEISMOS_SAC_BINARY .or. &
+       (OUTPUT_SEISMOS_ASCII_TEXT .and. .not. SAVE_ALL_SEISMOS_IN_ONE_FILE)) &
+       write(OUTPUT_FILES,'(A,A,I6.6)') trim(OUTPUT_FILES),'/seismograms/proc_',myrank ! BS BS
+       call execute_command_line('mkdir -p '//trim(OUTPUT_FILES))                      ! BS BS
+
     ! all the processes write their local seismograms themselves
     if (OUTPUT_SEISMOS_ASCII_TEXT .and. SAVE_ALL_SEISMOS_IN_ONE_FILE) then
       write(sisname,'(A,I5.5)') '/all_seismograms_node_',myrank

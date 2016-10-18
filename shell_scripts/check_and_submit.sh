@@ -217,10 +217,27 @@ case $job_type in --batch-job) job_type=-b;esac
 
 if [ $do_config == 'y' ]
 then
-	./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC --with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS
+    if test `awk '/OUTPUT_SEISMOS_ASDF/ {if ($3==".true.") print "ASDF"}' DATA/Par_file`
+    then
+	    ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC --with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS
+    else
+	    ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC ASDF_LIBS=''
+    fi
 
 	#./my_configure $SEM_FC $SEM_CC $SEM_MPIFC
 fi
+
+if [ $MACHINE == $MACHINE_SUPERMUC ]
+then
+    if [ $MPI_VERSION == IBM ]
+    then
+        ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 200'
+    elif [ $MPI_VERSION == INTEL ]
+    then
+        ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 1000'
+    fi
+fi
+
 
 if [ $do_compile == 'y' ]
 then
@@ -282,6 +299,7 @@ fi
 if [ $SEM_MACHINE == 'SUPERMUC' ]
 then
   poe $BINDIR/xcheck_input  > check_input.log 2> /dev/null
+  rm -Rf fort.42
 else
   #$BINDIR/xcheck_input < in.txt > check_input.log #2> /dev/null
   $BINDIR/xcheck_input  > check_input.log 2> /dev/null
