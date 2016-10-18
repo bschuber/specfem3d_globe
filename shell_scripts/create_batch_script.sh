@@ -10,9 +10,9 @@ job=$4
 
 #NCMT=$5
 
-ACTA_JOBFILE=$5
+#do_ACTA=$5
 
-#do_ACTA_default=n
+do_ACTA_default=n
 
 duration_default=48 # default
 
@@ -24,15 +24,6 @@ if ! test -n $MAIL
 then
 echo ''
   read -p " Give e-mail address for job notification " MAIL
-fi
-
-if test -n $ACTA_JOBFILE
-then
-  do_ACTA='y'
-  ln -sf $ACTA_JOBFILE .
-  ACTA_JF_LOCAL=`basename $ACTA_JOBFILE`
-else
-  do_ACTA='n'
 fi
 
 echo ''
@@ -52,14 +43,29 @@ echo ''
 #    fi
   fi
 
+# Check if we need to run ACTA-Py at the end of the job
+ACTA_JOBFILE=$ACTA_HOME/utils/run_ACTA-Py.sh
+
+echo ''
+read -p " Do you wish to run ACTA-Py at the end of the simulation [$do_ACTA_default] " do_ACTA
+        case $do_ACTA in '') do_ACTA=$do_ACTA_default; esac
+
+#if [ $do_ACTA == y ]
+#then
+  ln -sf $ACTA_JOBFILE .
+  ACTA_JF_LOCAL=`basename $ACTA_JOBFILE`
+#else
+#  do_ACTA='n'
+#fi
+
   if [ $ARCH == 'THERA' ]
   then
   read -p ' USING "'$FC'" as Fortran compiler. OK? [y]/n ' ans
         case $ans in 'n')
-		read -p ' Pleae give compiler to use: ' FC
-		export FC
-	;;
-	esac
+        read -p ' Pleae give compiler to use: ' FC
+        export FC
+    ;;
+    esac
   fi
 
 nproc2=$nproc
@@ -106,25 +112,25 @@ then
 
 if [ $nproc -gt 160 ]
 then
-	echo 'NPROC greather than 160! PLEASE use different configuration on THERA!'
-	echo ''
-	echo '          !!!!!!!!NO BATCH SCRIPT WILL BE CREATED!!!!!!!!'
+    echo 'NPROC greather than 160! PLEASE use different configuration on THERA!'
+    echo ''
+    echo '          !!!!!!!!NO BATCH SCRIPT WILL BE CREATED!!!!!!!!'
 else
-	nproc2=$nproc
+    nproc2=$nproc
 
-	echo '#!/bin/bash' > $JOBFILE 
-	echo '#$-o '$SEM_HOME'/RUNS/'$name'/SEM_'$job'_'$name'.out -j y' >> $JOBFILE 
-	echo '#$-N '$name >> $JOBFILE 
-	echo '#$-S /bin/bash' >> $JOBFILE 
-	echo '#$-pe ompi '$nproc2 >> $JOBFILE 
-	echo '#$-q ib.q' >> $JOBFILE 
-	echo '#$-M  '$MAIL >> $JOBFILE 
-	echo '#$-m abe' >> $JOBFILE 
-	echo '#$-cwd' >> $JOBFILE 
-	echo '. /etc/profile ' >> $JOBFILE 
-	echo 'export FC='$FC >> $JOBFILE
-	echo 'source ~/.bash_profile' >> $JOBFILE 
-	
+    echo '#!/bin/bash' > $JOBFILE 
+    echo '#$-o '$SEM_HOME'/RUNS/'$name'/SEM_'$job'_'$name'.out -j y' >> $JOBFILE 
+    echo '#$-N '$name >> $JOBFILE 
+    echo '#$-S /bin/bash' >> $JOBFILE 
+    echo '#$-pe ompi '$nproc2 >> $JOBFILE 
+    echo '#$-q ib.q' >> $JOBFILE 
+    echo '#$-M  '$MAIL >> $JOBFILE 
+    echo '#$-m abe' >> $JOBFILE 
+    echo '#$-cwd' >> $JOBFILE 
+    echo '. /etc/profile ' >> $JOBFILE 
+    echo 'export FC='$FC >> $JOBFILE
+    echo 'source ~/.bash_profile' >> $JOBFILE 
+    
 fi
 
 elif [ $SEM_MACHINE == 'HLRB2' ]
@@ -145,9 +151,9 @@ then
 
   read -p ' Do You want to put the job on one partition (place=pack)? [n]/y ' ans
         case $ans in 'y')
-		pack=y
-	;;
-	esac
+        pack=y
+    ;;
+    esac
 nproc2=$nproc
 
 ## BS BS 04.04.2011
@@ -185,9 +191,9 @@ echo "#PBS -M $MAIL" >> $JOBFILE
 echo '#PBS -m abe' >> $JOBFILE 
 if [ pack == 'y' ]
 then
-	echo '#PBS -l place=pack' >> $JOBFILE 
+    echo '#PBS -l place=pack' >> $JOBFILE 
 else
-	echo '#' >> $JOBFILE 
+    echo '#' >> $JOBFILE 
 fi
 echo 'cd '$SEM_HOME'/RUNS/'$name >> $JOBFILE 
 echo '. /etc/profile ' >> $JOBFILE 
@@ -198,80 +204,80 @@ echo 'source ~/.bashrc' >> $JOBFILE
 elif [ $SEM_MACHINE == 'SUPERMUC' ]
 then
 
-	mod=`awk 'BEGIN {print '$nproc'%'$CORES_PER_NODE'}'`
-	if [ $mod -eq 0 ]
-	then
-		num_nodes=`awk 'BEGIN {print int('$nproc'/'$CORES_PER_NODE')}'`
-	else
-		num_nodes=`awk 'BEGIN {print int('$nproc'/'$CORES_PER_NODE')+1}'`
-	fi
+    mod=`awk 'BEGIN {print '$nproc'%'$CORES_PER_NODE'}'`
+    if [ $mod -eq 0 ]
+    then
+        num_nodes=`awk 'BEGIN {print int('$nproc'/'$CORES_PER_NODE')}'`
+    else
+        num_nodes=`awk 'BEGIN {print int('$nproc'/'$CORES_PER_NODE')+1}'`
+    fi
 
-	if [ $num_nodes -le 32 ]
-	then
-		class='micro'
-	elif [ $num_nodes -le 512 ]
-	then
-		class='general'
-	else
-		class='large'
-	fi
+    if [ $num_nodes -le 32 ]
+    then
+        class='micro'
+    elif [ $num_nodes -le 512 ]
+    then
+        class='general'
+    else
+        class='large'
+    fi
 
-echo "#!/bin/bash" 																						 > $JOBFILE
-echo "#@ job_name = $name" 																		>> $JOBFILE
-echo "#@ job_type = $LL_JOB_TYPE" 														>> $JOBFILE
-echo "#@ class = $class" 																			>> $JOBFILE
-echo '#@ error = log-files/$(job_name).log ' 									>> $JOBFILE
-echo '#@ output = log-files/$(job_name).out ' 								>> $JOBFILE
-echo "#@ initialdir = ." 																			>> $JOBFILE
-echo "#@ wall_clock_limit = `printf %02i $duration`:00:00 " 	>> $JOBFILE
-echo "#@ total_tasks = $nproc" 																>> $JOBFILE
-echo "#@ node = $num_nodes" 																	>> $JOBFILE
-echo "#@ network.MPI = sn_all,not_shared,us" 									>> $JOBFILE
-echo "#@ notify_user = $MAIL" 																>> $JOBFILE
-echo "#@ notification = always" 															>> $JOBFILE
-echo "#@ energy_policy_tag = SEM3D_np$nproc" 									>> $JOBFILE
-echo "#@ minimize_time_to_solution = yes" 										>> $JOBFILE
-echo "#@ queue" 																							>> $JOBFILE
-echo '' 																											>> $JOBFILE
-echo '. /etc/profile ' 																				>> $JOBFILE 
-echo '. /etc/profile.d/modules.sh' 														>> $JOBFILE
-echo 'source ~/.bashrc'																				>> $JOBFILE
-echo ''																												>> $JOBFILE 	
-echo "export SEM_TASK=$job" 																	>> $JOBFILE
-echo "export DO_ACTA=$do_ACTA" 																>> $JOBFILE
-echo '' 																											>> $JOBFILE
-echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$4}'"'`'			>> $JOBFILE
-echo 'export jobname=`grep -m 1 job_name $0 | awk '"'{print \$4}'"'`'			>> $JOBFILE
-echo 'export NPROC=`grep -m 1 total_tasks $0 | awk '"'{print \$4}'"'`'     >> $JOBFILE
-echo '' 																											>> $JOBFILE
-echo 'if [ $jobtype == MPICH ]'																>> $JOBFILE
-echo 'then'																										>> $JOBFILE
-echo '	export MPI_VERSION=INTEL'															>> $JOBFILE
-echo 'else'																										>> $JOBFILE
-echo '	export MPI_VERSION=IBM'																>> $JOBFILE
-echo 'fi'																											>> $JOBFILE
+echo "#!/bin/bash"                                                       > $JOBFILE
+echo "#@ job_name = $name"                                              >> $JOBFILE
+echo "#@ job_type = $LL_JOB_TYPE"                                       >> $JOBFILE
+echo "#@ class = $class"                                                >> $JOBFILE
+echo '#@ error = log-files/$(job_name).log '                            >> $JOBFILE
+echo '#@ output = log-files/$(job_name).out '                           >> $JOBFILE
+echo "#@ initialdir = ."                                                >> $JOBFILE
+echo "#@ wall_clock_limit = `printf %02i $duration`:00:00 "             >> $JOBFILE
+echo "#@ total_tasks = $nproc"                                          >> $JOBFILE
+echo "#@ node = $num_nodes"                                             >> $JOBFILE
+echo "#@ network.MPI = sn_all,not_shared,us"                            >> $JOBFILE
+echo "#@ notify_user = $MAIL"                                           >> $JOBFILE
+echo "#@ notification = always"                                         >> $JOBFILE
+echo "#@ energy_policy_tag = SEM3D_np$nproc"                            >> $JOBFILE
+echo "#@ minimize_time_to_solution = yes"                               >> $JOBFILE
+echo "#@ queue"                                                         >> $JOBFILE
+echo ''                                                                 >> $JOBFILE
+echo '. /etc/profile '                                                  >> $JOBFILE 
+echo '. /etc/profile.d/modules.sh'                                      >> $JOBFILE
+echo 'source ~/.bashrc'                                                 >> $JOBFILE
+echo ''                                                                 >> $JOBFILE     
+echo "export SEM_TASK=$job"                                             >> $JOBFILE
+echo "export DO_ACTA=$do_ACTA"                                          >> $JOBFILE
+echo ''                                                                 >> $JOBFILE
+echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$4}'"'`'   >> $JOBFILE
+echo 'export jobname=`grep -m 1 job_name $0 | awk '"'{print \$4}'"'`'   >> $JOBFILE
+echo 'export NPROC=`grep -m 1 total_tasks $0 | awk '"'{print \$4}'"'`'  >> $JOBFILE
+echo ''                                                                 >> $JOBFILE
+echo 'if [ $jobtype == MPICH ]'                                         >> $JOBFILE
+echo 'then'                                                             >> $JOBFILE
+echo '    export MPI_VERSION=INTEL'                                     >> $JOBFILE
+echo 'else'                                                             >> $JOBFILE
+echo '    export MPI_VERSION=IBM'                                       >> $JOBFILE
+echo 'fi'                                                               >> $JOBFILE
 
 
 fi
 
 
 
-#echo ''																												>> $JOBFILE 	
-#echo 'source $SEMCM_SETUP/setup_MPI.sh $MPI_VERSION' >> $JOBFILE
+#echo ''                                                                 >> $JOBFILE     
+#echo 'source $SEMCM_SETUP/setup_MPI.sh $MPI_VERSION'                    >> $JOBFILE
 
-#echo ''																												>> $JOBFILE 	
-#echo 'source $SEMCM_SETUP/setup_ASDF.sh'						>> $JOBFILE
+#echo ''                                                                 >> $JOBFILE     
+#echo 'source $SEMCM_SETUP/setup_ASDF.sh'                                >> $JOBFILE
 
-#echo ''																												>> $JOBFILE 	
-#echo 'NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`' 			>> $JOBFILE
+#echo ''                                                                 >> $JOBFILE     
+#echo 'NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`'                 >> $JOBFILE
 
-echo ''																												>> $JOBFILE 	
-echo 'source $SEM_HOME/shell_scripts/job_run_SEM3D.main' 		  >> $JOBFILE
-echo ''																												>> $JOBFILE 	
-echo 'if [ $DO_ACTA == y ] '                        					>> $JOBFILE
-echo 'then'						                                        >> $JOBFILE
-echo "    source $ACTA_JF_LOCAL \$NPROC"						          >> $JOBFILE
-echo 'fi'						                                          >> $JOBFILE
+echo ''                                                                 >> $JOBFILE     
+echo 'source $SEM_HOME/shell_scripts/job_run_SEM3D.main'                >> $JOBFILE
+echo ''                                                                 >> $JOBFILE     
+echo 'if [ $DO_ACTA == y ] '                                            >> $JOBFILE
+echo 'then'                                                             >> $JOBFILE
+echo "    source $ACTA_JF_LOCAL \$NPROC"                                >> $JOBFILE
+echo 'fi'                                                               >> $JOBFILE
 
 
 echo ''
