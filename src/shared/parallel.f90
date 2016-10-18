@@ -56,9 +56,11 @@ module my_mpi
 
 ! main parameter module for specfem simulations
 
-  use mpi
+!  use mpi
 
   implicit none
+
+  include 'mpif.h'
 
   integer :: my_local_mpi_comm_world, my_local_mpi_comm_for_bcast
 
