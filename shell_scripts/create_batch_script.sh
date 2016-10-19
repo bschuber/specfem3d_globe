@@ -212,14 +212,30 @@ then
         num_nodes=`awk 'BEGIN {print int('$nproc'/'$CORES_PER_NODE')+1}'`
     fi
 
-    if [ $num_nodes -le 32 ]
+    # Phase 2
+    if [ $LRZ_SUB_ARCH == Haswell_EP ]
     then
-        class='micro'
-    elif [ $num_nodes -le 512 ]
+        if [ $num_nodes -le 20 ]
+        then
+            class='micro'
+        elif [ $num_nodes -le 512 ]
+        then
+            class='general'
+        else
+            class='large'
+        fi
+    # Phase 1, Thin Nodes
+    elif [ $LRZ_SUB_ARCH == SandyBridge_EP ]
     then
-        class='general'
-    else
-        class='large'
+        if [ $num_nodes -le 32 ]
+        then
+            class='test'
+        elif [ $num_nodes -le 512 ]
+        then
+            class='general'
+        else
+            class='large'
+        fi
     fi
 
 echo "#!/bin/bash"                                                       > $JOBFILE
