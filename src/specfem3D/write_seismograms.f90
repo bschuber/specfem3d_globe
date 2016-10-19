@@ -159,6 +159,8 @@
           islice_selected_rec, &
           seismo_offset,seismo_current, &
           OUTPUT_SEISMOS_ASCII_TEXT, &
+          OUTPUT_SEISMOS_SAC_ALPHANUM, & ! BS BS
+          OUTPUT_SEISMOS_SAC_BINARY, & ! BS BS 
           OUTPUT_SEISMOS_ASDF, &
           NTSTEP_BETWEEN_OUTPUT_SEISMOS, &
           SAVE_ALL_SEISMOS_IN_ONE_FILE,USE_BINARY_FOR_LARGE_FILE, &
