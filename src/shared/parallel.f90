@@ -56,7 +56,7 @@ module my_mpi
 
 ! main parameter module for specfem simulations
 
-!  use mpi
+  !use mpi
 
   implicit none
 
