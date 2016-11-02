@@ -212,7 +212,7 @@
   !--- MPI variables
   integer :: mysize, comm
   !--- Loop variables
-  integer :: i, j, k
+  integer :: i, j, k, l
   !--- Error variable
   integer :: ier
 
@@ -412,7 +412,7 @@
     if (myrank == 0) then
         call ASDF_initialize_hdf5_f(ier);
         call ASDF_create_new_file_serial_f(trim(OUTPUT_FILES) // "synthetic.h5" // C_NULL_CHAR, current_asdf_handle)
-        
+    
         call ASDF_write_string_attribute_f(current_asdf_handle, "file_format" // C_NULL_CHAR, &
                                            "ASDF" // C_NULL_CHAR, ier)
         call ASDF_write_string_attribute_f(current_asdf_handle, "file_format_version" // C_NULL_CHAR, &
@@ -499,16 +499,28 @@
 
       do j = 1, num_stations_gather(k) ! loop over number of stations on that process
 
+        l = (j-1)*(NDIM) ! Index of current receiver in asdf_container%records
+
         ! First get the information to the master proc
         if (current_proc == 0) then ! current_proc is master proc
 
-          one_seismogram(:,:) = seismograms(:,j,:)
+          !one_seismogram(:,:) = seismograms(:,j,:)
+          if (myrank == 0) then
+            do i = 1, NDIM
+            !  write(*,*) j, l, l+i, size(asdf_container%records)
+              one_seismogram(i,:) = asdf_container%records(l+i)%record(1:seismo_current)
+            enddo
+          endif
 
         else ! current_proc is not master proc
 
           if (myrank == current_proc) then
 
-            one_seismogram(:,:) = seismograms(:,j,:)
+            !one_seismogram(:,:) = seismograms(:,j,:)
+            do i = 1, NDIM
+              one_seismogram(i,:) = asdf_container%records(l+i)%record(1:seismo_current)
+            enddo
+
             call send_cr(one_seismogram,NDIM*seismo_current,receiver,itag)
 
           elseif (myrank == 0) then
@@ -570,7 +582,10 @@
           trim(station_names_gather(j, k)) // C_NULL_CHAR, &
           station_grp)
 
+        l = (j-1)*(NDIM) ! Index of current receiver in asdf_container%records
+
         do  i = 1, NDIM ! loop over each component
+
           ! Generate unique waveform name
           write(waveform_name, '(a)') &
             trim(network_names_gather(j,k)) // "." // &
@@ -582,8 +597,11 @@
             data_ids(i))
 
           if (k == myrank+1) then
-             call ASDF_write_partial_waveform_f(data_ids(i), &
-                                        seismograms(i,j,1:seismo_current), seismo_offset, seismo_current, ier)
+
+            one_seismogram(i,:) = asdf_container%records(l+i)%record(1:seismo_current)
+
+            call ASDF_write_partial_waveform_f(data_ids(i), &
+                                        one_seismogram(i,1:seismo_current), seismo_offset, seismo_current, ier)
           endif
 
           call ASDF_close_dataset_f(data_ids(i), ier)
