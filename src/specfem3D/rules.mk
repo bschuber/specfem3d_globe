@@ -280,7 +280,7 @@ endif
 #### rules for executables
 ####
 
-specfem3D_ALL_OBJECTS = $(specfem3D_OBJECTS) $(specfem3D_SEMCM_OBJECTS) $(specfem3D_SHARED_OBJECTS)
+specfem3D_ALL_OBJECTS = $(specfem3D_SHARED_OBJECTS) $(specfem3D_OBJECTS) $(specfem3D_SEMCM_OBJECTS)
 
 ifeq ($(CUDA),yes)
 SPECFEM_LINK_FLAGS = $(LDFLAGS) $(MPILIBS) $(CUDA_LINK) $(LIBS)
@@ -290,7 +290,7 @@ endif
 
 # non-gpu or opencl
 ifeq ($(ASDF),yes)
-SPECFEM_LINK_FLAGS += $(ASDF_LIBS) -lhdf5hl_fortran -lhdf5_hl -lhdf5 -lstdc++
+SPECFEM_LINK_FLAGS += $(ASDF_LIBS) -lhdf5_hl -lhdf5 -lstdc++
 endif
 
 

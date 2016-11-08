@@ -14,11 +14,16 @@ do_compile=${tmp2:='y'}
 
 jobfile=${tmp3:='job_run_SEM3D'}
 
+do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
+ACTA_INPUT_EX=$ACTA_HOME/utils/run_ACTA-Py.in.example
+ACTA_INPUT=run_ACTA-Py.in
+
 BINDIR=./bin
 
 NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
 
 export jobtype=`grep -m 1 job_type $jobfile | awk '{print $4}'`
+export jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
 
 if [ $jobtype == MPICH ]
 then
@@ -27,7 +32,14 @@ else
 	export MPI_VERSION=IBM
 fi
 
-source $SEMCM_HOME/bash_SETUP/setup_MPI.sh
+MACHINE_FILE=
+if [ $MACHINE == $MACHINE_SUPERMUC ]
+then
+    read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
+fi
+
+source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
+source $SEMCM_SETUP/setup_ASDF.sh
 
 echo MPI command = $MPIRUN_NPROC
 
@@ -59,11 +71,13 @@ stat=0
 ##fi
 
 LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
-LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$dir 
+LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
 
-test -d $LOCAL_PATH_LINK
-if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
-ln -sf $LOCAL_PATH_LINK $LOCAL_PATH
+#test -d $LOCAL_PATH_LINK
+#if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
+mkdir -p $LOCAL_PATH_LINK
+rm -f $LOCAL_PATH
+ln -s $LOCAL_PATH_LINK $LOCAL_PATH
 
 #if ! test -d OUTPUT_FILES
 #then
@@ -169,26 +183,24 @@ echo ' Directory "Visualization" does not exist! '
 fi
 
 
-do_dtam=`grep 'export DO_DTAM' $jobfile | sed -s 's/.*=//'`
-jobfile_dtam=job_run_dtam.main
-
-if [ $do_dtam == y ]
+if [ $do_ACTA == y ]
 then
-  if ! test -s $jobfile_dtam 
+  if ! test -s $ACTA_INPUT
   then
-    cp $DTAM_HOME/utils/$jobfile_dtam .
+    cp $ACTA_INPUT_EX $ACTA_INPUT
   fi
 
-  echo "*** Please edit the file $jobfile_dtam!     ***"
+
+  echo "*** Please edit the file $ACTA_INPUT!     ***"
   read -p "*** Please enter the editor command to use! " edit_cmd
   echo ""
-  $edit_cmd $jobfile_dtam
+  $edit_cmd $ACTA_INPUT
   if [ $? -ne 0 ]
   then
     stat=1
   fi
   echo ""
-  echo "*** New dtam job file $jobfile_dtam created! ***"
+  echo "*** New ACTA input file $ACTA_INPUT created! ***"
   echo ""
 
 fi
@@ -205,10 +217,27 @@ case $job_type in --batch-job) job_type=-b;esac
 
 if [ $do_config == 'y' ]
 then
-	./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC --with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS
+    if test `awk '/OUTPUT_SEISMOS_ASDF/ {if ($3==".true.") print "ASDF"}' DATA/Par_file`
+    then
+	    ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC --with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS
+    else
+	    ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC ASDF_LIBS=''
+    fi
 
 	#./my_configure $SEM_FC $SEM_CC $SEM_MPIFC
 fi
+
+if [ $MACHINE == $MACHINE_SUPERMUC ]
+then
+    if [ $MPI_VERSION == IBM ]
+    then
+        ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 200'
+    elif [ $MPI_VERSION == INTEL ]
+    then
+        ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 1000'
+    fi
+fi
+
 
 if [ $do_compile == 'y' ]
 then
@@ -270,6 +299,7 @@ fi
 if [ $SEM_MACHINE == 'SUPERMUC' ]
 then
   poe $BINDIR/xcheck_input  > check_input.log 2> /dev/null
+  rm -Rf fort.42
 else
   #$BINDIR/xcheck_input < in.txt > check_input.log #2> /dev/null
   $BINDIR/xcheck_input  > check_input.log 2> /dev/null

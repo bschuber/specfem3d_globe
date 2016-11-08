@@ -159,6 +159,8 @@
           islice_selected_rec, &
           seismo_offset,seismo_current, &
           OUTPUT_SEISMOS_ASCII_TEXT, &
+          OUTPUT_SEISMOS_SAC_ALPHANUM, & ! BS BS
+          OUTPUT_SEISMOS_SAC_BINARY, & ! BS BS 
           OUTPUT_SEISMOS_ASDF, &
           NTSTEP_BETWEEN_OUTPUT_SEISMOS, &
           SAVE_ALL_SEISMOS_IN_ONE_FILE,USE_BINARY_FOR_LARGE_FILE, &
@@ -182,6 +184,11 @@
 
   ! write out seismograms: all processes write their local seismograms themselves
   if (.not. WRITE_SEISMOGRAMS_BY_MASTER) then
+
+    if (OUTPUT_SEISMOS_SAC_ALPHANUM .or. OUTPUT_SEISMOS_SAC_BINARY .or. &
+       (OUTPUT_SEISMOS_ASCII_TEXT .and. .not. SAVE_ALL_SEISMOS_IN_ONE_FILE)) &
+       write(OUTPUT_FILES,'(A,A,I6.6)') trim(OUTPUT_FILES),'/seismograms/proc_',myrank ! BS BS
+       call execute_command_line('mkdir -p '//trim(OUTPUT_FILES))                      ! BS BS
 
     ! all the processes write their local seismograms themselves
     if (OUTPUT_SEISMOS_ASCII_TEXT .and. SAVE_ALL_SEISMOS_IN_ONE_FILE) then
@@ -231,8 +238,32 @@
     ! create one large file instead of one small file per station to avoid file system overload
     if (OUTPUT_SEISMOS_ASCII_TEXT .and. SAVE_ALL_SEISMOS_IN_ONE_FILE) close(IOUT)
 
+  elseif (WRITE_SEISMOGRAMS_BY_MASTER .and. OUTPUT_SEISMOS_ASDF) then
+    ! BS BS 
+    ! The writing of seismograms by the master proc is handled within
+    ! write_asdf()
+    ! initializes the ASDF data structure by allocating arrays
+    call init_asdf_data(nrec_local)
+    call synchronize_all()
+    do irec_local = 1,nrec_local
+
+      ! get global number of that receiver
+      irec = number_receiver_global(irec_local)
+
+      one_seismogram(:,:) = seismograms(:,irec_local,:)
+
+      ! write this seismogram
+      ! note: ASDF data structure is given in module
+      !       stores all traces into ASDF container in case
+      call write_one_seismogram(one_seismogram,irec,irec_local)
+    enddo
+    call write_asdf()
+    call synchronize_all()
+    ! deallocate the container
+    call close_asdf_data()
+
   else
-    ! WRITE_SEISMOGRAMS_BY_MASTER
+    ! WRITE_SEISMOGRAMS_BY_MASTER .and. .not. OUTPUT_SEISMOS_ASDF
 
     ! only the master process does the writing of seismograms and
     ! collects the data from all other processes
@@ -343,6 +374,7 @@
         enddo
       endif
     endif
+
   endif ! WRITE_SEISMOGRAMS_BY_MASTER
 
   deallocate(one_seismogram)
