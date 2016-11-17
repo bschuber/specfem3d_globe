@@ -145,7 +145,7 @@ mkdir -p log-files
 		#       	then 
 		#		stat=1; 
 	  #		else 
-        if [ `shell_scripts/check_SEM_generate_seismo_subdir.sh` == .true. ]
+        if [ `$SEM_HOME/shell_scripts/check_SEM_generate_seismo_subdir.sh` == .true. ]
         then
 	        mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION
 		    for ((j=0;j<$NPROC;j++))
@@ -168,7 +168,7 @@ mkdir -p log-files
 			ln -s $CMTSOLUTION CMTSOLUTION 
             cd -
 
-            if [ `shell_scripts/check_SEM_generate_seismo_subdir.sh` == .true. ]
+            if [ `$SEM_HOME/shell_scripts/check_SEM_generate_seismo_subdir.sh` == .true. ]
             then
 			    rm -f OUTPUT_FILES/seismograms
 			    ln -sv seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
