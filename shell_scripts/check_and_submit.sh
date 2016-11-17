@@ -160,7 +160,10 @@ mkdir -p log-files
 	#then
 		if [ $NCMT -eq 1 ]
 		then
-			cp DATA/$CMTSOLUTION DATA/CMTSOLUTION 
+            cd DATA
+            rm -f CMTSOLUTION
+			ln -s $CMTSOLUTION CMTSOLUTION 
+            cd -
 
 			rm OUTPUT_FILES/seismograms
 			ln -sv seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
