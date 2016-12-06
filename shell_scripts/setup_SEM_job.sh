@@ -4,33 +4,63 @@ cur_dir=(`pwd`)
 
 case $1 in 
        ''|-h|--help)
-#echo ' Usage: setup_job dir job_type job tmp_dir'
-echo ' Usage: setup_job dir job_type job create_Par_file_type'
+echo " Usage: $0 <Simulation_directory_name> "
 exit
 ;;
 esac
 
 dir=$1
-job_type=$2
-job=$3
+#job_type=$2
+#job=$3
 #ACTA_JOBFILE=$4
-tmp2=$4
-#tmp_dir=$4
+#tmp2=$4
 #multiple=$4
 
-create_Par_file_type=${tmp2:='-s'}
+#create_Par_file_type=${tmp2:='-s'}
 
 
-#case $tmp_dir in
-#	'') echo 'Please specify a temporary directory in which to run the job!'
-#	exit
-#	;;
-#esac
 
 jobfile=job_run_SEM3D
 
 I_DIR=DATA
 
+echo ' '
+echo '             *** SETUP-SCRIPT for SEM3D jobs ***             '
+
+# LE LE
+echo ' '
+read -p " Please specify the job                     mesher/solver/[both] " job
+case $job in '') job=both; esac
+if [ $job != "both" -a $job != "mesher" -a $job != "solver" ]
+then 
+   echo "   *** Not a valid input for job! ***"
+   exit
+fi
+
+echo ' '
+read -p " Please specify the job_type                --inter-active/-i/--batch-job/[-b] " job_type
+case $job_type in '') job_type=-b; esac
+if [ $job_type != "-b" -a $job_type != "-i" -a $job_type != "--batch-job" -a $job_type != "--inter-active" ]
+then 
+   echo "   *** Not a valid input for job_type! ***"
+   exit
+fi
+
+echo ' '
+read -p " Please specify the create_Par_file_type    -d/-e/[-s] " create_Par_file_type
+case $create_Par_file_type in '') create_Par_file_type=-s; esac
+if [ $create_Par_file_type != "-s" -a $create_Par_file_type != "-d" -a $create_Par_file_type != "-e" ]
+then 
+   echo "    *** Not a valid input for create_Par_file_type! ***"
+   exit
+fi
+
+#echo ' '
+#echo 'job_type' $job_type, 'job' $job, $create_Par_file_type
+# LE end
+
+
+echo ' '
 read -p " Please specify, which version of MPI should be used [$MPI_VERSION] " MPI_VERSION_IN
 case $MPI_VERSION_IN in '') MPI_VERSION_IN=$MPI_VERSION; esac
 export MPI_VERSION=$MPI_VERSION_IN
@@ -47,9 +77,6 @@ esac
 
 #SETUP_DIR=RUNS # old version
 SETUP_DIR=$cur_dir 
-
-echo ' '
-echo '             *** SETUP-SCRIPT for SEM3D jobs ***             '
 
 if (! test -d $SETUP_DIR/$dir )
 then
@@ -90,6 +117,7 @@ $SEM_HOME/shell_scripts/create_SEM_Par_file.sh $dir $create_Par_file_type
 
 if [ $? -ne 0 ]; then exit; fi
 
+$SEM_HOME/shell_scripts/create_MCM_Par_file.sh
 
 get_src='y'
 NCMT=1
