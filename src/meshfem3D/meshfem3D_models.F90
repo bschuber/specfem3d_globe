@@ -34,6 +34,10 @@
 
   use meshfem3D_models_par
 
+  ! BS BS MCM begin
+  use model_MCM_params
+  ! BS BS end
+
   implicit none
 
   integer :: myrank
@@ -87,7 +91,7 @@
 ! BS BS MCM begin
     ! Initialize and broadcast model_MCM in all cases (e.g., 1-D and 3-D)
     case (REFERENCE_MODEL_MCM)
-      call model_MCM_init_parallel(myrank)
+      call model_MCM_init_parallel(myrank,MCM_V%MODEL)
 ! BS BS end
 
   end select
@@ -623,7 +627,9 @@
 
 ! BS BS MCM begin
       case(THREE_D_MODEL_MCM) 
-        call model_MCM_3D_SEM3D(xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho)
+        call model_MCM_mantle_SEM3D(ISOTROPIC_3D_MANTLE,r_used,xmesh,ymesh,zmesh,vsh,vph,rho)
+        vpv=vph
+        vsv=vsh
 ! BS BS MCM end
 
       case default

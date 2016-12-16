@@ -215,6 +215,7 @@ meshfem3D_SEMCM_OBJECTS = \
   $O/model_MCM_params_SEM3D.SEMCM.o \
   $O/model_MCM_SEM3D.SEMCM.o \
   $O/model_MCM_parallel.SEMCMmpi.o \
+  $O/model_prem_iso_pure.SEMCM.o \
 	$(EMPTY_MACRO)
 
 meshfem3D_SEMCM_check_input_OBJECTS = \
