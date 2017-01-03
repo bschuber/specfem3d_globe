@@ -182,7 +182,7 @@
     call model_attenuation_broadcast(myrank,AM_V,MIN_ATTENUATION_PERIOD,MAX_ATTENUATION_PERIOD)
 
     ! 3D attenuation
-    if (ATTENUATION_3D) then
+    if (ATTENUATION_3D .and. .not. THREE_D_MODEL == THREE_D_MODEL_MCM) then
       ! Colleen's model defined originally between 24.4km and 650km
       call model_atten3D_QRFSI12_broadcast(myrank)
     else
