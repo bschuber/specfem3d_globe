@@ -1013,8 +1013,18 @@
       endif
     endif ! CRUSTAL
 
-    ! gets value according to radius/theta/phi location and idoubling flag
-    call model_atten3D_QRFSI12(r_used,theta_degrees,phi_degrees,Qmu,idoubling)
+    !-----TB---TB----
+    if(THREE_D_MODEL == THREE_D_MODEL_MCM) then
+      ! gets value according to x,y,z location and idoubling flag:
+      call model_MCM_atten3D_SEM3D(r_used, Qmu)
+    !-----TB---TB----
+
+    else
+
+      ! gets value according to radius/theta/phi location and idoubling flag
+      call model_atten3D_QRFSI12(r_used,theta_degrees,phi_degrees,Qmu,idoubling)
+
+    endif
 
   else
 
