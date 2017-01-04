@@ -140,7 +140,7 @@
   use model_sea1d_par, only: &
     NR_SEA1D,SEA1DM_V_radius_sea1d,SEA1DM_V_Qmu_sea1d
 
-  use MP_params
+  use MP_params ! BS BS 
 
   implicit none
 
@@ -159,31 +159,10 @@
   ! parameter definitions
   double precision, parameter :: R120 = 6251.d3 ! as defined by IASP91
 
-
   ! begin --------------------TB TB------------------------------
-  integer :: m,n
-  !character(len=MAX_CHAR_MP) QMODEL_local
-  double precision, dimension(nR_MP_Q) :: R_vec_MP
-  double precision, dimension(nR_MP_Q) :: Qmu_vec_local
+  double precision, dimension(nR_MP_Q) :: R_vec_MP, Qmu_vec_MP
+  ! end ----------------------TB TB------------------------------
 
-  ! define radius- & Q-vector:
-  do m = 1, nD_MP_max
-    R_vec_MP(m) = R_EARTH - (MP_V%D_vec_MP(m) * 1000d0)
-    Qmu_vec_local(m) = MP_V%Qmu_vec_MP(m)
-  end do
-  R_vec_MP(nD_MP_max+1) = R_vec_MP(nD_MP_max)
-  R_vec_MP(nD_MP_max+2) = RICB
-  R_vec_MP(nD_MP_max+3) = RICB
-  R_vec_MP(nD_MP_max+4) = 0.0d0
-  Qmu_vec_local(nD_MP_max+1) = 0.0d0
-  Qmu_vec_local(nD_MP_max+2) = 0.0d0
-  Qmu_vec_local(nD_MP_max+3) = 84.6d0
-  Qmu_vec_local(nD_MP_max+4) = 84.6d0
-  forall (n=1:size(R_vec_MP)) R_vec_MP(n:n) = R_vec_MP(size(R_vec_MP)-n+1:size(R_vec_MP)-n+1)
-  forall (n=1:size(Qmu_vec_local)) Qmu_vec_local(n:n) = Qmu_vec_local(size(Qmu_vec_local)-n+1:size(Qmu_vec_local)-n+1)
-  !R_vec_MP = R_vec_MP(nR_MP_Q:1:-1)
-  !Qmu_vec_local = Qmu_vec_local(nR_MP_Q:1:-1)
-  ! end --------------------------TB TB------------------------------
 
   ! uses "pure" 1D models including their 1D-crust profiles
   ! (uses USE_EXTERNAL_CRUSTAL_MODEL set to false)
@@ -193,11 +172,9 @@
     AM_V%Qn = 12
 
   ! begin --------------------TB TB------------------------------
-  else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_DURAND) then
-    AM_V%Qn = nR_MP_Q
-  else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_SL8) then
-    AM_V%Qn = nR_MP_Q
-  else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F) then
+  else if ((REFERENCE_1D_MODEL == REFERENCE_MODEL_DURAND) .or. &
+           (REFERENCE_1D_MODEL == REFERENCE_MODEL_SL8)    .or. &
+           (REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F)) then
     AM_V%Qn = nR_MP_Q
   ! end --------------------------TB TB------------------------------
 
@@ -242,15 +219,12 @@
     AM_V%Qmu(:)    = Mak135_V_Qmu_ak135(:)
 
   ! begin --------------------TB TB------------------------------
-  else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_DURAND) then
+  else if ((REFERENCE_1D_MODEL == REFERENCE_MODEL_DURAND) .or. &
+           (REFERENCE_1D_MODEL == REFERENCE_MODEL_SL8)    .or. &
+           (REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F)) then
+    call model_MCM_attenuation_setup_SEM3D(R_EARTH,RICB,R_vec_MP,Qmu_vec_MP)
     AM_V%Qr(:)     = R_vec_MP(:)
-    AM_V%Qmu(:)    = Qmu_vec_local(:)
-  else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_SL8) then
-    AM_V%Qr(:)     = R_vec_MP(:)
-    AM_V%Qmu(:)    = Qmu_vec_local(:)
-  else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F) then
-    AM_V%Qr(:)     = R_vec_MP(:)
-    AM_V%Qmu(:)    = Qmu_vec_local(:)
+    AM_V%Qmu(:)    = Qmu_vec_MP(:)
   ! end --------------------------TB TB------------------------------
 
   else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_1066A) then
