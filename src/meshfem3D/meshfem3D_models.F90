@@ -36,6 +36,8 @@
 
   ! BS BS MCM begin
   use model_MCM_params
+  use shared_input_parameters, only: &
+    SAVE_MESH_FILES
   ! BS BS end
 
   implicit none
@@ -92,6 +94,11 @@
     ! Initialize and broadcast model_MCM in all cases (e.g., 1-D and 3-D)
     case (REFERENCE_MODEL_MCM)
       call model_MCM_init_parallel(myrank,MCM_V%MODEL)
+      ! In SEM3D, we need to limit Q values from the MCM to the range specified in mp.h
+      ! This statement needs to come after call to model_MCM_init_parallel()
+      MP_V%LIMIT_Q = .true.
+      ! This statement needs to come after call to model_MCM_init_parallel()
+      if (SAVE_MESH_FILES) call model_MCM_1D_init()
 ! BS BS end
 
   end select

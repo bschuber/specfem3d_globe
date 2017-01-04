@@ -202,11 +202,12 @@ meshfem3D_SHARED_OBJECTS = \
 # BS BS MCM These files come from the SEMCM directory
 meshfem3D_SEMCM_OBJECTS = \
   $O/string_utility.SEMCM.o \
-	$O/num_recipes.SEMCM.o \
-	$O/lgndr_MCM.SEMCM.o \
-	$O/kdtree2.SEMCM.o \
-	$O/TERRA_aux.SEMCM.o \
+  $O/num_recipes.SEMCM.o \
+  $O/lgndr_MCM.SEMCM.o \
+  $O/kdtree2.SEMCM.o \
+  $O/TERRA_aux.SEMCM.o \
   $O/xyz_2_rthetaphi_MCM.SEMCM.o \
+  $O/MCM_aux.SEMCM.o \
   $O/MP_params.SEMCM.o \
   $O/MP_conversion.SEMCM.o \
   $O/MP_parallel.SEMCMmpi.o \
