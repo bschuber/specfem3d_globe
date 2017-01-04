@@ -681,9 +681,6 @@
   integer, parameter :: REFERENCE_MODEL_1DREF = 5
   integer, parameter :: REFERENCE_MODEL_JP1D  = 6
   integer, parameter :: REFERENCE_MODEL_SEA1D = 7
-  integer, parameter :: REFERENCE_MODEL_DURAND = 797 ! TB TB MCM
-  integer, parameter :: REFERENCE_MODEL_SL8 = 798 ! TB TB MCM
-  integer, parameter :: REFERENCE_MODEL_AK135F = 799 ! TB TB MCM
   integer, parameter :: REFERENCE_MODEL_MCM = 903 ! BS BS MCM
 
 ! define flag for 3D Earth model

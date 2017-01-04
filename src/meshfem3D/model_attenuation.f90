@@ -163,21 +163,12 @@
   double precision, dimension(nR_MP_Q) :: R_vec_MP, Qmu_vec_MP
   ! end ----------------------TB TB------------------------------
 
-
   ! uses "pure" 1D models including their 1D-crust profiles
   ! (uses USE_EXTERNAL_CRUSTAL_MODEL set to false)
   if (REFERENCE_1D_MODEL == REFERENCE_MODEL_PREM) then
     AM_V%Qn = 12
   else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_IASP91) then
     AM_V%Qn = 12
-
-  ! begin --------------------TB TB------------------------------
-  else if ((REFERENCE_1D_MODEL == REFERENCE_MODEL_DURAND) .or. &
-           (REFERENCE_1D_MODEL == REFERENCE_MODEL_SL8)    .or. &
-           (REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F)) then
-    AM_V%Qn = nR_MP_Q
-  ! end --------------------------TB TB------------------------------
-
   else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F_NO_MUD) then
     ! redefines "pure" 1D model without crustal modification
     call define_model_ak135(.false.)
@@ -196,6 +187,12 @@
     ! redefines "pure" 1D model without crustal modification
     call define_model_sea1d(.false.)
     AM_V%Qn = NR_SEA1D
+
+  ! begin --------------------TB TB------------------------------
+  else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MCM) then
+    AM_V%Qn = nR_MP_Q
+  ! end ----------------------TB TB------------------------------
+
   else
     call exit_MPI(myrank, 'Reference 1D Model Not recognized')
   endif
@@ -217,16 +214,6 @@
   else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F_NO_MUD) then
     AM_V%Qr(:)     = Mak135_V_radius_ak135(:)
     AM_V%Qmu(:)    = Mak135_V_Qmu_ak135(:)
-
-  ! begin --------------------TB TB------------------------------
-  else if ((REFERENCE_1D_MODEL == REFERENCE_MODEL_DURAND) .or. &
-           (REFERENCE_1D_MODEL == REFERENCE_MODEL_SL8)    .or. &
-           (REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F)) then
-    call model_MCM_attenuation_setup_SEM3D(R_EARTH,RICB,R_vec_MP,Qmu_vec_MP)
-    AM_V%Qr(:)     = R_vec_MP(:)
-    AM_V%Qmu(:)    = Qmu_vec_MP(:)
-  ! end --------------------------TB TB------------------------------
-
   else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_1066A) then
     AM_V%Qr(:)     = M1066a_V_radius_1066a(:)
     AM_V%Qmu(:)    = M1066a_V_Qmu_1066a(:)
@@ -239,6 +226,14 @@
   else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_SEA1D) then
     AM_V%Qr(:)     = SEA1DM_V_radius_sea1d(:)
     AM_V%Qmu(:)    = SEA1DM_V_Qmu_sea1d(:)
+
+  ! begin --------------------TB TB------------------------------
+  else if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MCM) then
+    call model_MCM_attenuation_setup_SEM3D(R_EARTH,RICB,R_vec_MP,Qmu_vec_MP)
+    AM_V%Qr(:)     = R_vec_MP(:)
+    AM_V%Qmu(:)    = Qmu_vec_MP(:)
+  ! end ----------------------TB TB------------------------------
+
   endif
 
   do i = 1, AM_V%Qn
