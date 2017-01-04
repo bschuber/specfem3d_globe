@@ -195,16 +195,8 @@
     else
       ! sets up attenuation coefficients according to the chosen, "pure" 1D model
       ! (including their 1D-crustal profiles)
-! BS BS MCM begin
-     if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MCM) then
-      call model_attenuation_setup(myrank,REFERENCE_MODEL_PREM,RICB,RCMB, &
-                                   R670,R220,R80,AM_V,AM_S,AS_V,CRUSTAL)
-     else
       call model_attenuation_setup(myrank,REFERENCE_1D_MODEL,RICB,RCMB, &
                                    R670,R220,R80,AM_V,AM_S,AS_V,CRUSTAL)
-     endif ! REFERENCE_MODEL_MCM
-! BS BS MCM end
-
     endif
 
   endif
