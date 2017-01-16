@@ -207,11 +207,11 @@ meshfem3D_SEMCM_OBJECTS = \
   $O/kdtree2.SEMCM.o \
   $O/TERRA_aux.SEMCM.o \
   $O/xyz_2_rthetaphi_MCM.SEMCM.o \
-  $O/MCM_aux.SEMCM.o \
   $O/MP_params.SEMCM.o \
   $O/MP_conversion.SEMCM.o \
   $O/MP_parallel.SEMCMmpi.o \
   $O/model_MCM_params.SEMCM.o \
+  $O/MCM_aux.SEMCM.o \
   $O/model_MCM.SEMCM.o \
   $O/model_MCM_params_SEM3D.SEMCM.o \
   $O/model_MCM_SEM3D.SEMCM.o \
