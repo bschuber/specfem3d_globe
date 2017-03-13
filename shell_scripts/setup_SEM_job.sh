@@ -117,7 +117,7 @@ $SEM_HOME/shell_scripts/create_SEM_Par_file.sh $dir $create_Par_file_type
 
 if [ $? -ne 0 ]; then exit; fi
 
-$SEM_HOME/shell_scripts/create_MCM_Par_file.sh
+$SEM_HOME/shell_scripts/create_MCM_Par_file.sh `$SEM_HOME/shell_scripts/get_SEM_Par_file_value.sh MODEL`
 
 get_src='y'
 NCMT=1
