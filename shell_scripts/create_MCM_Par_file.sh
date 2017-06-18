@@ -14,11 +14,11 @@ MP_MODEL=${MP_TYPE}_${MP_COMPOSITION}_${MP_ANELASTIC_CORR}
 CRUST=`echo $tmp | awk '{print $5}'`
 MCM=`echo $tmp | awk '{print $6}'`
 
-TAUP_MODEL=$TAUP_MODEL_PATH/'MCM_'$MP_MODEL'_'$CRUST1D'_'$MCM'.npz'
-EARTH_FLATTENING=$TAUP_MCM_EARTH_FLATTENING
-
 MODEL1D='MCM1D00'
 CRUST1D='C1D2L'
+
+TAUP_MODEL=$TAUP_MODEL_PATH/'MCM_'$MP_MODEL'_'$CRUST1D'_'$MCM'.npz'
+EARTH_FLATTENING=$TAUP_MCM_EARTH_FLATTENING
 
 echo '#!/bin/bash'                                                             >  $MCM_Par_file #ATTENTION: We delete any previous $MCM_Par_file
 echo ""                                                                        >> $MCM_Par_file
@@ -40,5 +40,3 @@ echo "TAUP_MODEL=\$TAUP_MODEL_PATH/'MCM_'\$MP_MODEL'_'\$CRUST1D'_'\$MCM'.npz'" >
 echo "EARTH_FLATTENING=$EARTH_FLATTENING"                                      >> $MCM_Par_file
 echo "R_EARTH_KM=$R_EARTH_KM"                                                  >> $MCM_Par_file # R_EARTH_KM is defined in $SEMCM_HOME/SETUP/bash_profile
 echo ""                                                                        >> $MCM_Par_file
-
-
