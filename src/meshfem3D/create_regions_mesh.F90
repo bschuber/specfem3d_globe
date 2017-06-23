@@ -46,6 +46,7 @@
 !
 
   use meshfem3D_par, only: &
+    NPROCTOT, REFERENCE_MODEL_MCM, & ! BS BS
     ibool,idoubling,xstore,ystore,zstore, &
     xstore_glob,ystore_glob,zstore_glob, &
     IMAIN,volume_total,Earth_mass_total,Earth_center_of_mass_x_total,Earth_center_of_mass_y_total,Earth_center_of_mass_z_total, &
@@ -60,8 +61,12 @@
     ROTATION,EXACT_MASS_MATRIX_FOR_ROTATION,GRAVITY_INTEGRALS
 
   use meshfem3D_models_par, only: &
+    REFERENCE_1D_MODEL, & ! BS BS
     SAVE_BOUNDARY_MESH,SUPPRESS_CRUSTAL_MESH,REGIONAL_MOHO_MESH, &
     OCEANS
+
+  use model_MCM_params ! BS BS
+
 #ifdef CEM
   use meshfem3D_models_par, only: CEM_REQUEST
 #endif
@@ -196,7 +201,6 @@
 
     endif
 #endif
-
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   case (2) !!!!!!!!!!! second pass of the mesher
@@ -477,6 +481,44 @@
     stop 'there cannot be more than two passes in mesh creation'
 
   end select  ! end of test if first or second pass
+
+  ! BS BS begin
+  ! For the MCMs, we now need to initialize and broadcast the model (i.e., now that the 
+  ! geometric information of the elements is available after pass 1 of create_regions_mesh()).
+  if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MCM .and. ipass == 1 &
+      .and. iregion_code == IREGION_CRUST_MANTLE) then
+
+    call synchronize_all()
+
+    call get_centroid_of_proc_SEM3D()
+
+    if (myrank == 0 .and. SAVE_MESH_FILES) MCM_V%MCM1D_init=.true.
+
+    call model_MCM_init_parallel(myrank,NPROCTOT,MCM_V%MODEL)
+    ! In SEM3D, we need to limit Q values from the MCM to the range specified in mp.h
+    ! This statement needs to come after call to model_MCM_init_parallel()
+    MP_V%LIMIT_Q = .true.
+
+    if (myrank == 0) then
+      write(IMAIN,*) 'Finished initializing model_MCM in parallel in SEM3D'
+      flush(IMAIN)
+      flush(6)
+    endif
+
+    call synchronize_all()
+
+!    ! This statement needs to come after call to model_MCM_init_parallel()
+!    if (SAVE_MESH_FILES .and. .not. MCM_V%MCM1D_init) then
+!      if (MCM_V%READ_LOCAL_CHUNK) then
+!        call model_MCM_1D_init_LC(myrank)
+!      else
+!        call model_MCM_1D_init()
+!      endif
+!    endif
+
+  endif
+  ! BS BS end
+
 
 
   ! deallocate these arrays after each pass

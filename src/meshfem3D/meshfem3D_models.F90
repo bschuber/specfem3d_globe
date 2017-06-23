@@ -36,8 +36,8 @@
 
   ! BS BS MCM begin
   use model_MCM_params
-  use shared_input_parameters, only: &
-    SAVE_MESH_FILES
+  !use shared_input_parameters, only: &
+  !  SAVE_MESH_FILES
   ! BS BS end
 
   implicit none
@@ -93,12 +93,16 @@
 ! BS BS MCM begin
     ! Initialize and broadcast model_MCM in all cases (e.g., 1-D and 3-D)
     case (REFERENCE_MODEL_MCM)
-      call model_MCM_init_parallel(myrank,MCM_V%MODEL)
-      ! In SEM3D, we need to limit Q values from the MCM to the range specified in mp.h
-      ! This statement needs to come after call to model_MCM_init_parallel()
-      MP_V%LIMIT_Q = .true.
-      ! This statement needs to come after call to model_MCM_init_parallel()
-      if (SAVE_MESH_FILES) call model_MCM_1D_init()
+!      if (.not. MCM_V%READ_LOCAL_CHUNK) then
+!        call model_MCM_init_parallel(myrank,NPROCTOT,MCM_V%MODEL)
+!        ! In SEM3D, we need to limit Q values from the MCM to the range specified in mp.h
+!        ! This statement needs to come after call to model_MCM_init_parallel()
+!        MP_V%LIMIT_Q = .true.
+!        ! This statement needs to come after call to model_MCM_init_parallel()
+!        if (SAVE_MESH_FILES .and. .not. MCM_V%MCM1D_init) then
+!          call model_MCM_1D_init()
+!        endif
+!      endif
 ! BS BS end
 
   end select
@@ -358,7 +362,7 @@
       ! be consistent and to get drho,dvp and dvs correct (see subroutine 
       ! meshfem3D_models_get3Dmntl_val below
       call model_MCM_SEM3D(myrank,r_prem,0.d0,0.d0,rho,drhodr,vp,vs,Qkappa,Qmu, &
-                  ISOTROPIC_3D_MANTLE,ATTENUATION, & ! second to last parameter is ISOTROPIC_3D_MANTLE (here .false. for 1-D)
+                  .false.,ATTENUATION, & ! second to last parameter is ISOTROPIC_3D_MANTLE (here .false. for 1-D)
                   idoubling,CRUSTAL,ONE_CRUST,.true., & ! last parameter here is check_doubling_flag
                   RICB,RCMB,RTOPDDOUBLEPRIME, &
                   R600,R670,R220,R771,R400,R80,RMOHO,RMIDDLE_CRUST,ROCEAN)

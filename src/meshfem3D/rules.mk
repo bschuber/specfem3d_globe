@@ -121,6 +121,10 @@ meshfem3D_OBJECTS = \
 	$(EMPTY_MACRO)
 
 meshfem3D_MODULES = \
+    $(FC_MODDIR)/string_utility.SEMCM.$(FC_MODEXT) \
+    $(FC_MODDIR)/kdtree2.SEMCM.$(FC_MODEXT) \
+    $(FC_MODDIR)/MP_params.SEMCM.$(FC_MODEXT) \
+    $(FC_MODDIR)/model_MCM_params.SEMCM.$(FC_MODEXT) \
 	$(FC_MODDIR)/create_regions_mesh_par.$(FC_MODEXT) \
 	$(FC_MODDIR)/create_regions_mesh_par2.$(FC_MODEXT) \
 	$(FC_MODDIR)/create_mpi_interfaces_par.$(FC_MODEXT) \
@@ -200,19 +204,24 @@ meshfem3D_SHARED_OBJECTS = \
 	$(EMPTY_MACRO)
 
 # BS BS MCM These files come from the SEMCM directory
-meshfem3D_SEMCM_OBJECTS = \
+meshfem3D_SEMCM_OBJECTS1 = \
   $O/string_utility.SEMCM.o \
+  $O/kdtree2.SEMCM.o \
+  $O/MP_params.SEMCM.o \
+  $O/model_MCM_params.SEMCM.o \
+	$(EMPTY_MACRO)
+
+meshfem3D_SEMCM_OBJECTS = \
   $O/num_recipes.SEMCM.o \
   $O/lgndr_MCM.SEMCM.o \
-  $O/kdtree2.SEMCM.o \
   $O/TERRA_aux.SEMCM.o \
   $O/xyz_2_rthetaphi_MCM.SEMCM.o \
-  $O/MP_params.SEMCM.o \
   $O/MP_conversion.SEMCM.o \
   $O/MP_parallel.SEMCMmpi.o \
-  $O/model_MCM_params.SEMCM.o \
   $O/MCM_aux.SEMCM.o \
   $O/model_MCM.SEMCM.o \
+  $O/model_MCM_TERRA_IO.SEMCM.o \
+  $O/model_MCM_S40.SEMCM.o \
   $O/model_MCM_params_SEM3D.SEMCM.o \
   $O/model_MCM_SEM3D.SEMCM.o \
   $O/model_MCM_parallel.SEMCMmpi.o \
@@ -269,7 +278,7 @@ endif
 #### rules for executables
 ####
 
-${E}/xmeshfem3D: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_OBJECTS) # BS BS
+${E}/xmeshfem3D: $(meshfem3D_SEMCM_OBJECTS1) $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) # BS BS
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 
