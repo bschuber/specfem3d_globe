@@ -1,6 +1,6 @@
 #!/bin/bash
 
-source ~/.bashrc
+#source ~/.bashrc
 
 job=$1
 job_type=$2
@@ -33,7 +33,7 @@ else
 fi
 
 MACHINE_FILE=
-if [ $MACHINE == $MACHINE_SUPERMUC ]
+if [ $MACHINE != $MACHINE_SUPERMUC ]
 then
     read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
 fi
