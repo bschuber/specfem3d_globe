@@ -121,10 +121,6 @@ meshfem3D_OBJECTS = \
 	$(EMPTY_MACRO)
 
 meshfem3D_MODULES = \
-    $(FC_MODDIR)/string_utility.SEMCM.$(FC_MODEXT) \
-    $(FC_MODDIR)/kdtree2.SEMCM.$(FC_MODEXT) \
-    $(FC_MODDIR)/MP_params.SEMCM.$(FC_MODEXT) \
-    $(FC_MODDIR)/model_MCM_params.SEMCM.$(FC_MODEXT) \
 	$(FC_MODDIR)/create_regions_mesh_par.$(FC_MODEXT) \
 	$(FC_MODDIR)/create_regions_mesh_par2.$(FC_MODEXT) \
 	$(FC_MODDIR)/create_mpi_interfaces_par.$(FC_MODEXT) \
@@ -230,6 +226,7 @@ meshfem3D_SEMCM_OBJECTS = \
 
 meshfem3D_SEMCM_check_input_OBJECTS = \
 	$O/check_input.SEMCM.o \
+	$O/create_regions_mesh.check.o \
 	$(EMPTY_MACRO)
 # BS BS MCM
 
@@ -282,7 +279,7 @@ ${E}/xmeshfem3D: $(meshfem3D_SEMCM_OBJECTS1) $(meshfem3D_SHARED_OBJECTS) $(meshf
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 
-${E}/xcheck_input: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_SEMCM_check_input_OBJECTS) # BS BS
+${E}/xcheck_input: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS1) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_SEMCM_check_input_OBJECTS) # BS BS
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 
