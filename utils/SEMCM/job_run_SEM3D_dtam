@@ -35,7 +35,7 @@ fi
 
 source $SEMCM_SETUP/setup_MPI.sh
 
-source $SEM_HOME/shell_scripts/job_run_SEM3D.main
+source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main
 
 if [ $DO_DTAM == y ]
 then

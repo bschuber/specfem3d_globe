@@ -32,5 +32,5 @@ $include $SEMCM_SETUP/setup_MPI.sh
 
 export SEM_TASK=both
 
-$include $SEM_HOME/shell_scripts/job_run_SEM3D.main
+$include $SEM_HOME/utils/SEMCM/job_run_SEM3D.main
 

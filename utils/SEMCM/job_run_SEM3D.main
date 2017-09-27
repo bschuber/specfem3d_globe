@@ -15,7 +15,7 @@ RUN_SOLVER=false # default
 module unload python
 
 
-NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
+NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
 source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
 
@@ -60,7 +60,7 @@ then
 		rm -f CMTSOLUTION
 		ln -s `basename $i` CMTSOLUTION
 		cd -
-            if [ `$SEM_HOME/shell_scripts/check_SEM_generate_seismo_subdir.sh` == .true. ]
+            if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
             then
 		        rm -f OUTPUT_FILES/seismograms
 		        mkdir -p OUTPUT_FILES/seismograms_`basename $i`
@@ -78,13 +78,14 @@ then
 		then
 			mv $i DATA/finished_`basename $i`
 			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_`printf %02i $k`
-            if [ `$SEM_HOME/shell_scripts/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+            if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
                 mv OUTPUT_FILES/synthetic.h5 OUTPUT_FILES/synthetic.h5_`basename $i`
             fi
+            rm OUTPUT_FILES/timestamp_forward*
 		else
 			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_`printf %02i $k`_crashed
-            if [ `$SEM_HOME/shell_scripts/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+            if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
                 mv OUTPUT_FILES/synthetic.h5 OUTPUT_FILES/synthetic.h5_`basename $i`_crashed
             fi

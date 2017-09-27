@@ -285,10 +285,10 @@ fi
 #echo 'source $SEMCM_SETUP/setup_ASDF.sh'                                >> $JOBFILE
 
 #echo ''                                                                 >> $JOBFILE     
-#echo 'NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`'                 >> $JOBFILE
+#echo 'NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`'                 >> $JOBFILE
 
 echo ''                                                                 >> $JOBFILE     
-echo 'source $SEM_HOME/shell_scripts/job_run_SEM3D.main'                >> $JOBFILE
+echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                  >> $JOBFILE
 echo ''                                                                 >> $JOBFILE     
 echo 'if [ $DO_ACTA == y ] '                                            >> $JOBFILE
 echo 'then'                                                             >> $JOBFILE

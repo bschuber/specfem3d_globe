@@ -18,7 +18,7 @@ Pfile=DATA/Par_file_$name
 
 # Get the defaults!
 
-$SEM_HOME/shell_scripts/create_SEM_Par_file_defaults.sh $Pfile_default Par_file_defaults_tmp.sh
+$SEM_HOME/utils/SEMCM/create_SEM_Par_file_defaults.sh $Pfile_default Par_file_defaults_tmp.sh
 
 source Par_file_defaults_tmp.sh
 
