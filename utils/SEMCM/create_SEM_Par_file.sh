@@ -13,6 +13,8 @@ esac
 
 name=$1
 
+USE_MCM=${3:-false}
+
 Pfile_default=$SEM_HOME/DATA/Par_file_default
 Pfile=DATA/Par_file_$name
 
@@ -24,6 +26,10 @@ source Par_file_defaults_tmp.sh
 
 rm Par_file_defaults_tmp.sh
 
+if $USE_MCM
+then
+    MODEL='MCM'
+fi
 
 #LOCAL_PATH=$SEM_LOCAL_PATH/${name}_LOCAL_PATH/
 
@@ -55,30 +61,30 @@ echo "NCHUNKS = 6"
 echo ""
     
   DEFAULT=$NEX_XI
-  read -p "Number of elements per chunk (1 direction)?      [$DEFAULT] " NEX_XI
+  read -p "Number of elements per chunk (1 direction)?                    [$DEFAULT] " NEX_XI
           case $NEX_XI in '') NEX_XI=$DEFAULT;esac
           NEX_ETA=$NEX_XI
 	  
   DEFAULT=$NPROC_XI
-  read -p "Number of processors per chunk (1 direction)?      [$DEFAULT] " NPROC_XI
+  read -p "Number of processors per chunk (1 direction)?                  [$DEFAULT] " NPROC_XI
           case $NPROC_XI in '') NPROC_XI=$DEFAULT;esac
           NPROC_ETA=$NPROC_XI
 
   DEFAULT=$MODEL
-  read -p "Model to be used for simulations?       [$DEFAULT] " MODEL
+  read -p "Model to be used for simulations?                              [$DEFAULT] " MODEL
           case $MODEL in '') MODEL=$DEFAULT;esac
 
   if [ $ATTENUATION == '.false.' ]; then DEFAULT=n; else DEFAULT=y; fi
-  read -p "Use attenuation?                                   [$DEFAULT] " flag
+  read -p "Use attenuation?                                               [$DEFAULT] " flag
           case $flag in y) ATTENUATION=.true.; ;; esac
           case $flag in n) ATTENUATION=.false.; ;; esac
 
   DEFAULT=$RECORD_LENGTH_IN_MINUTES
-  read -p "Give record length of seismograms in minutes ?    [$DEFAULT] " RECORD_LENGTH_IN_MINUTES
+  read -p "Give record length of seismograms in minutes ?                 [$DEFAULT] " RECORD_LENGTH_IN_MINUTES
           case $RECORD_LENGTH_IN_MINUTES in '') RECORD_LENGTH_IN_MINUTES=$DEFAULT;esac
 
   DEFAULT=$LOCAL_PATH
-  read -p " Use LOCAL_PATH=$LOCAL_PATH?                   [y] " flag
+  read -p " Use LOCAL_PATH=$LOCAL_PATH?                             [y] " flag
           case $flag in
                     n)  read -p "Give LOCAL_PATH!                                       " LOCAL_PATH
                     ;;

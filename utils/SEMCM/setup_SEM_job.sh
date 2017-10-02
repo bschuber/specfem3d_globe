@@ -10,79 +10,64 @@ exit
 esac
 
 dir=$1
-#job_type=$2
-#job=$3
-#ACTA_JOBFILE=$4
-#tmp2=$4
-#multiple=$4
 
-#create_Par_file_type=${tmp2:='-s'}
+#############################################################################
+# Defaults
 
+update_src=false
+USE_unclean_git=false
 
+USE_MCM=true
 
-jobfile=job_run_SEM3D
+jobfile='job_run_SEM3D'
+job='both'
+job_type='-b'
+create_Par_file_type='-s'
 
-I_DIR=DATA
+set_hdur=true
 
-echo ' '
-echo '             *** SETUP-SCRIPT for SEM3D jobs ***             '
+do_configure_SEM3D=true
+do_make_SEM3D=true
 
-# LE LE
-echo ' '
-read -p " Please specify the job                     mesher/solver/[both] " job
-case $job in '') job=both; esac
-if [ $job != "both" -a $job != "mesher" -a $job != "solver" ]
-then 
-   echo "   *** Not a valid input for job! ***"
-   exit
-fi
-
-echo ' '
-read -p " Please specify the job_type                --inter-active/-i/--batch-job/[-b] " job_type
-case $job_type in '') job_type=-b; esac
-if [ $job_type != "-b" -a $job_type != "-i" -a $job_type != "--batch-job" -a $job_type != "--inter-active" ]
-then 
-   echo "   *** Not a valid input for job_type! ***"
-   exit
-fi
-
-echo ' '
-read -p " Please specify the create_Par_file_type    -d/-e/[-s] " create_Par_file_type
-case $create_Par_file_type in '') create_Par_file_type=-s; esac
-if [ $create_Par_file_type != "-s" -a $create_Par_file_type != "-d" -a $create_Par_file_type != "-e" ]
-then 
-   echo "    *** Not a valid input for create_Par_file_type! ***"
-   exit
-fi
-
-#echo ' '
-#echo 'job_type' $job_type, 'job' $job, $create_Par_file_type
-# LE end
+# End of defaults
+#############################################################################
 
 
-echo ' '
-read -p " Please specify, which version of MPI should be used [$MPI_VERSION] " MPI_VERSION_IN
-case $MPI_VERSION_IN in '') MPI_VERSION_IN=$MPI_VERSION; esac
-export MPI_VERSION=$MPI_VERSION_IN
-source $SEMCM_SETUP/setup_MPI.sh
+#############################################################################
+# Setup the local directory containing the current run
 
-case $job in
-      mesher) executable=xmeshfem3D
-		;;
-      solver) executable=xspecfem3D
-		;;
-      both)   executable=xmeshfem3D
-		;;
-esac
-
-#SETUP_DIR=RUNS # old version
 SETUP_DIR=$cur_dir 
 
 if (! test -d $SETUP_DIR/$dir )
 then
+    #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src_COMMON/ $SEM_HOME/src/`
+    if [ `cd $SEMCM_HOME; git status -s -uno | wc -l` -ne 0 ]
+    then
+
+        echo ' '
+        read -p " Local modifications exist in \$SEM_HOME/src that are not yet committed! Continue anyway? (y/n) [`truefalse_2_yesno $USE_unclean_git | colrm 2`] " yesno
+        USE_unclean_git=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $USE_unclean_git)}`
+
+        if ! $USE_unclean_git
+        then
+            echo ' '
+            echo " Please clean up $SEM_HOME/src manually and then re-run this script."
+            echo ' '
+            exit
+        fi
+
+    fi
+
   mkdir $SETUP_DIR/$dir
   cp -RL $SEM_HOME/RUNS/RUN_TEMPLATE/* $SETUP_DIR/$dir/
   
+  echo `cd $SEMCM_HOME; git log | head -1; cd -` | grep commit | awk '{print $1,$2}' > $dir/src/commit_ID_of_local_src.txt
+
+  if $USE_unclean_git
+  then
+      echo ' with additional uncommitted modifications!' >> $dir/src/commit_ID_of_local_src.txt
+  fi
+
   for li in $SEM_HOME/DATA/*
   do
     if test -L $li
@@ -92,6 +77,51 @@ then
   done
 
 else
+    echo ' '
+    read -p " Do you want to update the directory $dir/src and synchronize with $SEM_HOME/src? (y/n) [`truefalse_2_yesno $update_src | colrm 2`] " yesno
+    update_src=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $update_src)}`
+
+    if $update_src
+    then
+
+        #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src_COMMON/ $SEM_HOME/src/`
+        if [ `cd $SEMCM_HOME; git status -s -uno | wc -l` -ne 0 ]
+        then
+
+            echo ' '
+            read -p " The directory $SEM_HOME/src contains modifications that are not yet committed/pushed! Continue anyway? (y/n) [`truefalse_2_yesno $USE_unclean_git | colrm 2`] " yesno
+            USE_unclean_git=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $USE_unclean_git)}`
+
+            if ! $USE_unclean_git
+            then
+                echo ' '
+                echo " Please clean up $SEM_HOME/src manually and then re-run this script."
+                echo ' '
+                exit
+            fi
+
+        fi
+
+        if test `$SEMCM_UTILS/shell_scripts/compare_dirs.sh $dir/src $SEM_HOME/src "Only in $dir/src"`
+        then
+
+            echo ' '
+            echo " The directory $dir/src contains local modifications!"
+            echo " Please synchronize $dir/src and $SEM_HOME/src manually and then re-run this script."
+            echo ' '
+            exit
+
+        else
+            rm -R $dir/src
+            cp -RL $SEM_HOME/RUNS/RUN_TEMPLATE/src $dir/
+            echo `cd $SEMCM_HOME; git log | head -1; cd -` | grep commit | awk '{print $1,$2}' > $dir/src/commit_ID_of_local_src.txt
+            if $USE_unclean_git
+            then
+                echo ' with additional uncommitted modifications!' >> $dir/src/commit_ID_of_local_src.txt
+            fi
+        fi
+    fi
+
   if (! test -L $SETUP_DIR/$dir/DATA )
   then
     ln -s $SEM_HOME/DATA $SETUP_DIR/$dir/DATA
@@ -107,38 +137,120 @@ ln -sf $SETUP_DIR/$dir $SEM_HOME/RUNS/
 cd $SEM_HOME/RUNS/$dir
 
 
-# Make sure that the output and visualization directories exist
+# Make sure that the input, output and visualization directories exist
+mkdir -p INPUT_FILES # for MCM.in, etc.
 mkdir -p OUTPUT_FILES
 mkdir -p Visualization
 
 #cp Makefile_$SEM_MACHINE Makefile
 
-$SEM_HOME/shell_scripts/create_SEM_Par_file.sh $dir $create_Par_file_type
+# End of directory setup
+#############################################################################
+
+#############################################################################
+# Begin query for user input
+
+echo ' '
+echo '*********************************************************************************'
+echo '*********************************************************************************'
+echo ' '
+echo '                         *** SETUP-SCRIPT for SEM3D jobs ***                     '
+echo ' '
+echo '                      (default values are given in brackets [])                  '
+echo ' '
+echo '*********************************************************************************'
+
+
+# First get information on the model to decide wheter we need to call create_MCM_Par_file.sh
+
+echo ' '
+read -p " Do you want to run SEM3D for a mantle convection model (MCM)?          (y/n) [`truefalse_2_yesno $USE_MCM | colrm 2`] " yesno
+USE_MCM=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $USE_MCM)}`
+
+if $USE_MCM
+then
+    # old version
+    #$SEM_HOME/utils/SEMCM/create_MCM_Par_file.sh `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
+    # new version
+    called_from_script=true
+    $SEM_HOME/utils/SEMCM/create_MCM_Par_file.sh $called_from_script
+fi
+
+# Now get general information on the run
+# LE LE
+echo ' '
+read -p " Please specify the job                               (mesher/solver/both) [$job] " input
+job=${input:-$job}
+if [ $job != "both" -a $job != "mesher" -a $job != "solver" ]
+then 
+   echo "   *** Not a valid input for job! ***"
+   exit
+fi
+
+echo ' '
+read -p " Please specify the job_type              (--inter-active/-i/--batch-job/-b) [$job_type] " input
+job_type=${input:-$job_type}
+if [ $job_type != "-b" -a $job_type != "-i" -a $job_type != "--batch-job" -a $job_type != "--inter-active" ]
+then 
+   echo "   *** Not a valid input for job_type! ***"
+   exit
+fi
+
+echo ' '
+read -p " Please specify, which version of MPI should be used            (IBM/INTEL) [$MPI_VERSION] " input
+MPI_VERSION_IN=${input:-$MPI_VERSION}
+export MPI_VERSION=$MPI_VERSION_IN
+source $SEMCM_SETUP/setup_MPI.sh
+
+# LE end
+
+
+case $job in
+      mesher) executable=xmeshfem3D
+		;;
+      solver) executable=xspecfem3D
+		;;
+      both)   executable=xmeshfem3D
+		;;
+esac
+
+
+
+echo ' '
+read -p " Please specify the create_Par_file_type                          (-d/-e/-s) [$create_Par_file_type] " input
+create_Par_file_type=${input:-$create_Par_file_type}
+if [ $create_Par_file_type != "-s" -a $create_Par_file_type != "-d" -a $create_Par_file_type != "-e" ]
+then 
+   echo "    *** Not a valid input for create_Par_file_type! ***"
+   exit
+fi
+
+# Now start script to create the SEM3D Par_file
+$SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir $create_Par_file_type $USE_MCM
+
 
 if [ $? -ne 0 ]; then exit; fi
 
-$SEM_HOME/shell_scripts/create_MCM_Par_file.sh `$SEM_HOME/shell_scripts/get_SEM_Par_file_value.sh MODEL`
-
-get_src='y'
+add_event='y'
 NCMT=1
 
-while [ $get_src == 'y' ]
+while [ $add_event == 'y' ]
 do
 
 	#NCMT=$(($NCMT+1)) # now we check how many CMTSOLUTION files do already exist in DATA/
-	$SEM_HOME/shell_scripts/get_CMTSOLUTION.sh $dir $NCMT # multiple source in one run
+	$SEM_HOME/utils/SEMCM/get_CMTSOLUTION.sh $dir $NCMT # multiple source in one run
 	NCMT=`ls DATA/CMTSOLUTION* | wc -l`
 
-  read -p ' Do you want to add another source? [y]/n ' get_src
-        case $get_src in '') get_src='y'; esac
+  read -p ' Do you want to add another source? [y]/n ' add_event
+        case $add_event in '') add_event='y'; esac
 
 done
 
 
-read -p ' Do you want to set the half duration of all sources to 0.0? [y]/n ' set_hdur
-      case $set_hdur in '') set_hdur='y'; esac
+read -p " Do you want to set the half duration of all sources to 0.0? (y/n) [`truefalse_2_yesno $set_hdur | colrm 2`] " yesno
+set_hdur=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $set_hdur)}`
 
-if [ $set_hdur = y ]
+if $set_hdur
 then
 
 	for icmt in DATA/CMTSOLUTION*
@@ -152,7 +264,7 @@ then
 
 fi
 
-$SEM_HOME/shell_scripts/get_STATIONS.sh $dir
+$SEM_HOME/utils/SEMCM/get_STATIONS.sh $dir
 
 CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
 
@@ -179,13 +291,13 @@ case $job_type in
 	# Now conform with calculation in create_batch_script.sh
 	#nproc=`awk '/^NCHUNKS/ || /^NPROC/ {print $3}' DATA/Par_file |
 	#	awk 'BEGIN {tmp=1}; {tmp=tmp*$1}; END {print tmp}'`
-	nproc=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
+	nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
-        $SEM_HOME/shell_scripts/create_batch_script.sh $jobfile $dir $nproc $job # NCMT>1 multiple source in one run
+        $SEM_HOME/utils/SEMCM/create_batch_script.sh $jobfile $dir $nproc $job # NCMT>1 multiple source in one run
         ;;
 esac
 
-$SEM_HOME/shell_scripts/check_and_submit.sh $job $job_type 'y' 'y' $jobfile #$src_version
+$SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile #$src_version
 
 #make -j 15 $executable
 #make $executable

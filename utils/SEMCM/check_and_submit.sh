@@ -1,6 +1,7 @@
 #!/bin/bash
 
 #source ~/.bashrc
+source $SEMCM_SETUP/bash_calculator
 
 job=$1
 job_type=$2
@@ -9,8 +10,10 @@ tmp2=$4
 tmp3=$5
 #src_version=$3
 
-do_config=${tmp:='y'}
-do_compile=${tmp2:='y'}
+do_config=${tmp:=true}
+do_compile=${tmp2:=true}
+
+#echo $do_compile
 
 jobfile=${tmp3:='job_run_SEM3D'}
 
@@ -20,7 +23,7 @@ ACTA_INPUT=run_ACTA-Py.in
 
 BINDIR=./bin
 
-NPROC=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
+NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
 export jobtype=`grep -m 1 job_type $jobfile | awk '{print $4}'`
 export jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
@@ -64,6 +67,30 @@ mkdir -p $LOCAL_PATH_LINK
 rm -f $LOCAL_PATH
 ln -s $LOCAL_PATH_LINK $LOCAL_PATH
 
+MODEL=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
+
+if [ ${MODEL:0:3} == 'MCM' ]
+then
+    if ! test -d INPUT_FILES
+    then
+        echo ''
+        echo ' You are trying to run SEM3D for a MCM, but directory INPUT_FILES is missing!'
+        echo ''
+        echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+        echo ''
+        exit
+    fi
+    if ! test -s INPUT_FILES/MCM.in
+    then
+        echo ''
+        echo ' You are trying to run SEM3D for a MCM, but input file INPUT_FILES/MCM.in is missing!'
+        echo ''
+        echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+        echo ''
+        exit
+    fi
+fi
+
 mkdir -p OUTPUT_FILES
 
 mkdir -p log-files
@@ -95,7 +122,7 @@ do
     fi
   fi
 
-  if [ `$SEM_HOME/shell_scripts/check_SEM_generate_seismo_subdir.sh` == .true. ]
+  if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
   then
     mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION
     for ((j=0;j<$NPROC;j++))
@@ -114,7 +141,7 @@ do
     ln -s $CMTSOLUTION CMTSOLUTION 
     cd -
   
-    if [ `$SEM_HOME/shell_scripts/check_SEM_generate_seismo_subdir.sh` == .true. ]
+    if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
     then
       rm -f OUTPUT_FILES/seismograms
       ln -sv seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
@@ -140,7 +167,7 @@ fi
 
 if [ $do_ACTA == y ]
 then
-    #$SEM_HOME/shell_scripts/setup_ACTA-Py.sh
+    #$SEM_HOME/utils/SEMCM/setup_ACTA-Py.sh
   if ! test -s $ACTA_INPUT
   then
     cp $ACTA_INPUT_EX $ACTA_INPUT
@@ -171,9 +198,9 @@ case $job_type in --inter-active) job_type=-i;esac
 case $job_type in --batch-job) job_type=-b;esac
 
 
-if [ $do_config == 'y' ]
+if $do_config
 then
-    if [ `$SEM_HOME/shell_scripts/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+    if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
     then
       ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC --with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS
     else
@@ -196,9 +223,9 @@ fi
 
 
 this_path=(`pwd`)
-if [ $do_compile == 'y' ]
+if $do_compile
 then
-  make clean
+  make realclean
   make $executable
   if [ $? -ne 0 ]
   then
@@ -229,7 +256,7 @@ then
     exit
   fi
 
-else # do_compile == 'n'
+else # do_compile == false
 
   if ! test -x $BINDIR/$executable
   then
@@ -315,8 +342,8 @@ then
 else
   if [ `isequal $hdur 0.0` != 0 ]
   then
-    MOVIE_S=`$SEM_HOME/shell_scripts/get_SEM_Par_file_value.sh MOVIE_SURFACE`
-    MOVIE_V=`$SEM_HOME/shell_scripts/get_SEM_Par_file_value.sh MOVIE_VOLUME`
+    MOVIE_S=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_SURFACE`
+    MOVIE_V=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_VOLUME`
 
     if [ $MOVIE_S == '.false.' && $MOVIE_V == '.false.' ]
     then
@@ -351,7 +378,7 @@ else
 fi
 
 
-nproc=`$SEM_HOME/shell_scripts/get_SEM_nproc.sh`
+nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
 if [ $nproc_check_input -ne $nproc ]
 then
@@ -367,7 +394,7 @@ case $job_type in
 -i|--inter-active)
 
   echo ' '
-  echo '             *** JOB '$dir ' ' $job ' started   ***           ' 
+  echo '             *** JOB "'$jobname ' ' $job '" started   ***           ' 
   echo ' '
     if [ $SEM_MACHINE = 'TETHYS' ]
   then
@@ -433,7 +460,7 @@ case $job_type in
   if [ $? -eq 0 ]
   then
     echo ' '
-      echo '             *** JOB '$dir ' ' $job ' submitted ***           ' 
+      echo '             *** JOB "'$jobname $job'" submitted ***           ' 
       echo ' '
   else
       echo ' '
