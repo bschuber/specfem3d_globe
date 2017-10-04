@@ -201,33 +201,44 @@ meshfem3D_SHARED_OBJECTS = \
 
 # BS BS MCM These files come from the SEMCM directory
 meshfem3D_SEMCM_OBJECTS1 = \
-  $O/string_utility.SEMCM.o \
-  $O/kdtree2.SEMCM.o \
-  $O/MP_params.SEMCM.o \
-  $O/model_MCM_params.SEMCM.o \
+    $O/string_utility.SEMCM.o \
+    $O/kdtree2.SEMCM.o \
+    $O/MP_params.SEMCM.o \
+    $O/model_MCM_params.SEMCM.o \
 	$(EMPTY_MACRO)
 
 meshfem3D_SEMCM_OBJECTS = \
-  $O/num_recipes.SEMCM.o \
-  $O/lgndr_MCM.SEMCM.o \
-  $O/TERRA_aux.SEMCM.o \
-  $O/xyz_2_rthetaphi_MCM.SEMCM.o \
-  $O/MP_conversion.SEMCM.o \
-  $O/MP_parallel.SEMCMmpi.o \
-  $O/MCM_aux.SEMCM.o \
-  $O/model_MCM.SEMCM.o \
-  $O/model_MCM_TERRA_IO.SEMCM.o \
-  $O/model_MCM_S40.SEMCM.o \
-  $O/model_MCM_params_SEM3D.SEMCM.o \
-  $O/model_MCM_SEM3D.SEMCM.o \
-  $O/model_MCM_parallel.SEMCMmpi.o \
-  $O/model_prem_iso_pure.SEMCM.o \
+    $O/num_recipes.SEMCM.o \
+    $O/lgndr_MCM.SEMCM.o \
+    $O/TERRA_aux.SEMCM.o \
+    $O/xyz_2_rthetaphi_MCM.SEMCM.o \
+    $O/MP_conversion.SEMCM.o \
+    $O/MP_parallel.SEMCMmpi.o \
+    $O/MCM_aux.SEMCM.o \
+    $O/model_MCM.SEMCM.o \
+    $O/model_MCM_TERRA_IO.SEMCM.o \
+    $O/model_MCM_S40.SEMCM.o \
+    $O/model_MCM_params_SEM3D.SEMCM.o \
+    $O/model_MCM_SEM3D.SEMCM.o \
+    $O/model_MCM_parallel.SEMCMmpi.o \
+    $O/model_prem_iso_pure.SEMCM.o \
 	$(EMPTY_MACRO)
 
-meshfem3D_SEMCM_check_input_OBJECTS = \
-	$O/check_input.SEMCM.o \
-	$O/create_regions_mesh.check.o \
+meshfem3D_OBJECTS += $(meshfem3D_SEMCM_OBJECTS)
+
+# For xcheck_input
+
+meshfem3D_SEMCM_CI_OBJECTS = $(meshfem3D_SEMCM_OBJECTS1)
+meshfem3D_SEMCM_CI_OBJECTS += $(meshfem3D_SHARED_OBJECTS)
+meshfem3D_SEMCM_CI_OBJECTS += \
+	$O/meshfem3D_par.check_module.o \
 	$(EMPTY_MACRO)
+
+meshfem3D_SEMCM_CI_OBJECTS += $(meshfem3D_SEMCM_OBJECTS)
+meshfem3D_SEMCM_CI_OBJECTS += \
+    $O/check_input.SEMCM.o \
+	$(EMPTY_MACRO)
+
 # BS BS MCM
 
 ###
@@ -275,11 +286,11 @@ endif
 #### rules for executables
 ####
 
-${E}/xmeshfem3D: $(meshfem3D_SEMCM_OBJECTS1) $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) # BS BS
+${E}/xmeshfem3D: $(meshfem3D_SEMCM_OBJECTS1) $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_OBJECTS) # BS BS
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 
-${E}/xcheck_input: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS1) $(meshfem3D_SEMCM_OBJECTS) $(meshfem3D_SEMCM_check_input_OBJECTS) # BS BS
+${E}/xcheck_input: $(meshfem3D_SEMCM_CI_OBJECTS) # BS BS
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
 
