@@ -444,7 +444,8 @@
 
 ! BS BS MCM begin
   else if(MODEL_ROOT(1:3) == 'MCM') then
-    call set_model_MCM_params_SEM3D(MODEL_ROOT)
+    !call set_model_MCM_params_SEM3D(MODEL_ROOT)
+    call set_model_MCM_params_SEM3D()
 ! BS BS MCM end
 
   else

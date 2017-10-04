@@ -494,7 +494,8 @@
 
     if (myrank == 0 .and. SAVE_MESH_FILES) MCM_V%MCM1D_init=.true.
 
-    call model_MCM_init_parallel(myrank,NPROCTOT,MCM_V%MODEL)
+    !call model_MCM_init_parallel(myrank,NPROCTOT,MCM_V%MODEL)
+    call model_MCM_init_parallel(myrank,NPROCTOT)
     ! In SEM3D, we need to limit Q values from the MCM to the range specified in mp.h
     ! This statement needs to come after call to model_MCM_init_parallel()
     MP_V%LIMIT_Q = .true.

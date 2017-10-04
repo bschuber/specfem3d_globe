@@ -59,11 +59,12 @@ create_header_file_SHARED_OBJECTS = \
 
 # BS BS MCM These files come from the SEMCM directory
 meshfem3D_SEMCM_OBJECTS = \
-  $O/string_utility.SEMCM.o \
+    $O/string_utility.SEMCM.o \
 	$O/kdtree2.SEMCM.o \
-  $O/MP_params.SEMCM.o \
-  $O/model_MCM_params.SEMCM.o \
-  $O/model_MCM_params_SEM3D.SEMCM.o \
+	$O/MCM_aux.SEMCM.o \
+    $O/MP_params.SEMCM.o \
+    $O/model_MCM_params.SEMCM.o \
+    $O/model_MCM_params_SEM3D.SEMCM.o \
 	$(EMPTY_MACRO)
 	# BS BS MCM
 
