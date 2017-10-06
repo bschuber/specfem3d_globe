@@ -41,11 +41,12 @@ SETUP_DIR=$cur_dir
 if (! test -d $SETUP_DIR/$dir )
 then
     #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src_COMMON/ $SEM_HOME/src/`
-    if [ `cd $SEMCM_HOME; git status -s -uno | wc -l` -ne 0 ]
+    if [ `cd $SEM_HOME/src; git status -s -uno . | wc -l` -ne 0 ] || [ `cd $SEMCM_HOME/src_COMMON; git status -s -uno . | wc -l` -ne 0 ]
     then
 
         echo ' '
-        read -p " Local modifications exist in \$SEM_HOME/src that are not yet committed! Continue anyway? (y/n) [`truefalse_2_yesno $USE_unclean_git | colrm 2`] " yesno
+        echo " Local modifications exist in \$SEM_HOME/src or \$SEMCM_HOME/src_COMMON that are not yet committed!"
+        read -p " Continue anyway? (y/n) [`truefalse_2_yesno $USE_unclean_git | colrm 2`] " yesno
         USE_unclean_git=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $USE_unclean_git)}`
 
         if ! $USE_unclean_git
@@ -173,7 +174,7 @@ then
     #$SEM_HOME/utils/SEMCM/create_MCM_Par_file.sh `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
     # new version
     called_from_script=true
-    $SEM_HOME/utils/SEMCM/create_MCM_Par_file.sh $called_from_script
+    $SEMCM_HOME/utils/create_MCM_Par_file.sh $called_from_script
 fi
 
 # Now get general information on the run
