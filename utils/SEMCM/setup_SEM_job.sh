@@ -103,7 +103,7 @@ else
 
         fi
 
-        if test `$SEMCM_UTILS/shell_scripts/compare_dirs.sh $dir/src $SEM_HOME/src "Only in $dir/src"`
+        if test "`$SEMCM_UTILS/shell_scripts/compare_dirs.sh $dir/src $SEM_HOME/src "Only in $dir/src" | grep -v commit_ID_of_local_src`"
         then
 
             echo ' '
@@ -123,20 +123,23 @@ else
         fi
     fi
 
-  if (! test -L $SETUP_DIR/$dir/DATA )
-  then
-    ln -s $SEM_HOME/DATA $SETUP_DIR/$dir/DATA
-  fi
+# Directory DATA is not a link any more now
+#  if (! test -L $SETUP_DIR/$dir/DATA )
+#  then
+#    ln -s $SEM_HOME/DATA $SETUP_DIR/$dir/DATA
+#  fi
 fi
 
 if ( test -L $SEM_HOME/RUNS/$dir )
 then
 	rm $SEM_HOME/RUNS/$dir
 fi
-ln -sf $SETUP_DIR/$dir $SEM_HOME/RUNS/
+ln -sf `pwd $SETUP_DIR/$dir` $SEM_HOME/RUNS/
 
-cd $SEM_HOME/RUNS/$dir
+#cd $SEM_HOME/RUNS/$dir
+cd $SETUP_DIR/$dir
 
+dir_name=`basename $PWD`
 
 # Make sure that the input, output and visualization directories exist
 mkdir -p INPUT_FILES # for MCM.in, etc.
@@ -227,7 +230,7 @@ then
 fi
 
 # Now start script to create the SEM3D Par_file
-$SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir $create_Par_file_type $USE_MCM
+$SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir_name $create_Par_file_type $USE_MCM
 
 
 if [ $? -ne 0 ]; then exit; fi
@@ -294,7 +297,7 @@ case $job_type in
 	#	awk 'BEGIN {tmp=1}; {tmp=tmp*$1}; END {print tmp}'`
 	nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
-        $SEM_HOME/utils/SEMCM/create_batch_script.sh $jobfile $dir $nproc $job # NCMT>1 multiple source in one run
+        $SEM_HOME/utils/SEMCM/create_batch_script.sh $jobfile $dir_name $nproc $job # NCMT>1 multiple source in one run
         ;;
 esac
 

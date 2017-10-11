@@ -57,6 +57,15 @@ esac
 
 I_DIR=DATA
 
+if ! test -d $I_DIR
+then
+    echo " ERROR: Directory $I_DIR is missing! "
+    echo ''
+    echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+    echo ''
+    exit
+fi
+
 export stat=0
 
 
