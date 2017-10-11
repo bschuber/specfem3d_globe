@@ -22,27 +22,45 @@ source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
 source $SEMCM_SETUP/setup_ASDF.sh
 
 
-if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" || test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 
+if [ $SEM_TASK == mesher ]
 then
-	COMPILER_USED=INTEL
-else
-	COMPILER_USED=IBM
+	if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" ; 
+	then
+		COMPILER_USED=INTEL
+	else
+		COMPILER_USED=IBM
+	fi
+elif [ $SEM_TASK == both ] || [ $SEM_TASK == solver ]
+then
+	if test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 
+	then
+		COMPILER_USED=INTEL
+	else
+		COMPILER_USED=IBM
+	fi
 fi
 
 if [ $MPI_VERSION != $COMPILER_USED ]
 then
-  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC
+  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC > /dev/stderr
   module list
+  exit 70
   #make clean
   #make $SEM_MESHER $SEM_SOLVER
-else
-  echo "Compiler and MPI version used: $COMPILER_USED"
+#else
+#  echo "Compiler and MPI version used: $COMPILER_USED"
 fi
 
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
   $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> log-files/SEM_mesher_$jobname.log
   MESHER_SUCCESS=$?
+
+  if [ $MESHER_SUCCESS -ne 0 ]
+  then
+    exit 71
+  fi
+
 fi
 
 if ([ $SEM_TASK == both ] && [ $MESHER_SUCCESS -eq 0 ]) || [ $SEM_TASK == solver ]
