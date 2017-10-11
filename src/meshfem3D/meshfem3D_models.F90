@@ -1019,7 +1019,8 @@
     !-----TB---TB----
     if(THREE_D_MODEL == THREE_D_MODEL_MCM) then
       ! gets value according to x,y,z location and idoubling flag:
-      call model_MCM_atten3D_SEM3D(r_used,xmesh,ymesh,zmesh,Qmu)
+      ! ATTENTION: model_MCM_atten3D_SEM3D used normalized radii
+      call model_MCM_atten3D_SEM3D(r_used/R_EARTH_KM,xmesh,ymesh,zmesh,Qmu)
     !-----TB---TB----
 
     else
