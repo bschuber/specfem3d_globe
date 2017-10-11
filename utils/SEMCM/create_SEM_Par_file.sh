@@ -26,9 +26,12 @@ source Par_file_defaults_tmp.sh
 
 rm Par_file_defaults_tmp.sh
 
+
 if $USE_MCM
 then
+    source $STD_IDIR/MCM.in
     MODEL='MCM'
+    ATTENUATION='.'$MCM_ATTENUATION'.'
 fi
 
 #LOCAL_PATH=$SEM_LOCAL_PATH/${name}_LOCAL_PATH/
@@ -163,4 +166,4 @@ return 0
 fi
 }
 
-create_SEM_Par_file $1 $2
+create_SEM_Par_file $1 $2 $3
