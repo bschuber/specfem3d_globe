@@ -177,7 +177,7 @@ then
     #$SEM_HOME/utils/SEMCM/create_MCM_Par_file.sh `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
     # new version
     called_from_script=true
-    $SEMCM_HOME/utils/create_MCM_Par_file.sh $called_from_script
+    $SEMCM_UTILS/shell_scripts/create_MCM_Par_file.sh $called_from_script
 fi
 
 # Now get general information on the run
