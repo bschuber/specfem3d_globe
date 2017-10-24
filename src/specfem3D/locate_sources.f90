@@ -776,6 +776,12 @@
   call bcast_all_dp(eta_source,NSOURCES)
   call bcast_all_dp(gamma_source,NSOURCES)
 
+  ! BS BS: Also broadcast theta_source and phi_source (which are needed in
+  ! locate_receivers()
+  call bcast_all_dp(theta_source,NSOURCES)
+  call bcast_all_dp(phi_source,NSOURCES)
+
+  ! locate_receivers to calculate the epicentral distance)
   ! Broadcast mantitude and scalar moment to all processers
   call bcast_all_singledp(M0)
   call bcast_all_singledp(Mw)
