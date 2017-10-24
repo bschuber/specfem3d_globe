@@ -111,25 +111,69 @@ do
   NCMT=$(($NCMT+1))
   CMTSOLUTION=`basename $CMTs`
 
-  hdur=`sed -n 4p DATA/$CMTSOLUTION | awk '{print $3}'`
+  #hdur=`sed -n 4p DATA/$CMTSOLUTION | awk '{print $3}'`
 
-  t=(`echo "$hdur == 0.0" | bc -l`)
-
-  if [ $t -ne 1 ]
+  ## BS BS 13.06.2016: We do not check DATA/CMTSOLUTION in check_input.f90 any more
+  ## If these tests are necessary, they can be done from within this script
+  NLINES_PER_CMTSOLUTION=`grep NLINES_PER_CMTSOLUTION_SOURCE setup/constants.h | sed 's/.* = //'`
+  NLINES_CMTSOLUTION=`wc -l $CMTs | awk '{print $1}'`
+  hdur=`grep 'half duration:' $CMTs | awk '{print $3}' | sort -n | head -1`
+  t_cmt=`grep 'time shift:' $CMTs | awk '{print $3}' | sort -n | head -1`
+  
+  if [ $NLINES_PER_CMTSOLUTION != $NLINES_CMTSOLUTION ]
   then
-
-    flag_check=
-    read -p "Is the value of hdur=$hdur in DATA/CMTSOLUTION ok? [y] " flag_check
-    flag=$flag_check
-    case $flag_check in '') flag=y; ;; esac
-
-    if [ $flag != y ]
-    then 
-      read -p " Please give new value for hdur! [0.0000] " hdur_new
-      case $hdur_new in '') hdur_new='0.0000'; ;; esac
-      vi -e -s -c "4s/:.*/:   $hdur_new/" -c 'x' DATA/$CMTSOLUTION
+    if [ `isequal $t_cmt 0.0` != 0 ]
+    then
+      echo ""
+      echo "*** One t_cmt must be zero, others positive!      ***"
+      echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
+      read -p "*** Please enter the editor command to use! " edit_cmd
+      echo ""
+      $edit_cmd $CMTs #DATA/CMTSOLUTION
+    fi
+  else
+    if [ `isequal $hdur 0.0` != 0 ]
+    then
+      MOVIE_S=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_SURFACE`
+      MOVIE_V=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_VOLUME`
+  
+      if [ $MOVIE_S == .false. ] && [ $MOVIE_V == .false. ]
+      then
+  
+        echo ""
+        echo "*** Half duration is not 0.0, but MOVIE_* = .false."
+        echo "*** Maybe better change half duration to 0.0    ***"
+        flag_check=
+        read -p "Is the value of hdur=$hdur in $CMTs ok? [y] " flag_check
+        flag=$flag_check
+        case $flag_check in '') flag=y; ;; esac
+      
+        if [ $flag == y ]
+        then
+          echo ""
+          echo "*** Leaving hdur as is in DATA/CMTSOLUTION! ***"
+          echo ""
+        else
+          echo ""
+          read -p " Please give new value for hdur! [0.0000] " hdur_new
+          case $hdur_new in '') hdur_new='0.0000'; ;; esac
+          vi -e -s -c "4s/:.*/:   $hdur_new/" -c 'x' $CMTs #DATA/$CMTSOLUTION
+          echo ""
+          #echo ""
+          #echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
+          #read -p "*** Please enter the editor command to use! " edit_cmd
+          #echo ""
+          #$edit_cmd DATA/CMTSOLUTION
+          hdur=`grep 'half duration:' $CMTs`
+          echo ""
+          echo "*** New value of hdur is $hdur! ***"
+          echo ""
+        fi
+  
+      fi
     fi
   fi
+
 
   if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
   then
@@ -158,6 +202,7 @@ do
   fi
 
 done # NCMT
+
 
 if ! test -d Visualization
 then
@@ -205,6 +250,7 @@ fi
 
 case $job_type in --inter-active) job_type=-i;esac
 case $job_type in --batch-job) job_type=-b;esac
+
 
 
 if $do_config
@@ -330,63 +376,6 @@ then
   exit
 fi
 
-
-## BS BS 13.06.2016: We do not check DATA/CMTSOLUTION in check_input.f90 any more
-## If these tests are necessary, they can be done from within this script
-NLINES_PER_CMTSOLUTION=`grep NLINES_PER_CMTSOLUTION_SOURCE setup/constants.h | sed 's/.* = //'`
-NLINES_CMTSOLUTION=`wc -l DATA/CMTSOLUTION | awk '{print $1}'`
-hdur=`grep 'half duration:' DATA/CMTSOLUTION | awk '{print $3}' | sort -n | head -1`
-
-if [ $NLINES_PER_CMTSOLUTION != $NLINES_CMTSOLUTION ]
-then
-  if [ `isequal $hdur 0.0` != 0 ]
-  then
-    echo ""
-    echo "*** One t_cmt must be zero, others positive!      ***"
-    echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
-    read -p "*** Please enter the editor command to use! " edit_cmd
-    echo ""
-    $edit_cmd DATA/CMTSOLUTION
-  fi
-else
-  if [ `isequal $hdur 0.0` != 0 ]
-  then
-    MOVIE_S=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_SURFACE`
-    MOVIE_V=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_VOLUME`
-
-    if [ $MOVIE_S == '.false.' && $MOVIE_V == '.false.' ]
-    then
-
-      echo ""
-      echo "*** Half duration is not 0.0, but MOVIE_* = .false."
-      echo "*** Maybe better change half duration to 0.0    ***"
-      flag_check=
-            read -p "Is the value of hdur in DATA/CMTSOLUTION ok? [y] " flag_check
-          flag=$flag_check
-          case $flag_check in '') flag=y; ;; esac
-    
-      if [ $flag == y ]
-      then
-        echo ""
-        echo "*** Leaving hdur as is in DATA/CMTSOLUTION! ***"
-        echo ""
-      else
-        echo ""
-        echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
-        read -p "*** Please enter the editor command to use! " edit_cmd
-        echo ""
-        $edit_cmd DATA/CMTSOLUTION
-        echo ""
-        hdur=`grep 'half duration:' DATA/CMTSOLUTION`
-        echo "*** New value of $hdur! ***"
-        echo ""
-      fi
-
-    fi
-  fi
-fi
-
-
 nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
 if [ $nproc_check_input -ne $nproc ]
@@ -398,6 +387,7 @@ then
   echo ''
   exit
 fi
+
 
 case $job_type in
 -i|--inter-active)
