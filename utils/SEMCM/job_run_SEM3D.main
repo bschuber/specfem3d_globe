@@ -42,7 +42,7 @@ fi
 
 if [ $MPI_VERSION != $COMPILER_USED ]
 then
-  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC > /dev/stderr
+  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC #> /dev/stderr
   module list
   exit 70
   #make clean
