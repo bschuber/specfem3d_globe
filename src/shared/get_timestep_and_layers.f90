@@ -475,6 +475,9 @@
     if (THREE_D_MODEL == THREE_D_MODEL_PPM ) DT = DT * (1.d0 - 0.2d0)
   endif
 
+  ! BS BS MCM
+  if ((THREE_D_MODEL == THREE_D_MODEL_MCM) .and. (NEX_MAX*multiplication_factor > 480)) DT = DT * (1.d0 - 0.15d0)
+
   ! takes a 5% safety margin on the maximum stable time step
   ! which was obtained by trial and error
   DT = DT * (1.d0 - 0.05d0)
@@ -523,7 +526,7 @@
   ! in steps of 1/2 digits
   ! example: 0.0734815 -> 0.0730
   !          0.07371   -> 0.0735
-  !call get_timestep_limit_significant_digit(DT)
+  call get_timestep_limit_significant_digit(DT)
 
   end subroutine get_timestep_and_layers
 
