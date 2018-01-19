@@ -52,11 +52,13 @@ read -p " Do you wish to run ACTA-Py at the end of the simulation [$do_ACTA_defa
 
 #if [ $do_ACTA == y ]
 #then
-  ln -sf $ACTA_JOBFILE .
-  ACTA_JF_LOCAL=`basename $ACTA_JOBFILE`
+# ln -sf $ACTA_JOBFILE .
+# ACTA_JF_LOCAL=`basename $ACTA_JOBFILE`
 #else
 #  do_ACTA='n'
 #fi
+ACTA_JF_LOCAL=$ACTA_JOBFILE
+
 
   if [ $ARCH == 'THERA' ]
   then

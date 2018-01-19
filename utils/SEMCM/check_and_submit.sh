@@ -18,10 +18,12 @@ do_compile=${tmp2:=true}
 jobfile=${tmp3:='job_run_SEM3D'}
 
 do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
-ACTA_INPUT_EX=$ACTA_HOME/utils/run_ACTA-Py.in.default
-ACTA_INPUT=run_ACTA-Py.in
+ACTA_INPUT_EX=$ACTA_HOME/$STD_IDIR/run_ACTA-Py.in.default
+ACTA_INPUT=$STD_IDIR/run_ACTA-Py.in
 
 BINDIR=./bin
+
+CHECK_INPUT_LOG=log-files/check_input.log
 
 NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
@@ -218,27 +220,39 @@ then
   fi
 fi
 
-
+unset edit_cmd
 if [ $do_ACTA == y ]
 then
     #$SEM_HOME/utils/SEMCM/setup_ACTA-Py.sh
   if ! test -s $ACTA_INPUT
   then
-    cp $ACTA_INPUT_EX $ACTA_INPUT
+      cp $ACTA_INPUT_EX $ACTA_INPUT
+
+      echo ""
+      echo "*** Copied $ACTA_INPUT_EX to $ACTA_INPUT! ***"
+      echo ""
+      echo "*** Please edit the new local input file $ACTA_INPUT! ***"
+      echo ""
+      edit_cmd=`ask_user_NUM-CHAR " Please enter the editor command to use! " vi`
+  else
+      echo ""
+      echo " Local input file $ACTA_INPUT already exists!"
+      edit_cmd=`ask_user_NUM-CHAR " Do you want to edit it? (specify editor to use; leave empty for 'no') "`
+      echo $edit_cmd
   fi
 
 
-  echo "*** Please edit the file $ACTA_INPUT!     ***"
-  read -p "*** Please enter the editor command to use! " edit_cmd
-  echo ""
-  $edit_cmd $ACTA_INPUT
-  if [ $? -ne 0 ]
+  #echo "*** Please edit the file $ACTA_INPUT!     ***"
+  #read -p "*** Please enter the editor command to use! " edit_cmd
+  #echo ""
+  if ! [ ${edit_cmd}x = x ]
   then
-    export stat=1
+      $edit_cmd $ACTA_INPUT
+      if [ $? -ne 0 ]
+      then
+        export stat=1
+      fi
   fi
-  echo ""
-  echo "*** New ACTA input file $ACTA_INPUT created! ***"
-  echo ""
 
 fi
 
@@ -355,16 +369,17 @@ fi
 
 if [ $SEM_MACHINE == 'SUPERMUC' ]
 then
-  poe $BINDIR/xcheck_input  > check_input.log 2> /dev/null
-  rm -Rf fort.42
+    #poe $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
+    $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
+    rm -Rf fort.42
 else
-  $BINDIR/xcheck_input  > check_input.log 2> /dev/null
+    $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
   rm -Rf fort.42
 fi
 
-nproc_check_input=`grep 'MPI processes' check_input.log | awk '{print $3}'`
+nproc_check_input=`grep 'MPI processes' $CHECK_INPUT_LOG | awk '{print $3}'`
 
-success=(`grep -o SUCCESFUL check_input.log`)
+success=(`grep -o SUCCESFUL $CHECK_INPUT_LOG`)
 
 if [ $? != 0 ]
 then
@@ -381,7 +396,7 @@ nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 if [ $nproc_check_input -ne $nproc ]
 then
   echo ''
-  echo ' NPROC in Par_file and check_input.log are not the same '
+  echo " NPROC in Par_file and $CHECK_INPUT_LOG are not the same "
   echo ''
   echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
   echo ''
