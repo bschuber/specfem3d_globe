@@ -509,6 +509,8 @@
 
   use constants
 
+  use model_MCM_params 
+
   implicit none
 
 ! parameters read from parameter file
@@ -693,6 +695,9 @@
     RHO_BOTTOM_OC = 12166.5885 / RHOAV
 
   endif
+
+  ! BS BS MCM: Use mean Moho depth of crust1.0
+  if (MCM_V%USE_CRUST1D_MEAN_3D_MOHO) RMOHO = (R_EARTH - 215900.d0)
 
   ! honor the PREM Moho or define a fictitious Moho in order to have even radial sampling
   ! from the d220 to the Earth surface
