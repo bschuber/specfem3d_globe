@@ -280,12 +280,13 @@ CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
 #if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
 #ln -sf $LOCAL_PATH_LINK $LOCAL_PATH
 
+## The checking for OUTPUT_FILES_seismograms* is now done in check_and_submit.sh
 # from now on, we will store the seismograms always locally in OUTPUT_FILES
 # to prevent loosing the results on temporary file systems with watermark deletion 
-test -d OUTPUT_FILES/seismograms_$CMTSOLUTION
-if [ $? != 0 ]; then mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION; fi
-
-ln -sf seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
+#test -d OUTPUT_FILES/seismograms_$CMTSOLUTION
+#if [ $? != 0 ]; then mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION; fi
+#
+#ln -sf seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
 
 case $job_type in
         -b|--batch-job)
