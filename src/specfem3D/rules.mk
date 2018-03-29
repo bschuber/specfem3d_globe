@@ -161,6 +161,7 @@ specfem3D_SHARED_OBJECTS = \
 specfem3D_SEMCM_OBJECTS = \
     $O/string_utility.SEMCM.o \
     $O/kdtree2.SEMCM.o \
+	$O/num_recipes.SEMCM.o \
     $O/MP_params.SEMCM.o \
     $O/model_MCM_params.SEMCM.o \
     $O/model_MCM_params_SEM3D.SEMCM.o \

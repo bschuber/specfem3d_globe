@@ -211,7 +211,7 @@ meshfem3D_SEMCM_OBJECTS = \
     $O/num_recipes.SEMCM.o \
     $O/lgndr_MCM.SEMCM.o \
     $O/TERRA_aux.SEMCM.o \
-    $O/xyz_2_rthetaphi_MCM.SEMCM.o \
+    $O/coordinate_transformation.SEMCM.o \
     $O/MP_conversion.SEMCM.o \
     $O/MP_parallel.SEMCMmpi.o \
     $O/MCM_aux.SEMCM.o \

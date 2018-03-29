@@ -61,6 +61,7 @@ create_header_file_SHARED_OBJECTS = \
 meshfem3D_SEMCM_OBJECTS = \
     $O/string_utility.SEMCM.o \
 	$O/kdtree2.SEMCM.o \
+	$O/num_recipes.SEMCM.o \
 	$O/MCM_aux.SEMCM.o \
     $O/MP_params.SEMCM.o \
     $O/model_MCM_params.SEMCM.o \

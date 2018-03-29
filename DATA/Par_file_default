@@ -16,12 +16,12 @@ GAMMA_ROTATION_AZIMUTH          = 0.d0
 
 # number of elements at the surface along the two sides of the first chunk
 # (must be multiple of 16 and 8 * multiple of NPROC below)
-NEX_XI                          = 480
-NEX_ETA                         = 480
+NEX_XI                          = 864
+NEX_ETA                         = 864
 
 # number of MPI processors along the two sides of the first chunk
-NPROC_XI                        = 12
-NPROC_ETA                       = 12
+NPROC_XI                        = 36
+NPROC_ETA                       = 36
 
 # 1D models with real structure:
 # 1D_isotropic_prem, 1D_transversely_isotropic_prem, 1D_iasp91, 1D_1066a, 1D_ak135f_no_mud, 1D_ref, 1D_ref_iso, 1D_jp3d,1D_sea99
