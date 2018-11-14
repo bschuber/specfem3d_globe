@@ -165,7 +165,7 @@ echo ' '
 echo '*********************************************************************************'
 
 
-# First get information on the model to decide wheter we need to call create_MCM_Par_file.sh
+# First get information on the model to decide wheter we need to call setup_MCM.sh
 
 echo ' '
 read -p " Do you want to run SEM3D for a mantle convection model (MCM)?          (y/n) [`truefalse_2_yesno $USE_MCM | colrm 2`] " yesno
@@ -177,7 +177,7 @@ then
     #$SEM_HOME/utils/SEMCM/create_MCM_Par_file.sh `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
     # new version
     called_from_script=true
-    $SEMCM_UTILS/shell_scripts/create_MCM_Par_file.sh $called_from_script
+    $SEMCM_UTILS/shell_scripts/setup_MCM.sh $called_from_script
 fi
 
 # Now get general information on the run
