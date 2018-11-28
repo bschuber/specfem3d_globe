@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 
 search=y
 database=y
@@ -235,7 +235,7 @@ echo $url
 
 wget -q -O CMTsearch.out $url
 
-$SEM_HOME/shell_scripts/extract_CMTSOLUTION.sh CMTsearch.out
+$SEM_HOME/utils/SEMCM/extract_CMTSOLUTION.sh CMTsearch.out
 
 if [ $? -eq 0 ]
 then

@@ -34,6 +34,12 @@
 
   use meshfem3D_models_par
 
+  ! BS BS MCM begin
+  use model_MCM_params
+  !use shared_input_parameters, only: &
+  !  SAVE_MESH_FILES
+  ! BS BS end
+
   implicit none
 
   integer :: myrank
@@ -87,7 +93,16 @@
 ! BS BS MCM begin
     ! Initialize and broadcast model_MCM in all cases (e.g., 1-D and 3-D)
     case (REFERENCE_MODEL_MCM)
-      call model_MCM_init_parallel(myrank)
+!      if (.not. MCM_V%READ_LOCAL_CHUNK) then
+!        call model_MCM_init_parallel(myrank,NPROCTOT,MCM_V%MODEL)
+!        ! In SEM3D, we need to limit Q values from the MCM to the range specified in mp.h
+!        ! This statement needs to come after call to model_MCM_init_parallel()
+!        MP_V%LIMIT_Q = .true.
+!        ! This statement needs to come after call to model_MCM_init_parallel()
+!        if (SAVE_MESH_FILES .and. .not. MCM_V%MCM1D_init) then
+!          call model_MCM_1D_init()
+!        endif
+!      endif
 ! BS BS end
 
   end select
@@ -178,22 +193,14 @@
     call model_attenuation_broadcast(myrank,AM_V,MIN_ATTENUATION_PERIOD,MAX_ATTENUATION_PERIOD)
 
     ! 3D attenuation
-    if (ATTENUATION_3D) then
+    if (ATTENUATION_3D .and. .not. THREE_D_MODEL == THREE_D_MODEL_MCM) then
       ! Colleen's model defined originally between 24.4km and 650km
       call model_atten3D_QRFSI12_broadcast(myrank)
     else
       ! sets up attenuation coefficients according to the chosen, "pure" 1D model
       ! (including their 1D-crustal profiles)
-! BS BS MCM begin
-     if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MCM) then
-      call model_attenuation_setup(myrank,REFERENCE_MODEL_PREM,RICB,RCMB, &
-                                   R670,R220,R80,AM_V,AM_S,AS_V,CRUSTAL)
-     else
       call model_attenuation_setup(myrank,REFERENCE_1D_MODEL,RICB,RCMB, &
                                    R670,R220,R80,AM_V,AM_S,AS_V,CRUSTAL)
-     endif ! REFERENCE_MODEL_MCM
-! BS BS MCM end
-
     endif
 
   endif
@@ -354,7 +361,8 @@
       ! routine) we have to also use r_prem in the call to model MCM (3-D) to
       ! be consistent and to get drho,dvp and dvs correct (see subroutine 
       ! meshfem3D_models_get3Dmntl_val below
-      call model_MCM_SEM3D(myrank,r_prem,0.d0,0.d0,rho,drhodr,vp,vs,Qkappa,Qmu,ISOTROPIC_3D_MANTLE,ATTENUATION, & ! second to last parameter is ISOTROPIC_3D_MANTLE (here .false. for 1-D)
+      call model_MCM_SEM3D(myrank,r_prem,0.d0,0.d0,rho,drhodr,vp,vs,Qkappa,Qmu, &
+                  .false.,ATTENUATION, & ! second to last parameter is ISOTROPIC_3D_MANTLE (here .false. for 1-D)
                   idoubling,CRUSTAL,ONE_CRUST,.true., & ! last parameter here is check_doubling_flag
                   RICB,RCMB,RTOPDDOUBLEPRIME, &
                   R600,R670,R220,R771,R400,R80,RMOHO,RMIDDLE_CRUST,ROCEAN)
@@ -623,7 +631,9 @@
 
 ! BS BS MCM begin
       case(THREE_D_MODEL_MCM) 
-        call model_MCM_3D_SEM3D(xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho)
+        call model_MCM_mantle_SEM3D(ISOTROPIC_3D_MANTLE,r_used,xmesh,ymesh,zmesh,vsh,vph,rho)
+        vpv=vph
+        vsv=vsh
 ! BS BS MCM end
 
       case default
@@ -1006,8 +1016,19 @@
       endif
     endif ! CRUSTAL
 
-    ! gets value according to radius/theta/phi location and idoubling flag
-    call model_atten3D_QRFSI12(r_used,theta_degrees,phi_degrees,Qmu,idoubling)
+    !-----TB---TB----
+    if(THREE_D_MODEL == THREE_D_MODEL_MCM) then
+      ! gets value according to x,y,z location and idoubling flag:
+      ! ATTENTION: model_MCM_atten3D_SEM3D used normalized radii
+      call model_MCM_atten3D_SEM3D(r_used/R_EARTH_KM,xmesh,ymesh,zmesh,Qmu)
+    !-----TB---TB----
+
+    else
+
+      ! gets value according to radius/theta/phi location and idoubling flag
+      call model_atten3D_QRFSI12(r_used,theta_degrees,phi_degrees,Qmu,idoubling)
+
+    endif
 
   else
 

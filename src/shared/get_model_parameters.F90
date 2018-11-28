@@ -444,7 +444,8 @@
 
 ! BS BS MCM begin
   else if(MODEL_ROOT(1:3) == 'MCM') then
-    call set_model_MCM_params_SEM3D(MODEL_ROOT)
+    !call set_model_MCM_params_SEM3D(MODEL_ROOT)
+    call set_model_MCM_params_SEM3D()
 ! BS BS MCM end
 
   else
@@ -507,6 +508,8 @@
 
 
   use constants
+
+  use model_MCM_params 
 
   implicit none
 
@@ -692,6 +695,9 @@
     RHO_BOTTOM_OC = 12166.5885 / RHOAV
 
   endif
+
+  ! BS BS MCM: Use mean Moho depth of crust1.0
+  if (MCM_V%USE_CRUST1D_MEAN_3D_MOHO) RMOHO = (R_EARTH - 21590.d0)
 
   ! honor the PREM Moho or define a fictitious Moho in order to have even radial sampling
   ! from the d220 to the Earth surface

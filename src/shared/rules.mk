@@ -104,8 +104,9 @@ adios_shared_STUBS = \
 	$O/adios_method_stubs.cc.o \
 	$(EMPTY_MACRO)
 
+# BS BS changed "adios" to "asdf" in "shared_asdf.o"
 asdf_shared_OBJECTS = \
-	$O/asdf_manager.shared_adios.o \
+	$O/asdf_manager.shared_asdf.o \
 	$(EMPTY_MACRO)
 
 asdf_shared_STUBS = \

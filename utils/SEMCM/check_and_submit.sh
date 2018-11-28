@@ -1,0 +1,487 @@
+#!/bin/bash
+
+#source ~/.bashrc
+source $SEMCM_SETUP/bash_calculator
+
+job=$1
+job_type=$2
+tmp=$3
+tmp2=$4
+tmp3=$5
+#src_version=$3
+
+do_config=${tmp:=true}
+do_compile=${tmp2:=true}
+
+#echo $do_compile
+
+jobfile=${tmp3:='job_run_SEM3D'}
+
+do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
+ACTA_INPUT_EX=$ACTA_HOME/$STD_IDIR/run_ACTA-Py.in.default
+ACTA_INPUT=$STD_IDIR/run_ACTA-Py.in
+
+BINDIR=./bin
+
+CHECK_INPUT_LOG=log-files/check_input.log
+
+NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+
+export jobtype=`grep -m 1 job_type $jobfile | awk '{print $4}'`
+export jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
+
+if [ $jobtype == MPICH ]
+then
+  export MPI_VERSION=INTEL
+else
+  export MPI_VERSION=IBM
+fi
+
+MACHINE_FILE=
+if [ $MACHINE != $MACHINE_SUPERMUC ]
+then
+    read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
+fi
+
+source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
+source $SEMCM_SETUP/setup_ASDF.sh
+
+echo MPI command = $MPIRUN_NPROC
+
+case $job in
+      mesher) executable=xmeshfem3D
+    ;;
+      solver) executable=xspecfem3D
+    ;;
+      both)   executable=xmeshfem3D
+    ;;
+esac
+
+I_DIR=DATA
+
+if ! test -d $I_DIR
+then
+    echo " ERROR: Directory $I_DIR is missing! "
+    echo ''
+    echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+    echo ''
+    exit
+fi
+
+export stat=0
+
+
+LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
+LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
+
+mkdir -p $LOCAL_PATH_LINK
+rm -f $LOCAL_PATH
+ln -s $LOCAL_PATH_LINK $LOCAL_PATH
+
+MODEL=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
+
+if [ ${MODEL:0:3} == 'MCM' ]
+then
+    if ! test -d INPUT_FILES
+    then
+        echo ''
+        echo ' You are trying to run SEM3D for a MCM, but directory INPUT_FILES is missing!'
+        echo ''
+        echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+        echo ''
+        exit
+    fi
+    if ! test -s INPUT_FILES/MCM.in
+    then
+        echo ''
+        echo ' You are trying to run SEM3D for a MCM, but input file INPUT_FILES/MCM.in is missing!'
+        echo ''
+        echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+        echo ''
+        exit
+    fi
+fi
+
+mkdir -p OUTPUT_FILES
+
+mkdir -p log-files
+
+
+NCMT=0
+for CMTs in DATA/CMTSOLUTION_*
+do
+  NCMT=$(($NCMT+1))
+  CMTSOLUTION=`basename $CMTs`
+
+  #hdur=`sed -n 4p DATA/$CMTSOLUTION | awk '{print $3}'`
+
+  ## BS BS 13.06.2016: We do not check DATA/CMTSOLUTION in check_input.f90 any more
+  ## If these tests are necessary, they can be done from within this script
+  NLINES_PER_CMTSOLUTION=`grep NLINES_PER_CMTSOLUTION_SOURCE setup/constants.h | sed 's/.* = //'`
+  NLINES_CMTSOLUTION=`wc -l $CMTs | awk '{print $1}'`
+  hdur=`grep 'half duration:' $CMTs | awk '{print $3}' | sort -n | head -1`
+  t_cmt=`grep 'time shift:' $CMTs | awk '{print $3}' | sort -n | head -1`
+  
+  if [ $NLINES_PER_CMTSOLUTION != $NLINES_CMTSOLUTION ]
+  then
+    if [ `isequal $t_cmt 0.0` != 0 ]
+    then
+      echo ""
+      echo "*** One t_cmt must be zero, others positive!      ***"
+      echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
+      read -p "*** Please enter the editor command to use! " edit_cmd
+      echo ""
+      $edit_cmd $CMTs #DATA/CMTSOLUTION
+    fi
+  else
+    if [ `isequal $hdur 0.0` != 0 ]
+    then
+      MOVIE_S=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_SURFACE`
+      MOVIE_V=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_VOLUME`
+  
+      if [ $MOVIE_S == .false. ] && [ $MOVIE_V == .false. ]
+      then
+  
+        echo ""
+        echo "*** Half duration is not 0.0, but MOVIE_* = .false."
+        echo "*** Maybe better change half duration to 0.0    ***"
+        flag_check=
+        read -p "Is the value of hdur=$hdur in $CMTs ok? [y] " flag_check
+        flag=$flag_check
+        case $flag_check in '') flag=y; ;; esac
+      
+        if [ $flag == y ]
+        then
+          echo ""
+          echo "*** Leaving hdur as is in DATA/CMTSOLUTION! ***"
+          echo ""
+        else
+          echo ""
+          read -p " Please give new value for hdur! [0.0000] " hdur_new
+          case $hdur_new in '') hdur_new='0.0000'; ;; esac
+          vi -e -s -c "4s/:.*/:   $hdur_new/" -c 'x' $CMTs #DATA/$CMTSOLUTION
+          echo ""
+          #echo ""
+          #echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
+          #read -p "*** Please enter the editor command to use! " edit_cmd
+          #echo ""
+          #$edit_cmd DATA/CMTSOLUTION
+          hdur=`grep 'half duration:' $CMTs`
+          echo ""
+          echo "*** New value of hdur is $hdur! ***"
+          echo ""
+        fi
+  
+      fi
+    fi
+  fi
+
+
+  if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+  then
+    mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION
+    for ((j=0;j<$NPROC;j++))
+    do
+      mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION/proc_`printf %06i $j`
+    done
+  fi
+
+
+  # 15.04.2010: Now we enforce a new link all the time as it is possible to use
+  # different CMTSOLUTION files for the same model and mesh
+  if [ $NCMT -eq 1 ]
+  then
+    cd DATA
+    rm -f CMTSOLUTION
+    ln -s $CMTSOLUTION CMTSOLUTION 
+    cd -
+  
+    if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+    then
+      rm -f OUTPUT_FILES/seismograms
+      ln -sv seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
+    fi
+  fi
+
+done # NCMT
+
+
+if ! test -d Visualization
+then
+  echo ' Directory "Visualization" does not exist! '
+  read -p ' Do you want to create it?                          [y] ' flag
+  case $flag in '') flag=y; esac
+
+  if [ $flag != y ]; 
+  then 
+    export stat=1; 
+  else
+    mkdir Visualization
+  fi
+fi
+
+unset edit_cmd
+if [ $do_ACTA == y ]
+then
+    #$SEM_HOME/utils/SEMCM/setup_ACTA-Py.sh
+  if ! test -s $ACTA_INPUT
+  then
+      cp $ACTA_INPUT_EX $ACTA_INPUT
+
+      echo ""
+      echo "*** Copied $ACTA_INPUT_EX to $ACTA_INPUT! ***"
+      echo ""
+      echo "*** Please edit the new local input file $ACTA_INPUT! ***"
+      echo ""
+      edit_cmd=`ask_user_NUM-CHAR " Please enter the editor command to use! " vi`
+  else
+      echo ""
+      echo " Local input file $ACTA_INPUT already exists!"
+      edit_cmd=`ask_user_NUM-CHAR " Do you want to edit it? (specify editor to use; leave empty for 'no') "`
+      echo $edit_cmd
+  fi
+
+
+  #echo "*** Please edit the file $ACTA_INPUT!     ***"
+  #read -p "*** Please enter the editor command to use! " edit_cmd
+  #echo ""
+  if ! [ ${edit_cmd}x = x ]
+  then
+      $edit_cmd $ACTA_INPUT
+      if [ $? -ne 0 ]
+      then
+        export stat=1
+      fi
+  fi
+
+fi
+
+if [ $stat -eq 1 ]
+then
+echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+exit
+fi
+
+case $job_type in --inter-active) job_type=-i;esac
+case $job_type in --batch-job) job_type=-b;esac
+
+
+
+if $do_config
+then
+    if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+    then
+      ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC --with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS
+    else
+      ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC ASDF_LIBS=''
+    fi
+
+  #./my_configure $SEM_FC $SEM_CC $SEM_MPIFC
+fi
+
+if [ $MACHINE == $MACHINE_SUPERMUC ]
+then
+    if [ $MPI_VERSION == IBM ]
+    then
+        ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 200'
+    elif [ $MPI_VERSION == INTEL ]
+    then
+        ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 1000'
+    fi
+fi
+
+
+this_path=(`pwd`)
+if $do_compile
+then
+  make realclean
+  make $executable
+  if [ $? -ne 0 ]
+  then
+    echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+    echo " *** Unable to compile $executable *** " 
+    exit
+  fi
+
+  if [ $job == both ]
+  then
+    make xspecfem3D
+    if [ $? != 0 ]
+    then
+      echo ''
+      echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+      echo " *** Unable to compile xspecfem3D *** " 
+      exit
+    else
+      cd $this_path
+    fi
+  fi
+
+  make xcheck_input
+  if [ $? -ne 0 ]
+  then
+    echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+    echo " *** Unable to compile xcheck_input *** " 
+    exit
+  fi
+
+else # do_compile == false
+
+  if ! test -x $BINDIR/$executable
+  then
+    make $executable
+    if [ $? -ne 0 ]
+    then
+      echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+      echo " *** Unable to compile $executable *** " 
+      exit
+    fi
+  fi
+
+  if [ $job == both ]
+  then
+    if ! test -x $BINDIR/xspecfem3D
+    then
+      make xspecfem3D
+      if [ $? -ne 0 ]
+      then
+        echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+        echo " *** Unable to compile xspecfem3D *** " 
+        exit
+      else
+        cd $this_path
+      fi
+    fi
+  fi
+
+  if ! test -x $BINDIR/xcheck_input
+  then
+    make xcheck_input
+    if [ $? -ne 0 ]
+    then
+      echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+      echo " *** Unable to compile xcheck_input *** " 
+      exit
+    fi
+  fi
+
+fi
+
+if [ $SEM_MACHINE == 'SUPERMUC' ]
+then
+    #poe $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
+    $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
+    rm -Rf fort.42
+else
+    $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
+  rm -Rf fort.42
+fi
+
+nproc_check_input=`grep 'MPI processes' $CHECK_INPUT_LOG | awk '{print $3}'`
+
+success=(`grep -o SUCCESFUL $CHECK_INPUT_LOG`)
+
+if [ $? != 0 ]
+then
+  echo ' '
+  echo '             *** CHECK_RUN was not succesful !!! ***              '
+  echo ' '
+  echo '             *** Job has not been submitted  !!! ***              '
+  echo ' '
+  exit
+fi
+
+nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+
+if [ $nproc_check_input -ne $nproc ]
+then
+  echo ''
+  echo " NPROC in Par_file and $CHECK_INPUT_LOG are not the same "
+  echo ''
+  echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+  echo ''
+  exit
+fi
+
+
+case $job_type in
+-i|--inter-active)
+
+  echo ' '
+  echo '             *** JOB "'$jobname ' ' $job '" started   ***           ' 
+  echo ' '
+    if [ $SEM_MACHINE = 'TETHYS' ]
+  then
+          #mpirun.mpich-intel -np $nproc ./$executable
+
+      read -p ' Please give a machinefile for TETHYS [ /DATA/TETHYS.machines.128 ] ' machine_file
+          case $machine_file in '') machine_file=/DATA/TETHYS.machines.128 ; esac
+    echo Calling: $MPIRUN_NPROC -machinefile $machine_file -nolocal $BINDIR/$executable
+    $MPIRUN_NPROC -machinefile $machine_file -nolocal $BINDIR/$executable
+  else
+          #mpiexec -n $nproc ./$executable
+    echo Calling: $MPIRUN_NPROC $BINDIR/$executable
+    $MPIRUN_NPROC $BINDIR/$executable
+  fi
+
+;;
+-b|--batch-job)
+
+  if [ $SEM_MACHINE = SUPERMUC ]
+  then
+          nproc_batch=(`grep -m 1 total_tasks $jobfile | awk '{print $4}'`)
+          num_nodes=(`grep -m 1 'node =' $jobfile | awk '{print $4}'`)
+  else
+    nproc_batch=(`grep $MPIRUN_NPROC $jobfile`)
+  fi
+
+  if [ $nproc_batch -ne $nproc ]
+  then
+    echo ''
+    echo ' NPROC in Par_file and job_SEM_'$job' are not the same '
+    echo ''
+    echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+    echo ''
+    exit
+  fi
+
+  mod=`awk 'BEGIN {print '$nproc_batch'%'$num_nodes'}'`
+  if [ $mod -ne 0 ]
+  then
+    nproc_max_num_nodes=`awk 'BEGIN {print '$num_nodes'*'$CORES_PER_NODE'}'`
+    diff_nproc=`awk 'BEGIN {print '$nproc_max_num_nodes'-'$nproc_batch'}'`
+    if [ $diff_nproc -ge $CORES_PER_NODE ]
+    then
+            echo ''
+            echo ' Number of nodes requested in job_SEM_'$job' is too large for required number of processes'
+            echo ''
+            echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+            echo ''
+            exit
+    fi
+  fi
+
+  if [ $SEM_MACHINE = SUPERMUC ]
+  then
+    submit_cmd=llsubmit
+  else
+    submit_cmd=qsub
+  fi
+  
+  #echo Here 
+  $submit_cmd $jobfile
+  
+  if [ $? -eq 0 ]
+  then
+    echo ' '
+      echo '             *** JOB "'$jobname $job'" submitted ***           ' 
+      echo ' '
+  else
+      echo ' '
+          echo '             *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+      echo ' '
+  fi
+;;
+esac
+
+
