@@ -177,8 +177,6 @@
 
   implicit none
 
-  include 'precision.h'
-
   ! Parameters
   integer, parameter :: MAX_STRING_LENGTH = 1024
   integer, parameter :: MAX_QUAKEML_LENGTH = 8096
@@ -460,7 +458,7 @@
                                    station_elevs_gather(j,k), station_depths_gather(j,k), &
                                    start_time_string, stationxml)
             call ASDF_write_station_xml_f(stationxml_grp, trim(stationxml)//C_NULL_CHAR, ier)
-    
+
             do  i = 1, NCMP ! loop over each component ! BS BS ROT
               ! Generate unique waveform name
               write(waveform_name, '(a)') &
@@ -967,7 +965,7 @@
   integer :: len_station_name, len_network_name, len_station_lat
   integer :: len_station_lon, len_station_depth, len_station_ele
   real, intent(in) :: latitude, longitude, elevation, burial_depth
-  character(len=1) :: cinsco, cncmp
+  character(len=1) :: cinsco, cncmp ! BS BS ROT
 
   ! Convert double precision to character strings for the StationXML string
 

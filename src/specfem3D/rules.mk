@@ -173,6 +173,7 @@ specfem3D_SEMCM_OBJECTS = \
     $O/kdtree2.SEMCM.o \
 	$O/num_recipes.SEMCM.o \
     $O/MP_params.SEMCM.o \
+    $O/SEMCM_mpi.SEMCMmpi.o \
     $O/model_MCM_params.SEMCM.o \
     $O/model_MCM_params_SEM3D.SEMCM.o \
     $O/MCM_aux.SEMCM.o \
@@ -302,7 +303,7 @@ endif
 
 # non-gpu or opencl
 ifeq ($(ASDF),yes)
-SPECFEM_LINK_FLAGS += $(ASDF_LIBS) -lhdf5_hl -lhdf5 -lstdc++
+SPECFEM_LINK_FLAGS += $(ASDF_LIBS) -lhdf5hl_fortran -lhdf5_hl -lhdf5 -lstdc++
 endif
 
 
