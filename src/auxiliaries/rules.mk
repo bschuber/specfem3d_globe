@@ -88,20 +88,9 @@ auxiliaries_SHARED_OBJECTS = \
 meshfem3D_SEMCM_OBJECTS1 = \
     $O/string_utility.SEMCM.o \
     $O/kdtree2.SEMCM.o \
+    $O/num_recipes.SEMCM.o \
     $O/MP_params.SEMCM.o \
-    $O/model_MCM_params.SEMCM.o \
-    $O/MCM_aux.SEMCM.o \
-	$(EMPTY_MACRO)
-
-meshfem3D_SEMCM_OBJECTS = \
-  $O/model_MCM_params_SEM3D.SEMCM.o \
-	$(EMPTY_MACRO)
-
-# BS BS MCM These files come from the SEMCM directory
-meshfem3D_SEMCM_OBJECTS1 = \
-    $O/string_utility.SEMCM.o \
-    $O/kdtree2.SEMCM.o \
-    $O/MP_params.SEMCM.o \
+    $O/SEMCM_mpi.SEMCMmpi.o \
     $O/model_MCM_params.SEMCM.o \
     $O/MCM_aux.SEMCM.o \
 	$(EMPTY_MACRO)
@@ -186,7 +175,7 @@ xcombine_AVS_DX_SHARED_OBJECTS = \
 
 ${E}/xcombine_AVS_DX: $(meshfem3D_SEMCM_OBJECTS1) $(xcombine_AVS_DX_OBJECTS) $(xcombine_AVS_DX_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) # BS BS
 
-	${FCCOMPILE_CHECK} -o $@ $+
+	${MPIFCCOMPILE_CHECK} -o $@ $+
 
 #######################################
 
