@@ -208,6 +208,7 @@ meshfem3D_SEMCM_OBJECTS1 = \
     $O/string_utility.SEMCM.o \
     $O/kdtree2.SEMCM.o \
     $O/MP_params.SEMCM.o \
+    $O/SEMCM_mpi.SEMCMmpi.o \
     $O/model_MCM_params.SEMCM.o \
 	$(EMPTY_MACRO)
 
