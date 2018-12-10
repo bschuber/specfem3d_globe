@@ -84,21 +84,6 @@ auxiliaries_SHARED_OBJECTS = \
 	$(xwrite_profile_SHARED_OBJECTS) \
 	$(EMPTY_MACRO)
 
-# BS BS MCM These files come from the SEMCM directory
-meshfem3D_SEMCM_OBJECTS1 = \
-    $O/string_utility.SEMCM.o \
-    $O/kdtree2.SEMCM.o \
-    $O/num_recipes.SEMCM.o \
-    $O/MP_params.SEMCM.o \
-    $O/SEMCM_mpi.SEMCMmpi.o \
-    $O/model_MCM_params.SEMCM.o \
-    $O/MCM_aux.SEMCM.o \
-	$(EMPTY_MACRO)
-
-meshfem3D_SEMCM_OBJECTS = \
-  $O/model_MCM_params_SEM3D.SEMCM.o \
-	$(EMPTY_MACRO)
-
 ####
 #### rules for executables
 ####
@@ -173,9 +158,17 @@ xcombine_AVS_DX_SHARED_OBJECTS = \
 	$O/rthetaphi_xyz.shared.o \
 	$(EMPTY_MACRO)
 
-${E}/xcombine_AVS_DX: $(meshfem3D_SEMCM_OBJECTS1) $(xcombine_AVS_DX_OBJECTS) $(xcombine_AVS_DX_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) # BS BS
+# BS BS MCM These files come from the SEM3D directory
+xcombine_AVS_DX_SHARED_OBJECTS += \
+	$O/parallel.sharedmpi.o \
+	$O/exit_mpi.sharedmpi.o \
+	$O/model_prem.shared.o \
+	$O/meshfem3D_par.check_module.o \
+	$O/model_MCM_SEM3D.SEM3D.o
+# BS BS MCM
 
-	${MPIFCCOMPILE_CHECK} -o $@ $+
+${E}/xcombine_AVS_DX: $(xcombine_AVS_DX_OBJECTS) $(xcombine_AVS_DX_SHARED_OBJECTS)
+	${MPIFCCOMPILE_CHECK} ${MPILIBS} -o $@ $+ # BS BS MCM
 
 #######################################
 
