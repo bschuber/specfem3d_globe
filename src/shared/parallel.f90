@@ -108,6 +108,8 @@ end module my_mpi
 ! create sub-communicators if needed, if running more than one earthquake from the same job
   call world_split()
 
+  call SEMCM_init_mpi(my_local_mpi_comm_world) ! BS BS
+
   end subroutine init_mpi
 
 !

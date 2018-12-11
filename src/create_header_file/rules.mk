@@ -57,17 +57,15 @@ create_header_file_SHARED_OBJECTS = \
 	$O/save_header_file.shared.o \
 	$(EMPTY_MACRO)
 
-# BS BS MCM These files come from the SEMCM directory
-meshfem3D_SEMCM_OBJECTS = \
-    $O/string_utility.SEMCM.o \
-	$O/kdtree2.SEMCM.o \
-	$O/num_recipes.SEMCM.o \
-	$O/MCM_aux.SEMCM.o \
-    $O/MP_params.SEMCM.o \
-    $O/model_MCM_params.SEMCM.o \
-    $O/model_MCM_params_SEM3D.SEMCM.o \
-	$(EMPTY_MACRO)
-	# BS BS MCM
+# BS BS MCM
+create_header_file_SHARED_OBJECTS += \
+	$O/parallel.sharedmpi.o \
+	$O/exit_mpi.sharedmpi.o \
+	$O/model_prem.shared.o \
+	$O/meshfem3D_par.check_module.o \
+	$O/model_MCM_SEM3D.SEM3D.o
+# BS BS MCM
+
 
 #######################################
 
@@ -118,8 +116,8 @@ endif
 #### rules for executables
 ####
 
-${E}/xcreate_header_file: $(create_header_file_SHARED_OBJECTS) $(meshfem3D_SEMCM_OBJECTS) $(create_header_file_OBJECTS) # BS BS
-	${FCCOMPILE_CHECK} -o $@ $+
+${E}/xcreate_header_file: $(create_header_file_SHARED_OBJECTS) $(create_header_file_OBJECTS)
+	${MPIFCCOMPILE_CHECK} ${MPILIBS} -o $@ $+ # BS BS MCM
 
 ## uses MPI compiler to link executable instead (useful for cross-compilation)
 #${E}/xcreate_header_file: $(create_header_file_SHARED_OBJECTS) $(create_header_file_OBJECTS)

@@ -45,7 +45,8 @@
 !
 
   use meshfem3D_par, only: &
-    NPROCTOT, REFERENCE_MODEL_MCM, & ! BS BS
+    REFERENCE_MODEL_MCM, & ! BS BS
+    nspec,nglob, &
     ibool,idoubling,xstore,ystore,zstore, &
     xstore_glob,ystore_glob,zstore_glob, &
     IMAIN,volume_total,Earth_mass_total,Earth_center_of_mass_x_total,Earth_center_of_mass_y_total,Earth_center_of_mass_z_total, &
@@ -201,6 +202,7 @@
 
     endif
 #endif
+
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
   case (2) !!!!!!!!!!! second pass of the mesher
@@ -493,8 +495,7 @@
 
     if (myrank == 0 .and. SAVE_MESH_FILES) MCM_V%MCM1D_init=.true.
 
-    !call model_MCM_init_parallel(myrank,NPROCTOT,MCM_V%MODEL)
-    call model_MCM_init_parallel(myrank,NPROCTOT)
+    call model_MCM_init_parallel()
     ! In SEM3D, we need to limit Q values from the MCM to the range specified in mp.h
     ! This statement needs to come after call to model_MCM_init_parallel()
     MP_V%LIMIT_Q = .true.
@@ -510,7 +511,7 @@
 !    ! This statement needs to come after call to model_MCM_init_parallel()
 !    if (SAVE_MESH_FILES .and. .not. MCM_V%MCM1D_init) then
 !      if (MCM_V%READ_LOCAL_CHUNK) then
-!        call model_MCM_1D_init_LC(myrank)
+!        call model_MCM_1D_init_LC()
 !      else
 !        call model_MCM_1D_init()
 !      endif

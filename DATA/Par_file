@@ -56,7 +56,7 @@ NPROC_ETA                       = 12
 #                          to take the 1D crustal model from the
 #                          associated reference model rather than the default 3D crustal model
 #                          e.g. s20rts_1Dcrust, s362ani_1Dcrust, etc.
-MODEL                           = MCM3D00_MPS16_XPY_Elastic_C1D2L_S09-M2
+MODEL                           = MCM
 
 # parameters describing the Earth model
 OCEANS                          = .false.
@@ -219,7 +219,7 @@ OUTPUT_SEISMOS_ASDF             = .true.
 ROTATE_SEISMOGRAMS_RT           = .true.
 
 # decide if master process writes all the seismograms or if all processes do it in parallel
-WRITE_SEISMOGRAMS_BY_MASTER     = .false.
+WRITE_SEISMOGRAMS_BY_MASTER     = .true.
 
 # save all seismograms in one large combined file instead of one file per seismogram
 # to avoid overloading shared non-local file systems such as LUSTRE or GPFS for instance

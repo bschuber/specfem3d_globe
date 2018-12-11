@@ -1132,7 +1132,7 @@
     it_adj_written = 0
   else
     ! allocates dummy array since we need it to pass as argument e.g. in write_seismograms() routine
-    ! note: nrec_local is zero, fortran 90/95 should allow zero-sized array allocation...
+    ! note: nrec_local is zero, Fortran 90/95 should allow zero-sized array allocation...
     allocate(seismograms(NCMP,0,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
     if (ier /= 0) stop 'Error while allocating zero seismograms'
     ! dummy allocation
