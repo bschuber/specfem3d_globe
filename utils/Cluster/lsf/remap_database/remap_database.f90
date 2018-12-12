@@ -69,7 +69,7 @@ implicit none
   write(command_string,'(a,i4.4,a)') 'scp lqy@'//trim(mymachine)//':'//trim(old_local_data_base)//'/*', &
              myrank, '*  '//trim(new_local_data_base)
 
-!  call system('echo '//trim(command_string)//' > '//trim(scp_outfile))
+!  call system('echo '//trim(command_string)//'>'//trim(scp_outfile))
 
   call system(trim(command_string)) !//' >  > '//trim(scp_outfile))
 
