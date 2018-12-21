@@ -44,8 +44,7 @@ done
 
 copy=y
 
-echo ''
-read -p '   Choose one of the files by corresponding number, otherwise hit return! ' STATIONS_NR
+STATIONS_NR=`ask_user_NUM-CHAR " Choose one of the files by corresponding number, otherwise hit return! " `
       case $STATIONS_NR in '') copy=n; esac
 
 if [ $copy == y ]

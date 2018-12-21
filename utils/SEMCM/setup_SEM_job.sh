@@ -46,8 +46,8 @@ then
 
         echo ' '
         echo " Local modifications exist in \$SEM_HOME/src or \$SEMCM_HOME/src_COMMON that are not yet committed!"
-        read -p " Continue anyway? (y/n) [`truefalse_2_yesno $USE_unclean_git | colrm 2`] " yesno
-        USE_unclean_git=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $USE_unclean_git)}`
+        TEXT=" Continue anyway? (y/n) "
+        USE_unclean_git=`ask_user_LOGICAL $TEXT $USE_unclean_git `
 
         if ! $USE_unclean_git
         then
@@ -78,9 +78,8 @@ then
   done
 
 else
-    echo ' '
-    read -p " Do you want to update the directory $dir/src and synchronize with $SEM_HOME/src? (y/n) [`truefalse_2_yesno $update_src | colrm 2`] " yesno
-    update_src=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $update_src)}`
+    TEXT=" Do you want to update the directory $dir/src and synchronize with $SEM_HOME/src? (y/n) "
+    update_src=`ask_user_LOGICAL $TEXT $update_src `
 
     if $update_src
     then
@@ -89,9 +88,8 @@ else
         if [ `cd $SEMCM_HOME; git status -s -uno | wc -l` -ne 0 ]
         then
 
-            echo ' '
-            read -p " The directory $SEM_HOME/src contains modifications that are not yet committed/pushed! Continue anyway? (y/n) [`truefalse_2_yesno $USE_unclean_git | colrm 2`] " yesno
-            USE_unclean_git=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $USE_unclean_git)}`
+            TEXT=" The directory $SEM_HOME/src contains modifications that are not yet committed/pushed! Continue anyway? (y/n) "
+            USE_unclean_git=`ask_user_LOGICAL $TEXT $USE_unclean_git `
 
             if ! $USE_unclean_git
             then
@@ -167,9 +165,8 @@ echo '**************************************************************************
 
 # First get information on the model to decide wheter we need to call setup_MCM.sh
 
-echo ' '
-read -p " Do you want to run SEM3D for a mantle convection model (MCM)?          (y/n) [`truefalse_2_yesno $USE_MCM | colrm 2`] " yesno
-USE_MCM=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $USE_MCM)}`
+TEXT=" Do you want to run SEM3D for a mantle convection model (MCM)?          (y/n) "
+USE_MCM=`ask_user_LOGICAL $TEXT $USE_MCM `
 
 if $USE_MCM
 then
@@ -182,28 +179,25 @@ fi
 
 # Now get general information on the run
 # LE LE
-echo ' '
-read -p " Please specify the job                               (mesher/solver/both) [$job] " input
-job=${input:-$job}
+TEXT=" Please specify the job                               (mesher/solver/both) "
+job=`ask_user_NUM-CHAR $TEXT $job `
 if [ $job != "both" -a $job != "mesher" -a $job != "solver" ]
 then 
    echo "   *** Not a valid input for job! ***"
    exit
 fi
 
-echo ' '
-read -p " Please specify the job_type              (--inter-active/-i/--batch-job/-b) [$job_type] " input
-job_type=${input:-$job_type}
+TEXT=" Please specify the job_type              (--inter-active/-i/--batch-job/-b) "
+job_type=`ask_user_NUM-CHAR $TEXT $job_type `
+
 if [ $job_type != "-b" -a $job_type != "-i" -a $job_type != "--batch-job" -a $job_type != "--inter-active" ]
 then 
    echo "   *** Not a valid input for job_type! ***"
    exit
 fi
 
-echo ' '
-read -p " Please specify, which version of MPI should be used            (IBM/INTEL) [$MPI_VERSION] " input
-MPI_VERSION_IN=${input:-$MPI_VERSION}
-export MPI_VERSION=$MPI_VERSION_IN
+TEXT=" Please specify, which version of MPI should be used            (IBM/INTEL) "
+export MPI_VERSION=`ask_user_NUM-CHAR $TEXT $MPI_VERSION `
 source $SEMCM_SETUP/setup_MPI.sh
 
 # LE end
@@ -220,9 +214,9 @@ esac
 
 
 
-echo ' '
-read -p " Please specify the create_Par_file_type                          (-d/-e/-s) [$create_Par_file_type] " input
-create_Par_file_type=${input:-$create_Par_file_type}
+TEXT=" Please specify the create_Par_file_type                          (-d/-e/-s) "
+create_Par_file_type=`ask_user_NUM-CHAR $TEXT $create_Par_file_type `
+
 if [ $create_Par_file_type != "-s" -a $create_Par_file_type != "-d" -a $create_Par_file_type != "-e" ]
 then 
    echo "    *** Not a valid input for create_Par_file_type! ***"
@@ -245,14 +239,14 @@ do
 	$SEM_HOME/utils/SEMCM/get_CMTSOLUTION.sh $dir $NCMT # multiple source in one run
 	NCMT=`ls DATA/CMTSOLUTION* | wc -l`
 
-  read -p ' Do you want to add another source? [y]/n ' add_event
-        case $add_event in '') add_event='y'; esac
+    TEXT=" Do you want to add another source? y/n "
+    add_event=`ask_user_LOGICAL $TEXT true `
 
 done
 
 
-read -p " Do you want to set the half duration of all sources to 0.0? (y/n) [`truefalse_2_yesno $set_hdur | colrm 2`] " yesno
-set_hdur=`yesno_2_truefalse ${yesno:-$(truefalse_2_yesno $set_hdur)}`
+TEXT=" Do you want to set the half duration of all sources to 0.0? (y/n) "
+set_hdur=`ask_user_LOGICAL $TEXT $set_hdur `
 
 if $set_hdur
 then
