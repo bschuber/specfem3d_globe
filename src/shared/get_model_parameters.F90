@@ -470,10 +470,11 @@
     THREE_D_MODEL = THREE_D_MODEL_GAPP2
     TRANSVERSE_ISOTROPY = .true.
 
-! BS BS MCM begin
+#ifdef MCM
+! BS BS MCM
   case ('mcm')
     call set_model_MCM_params_SEM3D()
-! BS BS MCM end
+#endif
 
   case default
     print *
@@ -548,7 +549,9 @@
 
   use constants
 
+#ifdef MCM
   use model_MCM_params  ! BS BS MCM
+#endif
 
   use shared_parameters, only: &
     ROCEAN,RMIDDLE_CRUST, &
@@ -732,8 +735,10 @@
     R771 = 5611000.d0
   endif
 
+#ifdef MCM
   ! BS BS MCM: Use mean Moho depth of crust1.0
   if (MCM_V%USE_CRUST1D_MEAN_3D_MOHO) RMOHO = (R_EARTH - 21590.d0)
+#endif
 
   ! honor the PREM Moho or define a fictitious Moho in order to have even radial sampling
   ! from the d220 to the Earth surface

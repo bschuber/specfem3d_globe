@@ -655,6 +655,8 @@ CUDA_INC
 CUDA_FLAGS
 NVCC
 CONFIGURE_FLAGS
+MCM_FCFLAGS
+MCM_LIBS
 ASDF_LIBS
 ADIOS_LIBS
 ADIOS_FCFLAGS
@@ -688,6 +690,8 @@ ac_ct_FC
 LDFLAGS
 FCFLAGS
 FC
+COND_MCM_FALSE
+COND_MCM_TRUE
 NCMP_FACTOR
 COND_CEM_FALSE
 COND_CEM_TRUE
@@ -787,6 +791,7 @@ with_adios
 with_asdf
 with_cem
 enable_rotational_seismograms
+with_mcm
 with_vtk
 with_vtk_suffix
 with_vtk_version
@@ -808,6 +813,8 @@ LOCAL_PATH_IS_ALSO_GLOBAL
 CPP
 ADIOS_CONFIG
 ASDF_LIBS
+MCM_LIBS
+MCM_FCFLAGS
 NVCC
 CUDA_FLAGS
 CUDA_INC
@@ -1461,6 +1468,7 @@ Optional Packages:
   --with-adios            build ADIOS enabled version [default=no]
   --with-asdf             build ASDF enabled version [default=no]
   --with-cem              build CEM enabled version [default=no]
+  --with-mcm              build MCM enabled version [default=no]
   --with-vtk              The prefix where VTK is installed [default=/usr]
   --with-vtk-suffix       Suffix to append to VTK's include directory, e.g.,
                           for vtk-5.2/ the suffix is "-5.2"
@@ -1487,6 +1495,8 @@ Some influential environment variables:
               Path to adios_config program that indicates how to compile with
               it.
   ASDF_LIBS   ASDF libraries for linking programs
+  MCM_LIBS    MCM libraries for linking programs
+  MCM_FCFLAGS MCM flags for compiling programs
   NVCC        NVIDIA CUDA compiler command
   CUDA_FLAGS  CUDA compiler flags
   CUDA_INC    Location of CUDA include files
@@ -3037,7 +3047,7 @@ fi
 ###
 
 # Check whether --enable-rotational-seismograms was given.
-if test "${enable_rotational_seismograms+set}" = set; then
+if test "${enable_rotational_seismograms+set}" = set; then :
   enableval=$enable_rotational_seismograms; want_rotational_seismograms="$enableval"
 else
   want_rotational_seismograms=no
@@ -3047,6 +3057,27 @@ if test x"$want_rotational_seismograms" = xno; then
     NCMP_FACTOR=1
 else
     NCMP_FACTOR=2
+fi
+
+
+### BS BS
+### MCM
+###
+
+
+# Check whether --with-mcm was given.
+if test "${with_mcm+set}" = set; then :
+  withval=$with_mcm; want_mcm="$withval"
+else
+  want_mcm=no
+fi
+
+ if test x$"$want_mcm" != xno; then
+  COND_MCM_TRUE=
+  COND_MCM_FALSE='#'
+else
+  COND_MCM_TRUE='#'
+  COND_MCM_FALSE=
 fi
 
 
@@ -6493,6 +6524,28 @@ if test x"$want_asdf" != xno; then :
 
 fi
 
+### BS BS
+### MCM
+###
+
+if test x"$want_mcm" != xno; then :
+
+    $as_echo "## ------------------------------ ##
+## Mantle Circulation Model (MCM) ##
+## ------------------------------ ##"
+    { $as_echo "$as_me:${as_lineno-$LINENO}: MCM is enabled" >&5
+$as_echo "$as_me: MCM is enabled" >&6;}
+
+
+
+
+
+    # adds compiler flag
+    MCM_FCFLAGS="${MCM_FCFLAGS} ${FC_DEFINE}MCM"
+
+
+fi
+
 #mpbl: adding flags to config.h.in through autoheader in order to save them into the adios file.
 #configure_flags_str="FC=$FC FCFLAGS=$FCFLAGS $FLAGS_CHECK"
 #AC_DEFINE_UNQUOTED([CONFIGURE_FLAGS],["${configure_flags_str}"],
@@ -8216,6 +8269,10 @@ Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 if test -z "${COND_CEM_TRUE}" && test -z "${COND_CEM_FALSE}"; then
   as_fn_error $? "conditional \"COND_CEM\" was never defined.
+Usually this means the macro was only invoked conditionally." "$LINENO" 5
+fi
+if test -z "${COND_MCM_TRUE}" && test -z "${COND_MCM_FALSE}"; then
+  as_fn_error $? "conditional \"COND_MCM\" was never defined.
 Usually this means the macro was only invoked conditionally." "$LINENO" 5
 fi
 case $FC_MODINC in #(

@@ -57,7 +57,7 @@ NPROC_ETA                       = 1
 #                          associated reference model rather than the default 3D crustal model
 #                          e.g. s20rts_1Dcrust, s362ani_1Dcrust, etc.
 #
-MODEL                           = MCM
+MODEL                           = MCM  
 
 # parameters describing the Earth model
 OCEANS                          = .false.

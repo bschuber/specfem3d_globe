@@ -196,6 +196,17 @@ else
 fi
 AC_SUBST([NCMP_FACTOR])
 
+### BS BS
+### MCM
+###
+
+AC_ARG_WITH([mcm],
+    [AC_HELP_STRING([--with-mcm],
+        [build MCM enabled version @<:@default=no@:>@])],
+    [want_mcm="$withval"],
+    [want_mcm=no])
+AM_CONDITIONAL([COND_MCM], [test x$"$want_mcm" != xno])
+
 ############################################################
 
 # Checks for programs.
@@ -305,6 +316,23 @@ AS_IF([test x"$want_asdf" != xno], [
     AS_BOX([ASDF])
 
     AC_ARG_VAR(ASDF_LIBS, [ASDF libraries for linking programs])
+
+])
+
+### BS BS
+### MCM
+###
+
+AS_IF([test x"$want_mcm" != xno], [
+    AS_BOX([Mantle Circulation Model (MCM)])
+    AC_MSG_NOTICE([MCM is enabled])
+
+
+    AC_ARG_VAR(MCM_LIBS, [MCM libraries for linking programs])
+    AC_ARG_VAR(MCM_FCFLAGS, [MCM flags for compiling programs])
+
+    # adds compiler flag
+    MCM_FCFLAGS="${MCM_FCFLAGS} ${FC_DEFINE}MCM"
 
 ])
 
@@ -445,7 +473,7 @@ AS_IF([test x"$want_cem" != xno], [
 AS_BOX([setting up default simulation setup])
 
 # Output results.
-AC_CONFIG_FILES([ po/Makefile.in
+AC_CONFIG_FILES([
     Makefile
     setup/constants.h
     setup/constants_tomography.h

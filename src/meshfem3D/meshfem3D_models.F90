@@ -34,11 +34,9 @@
 
   use meshfem3D_models_par
 
-  ! BS BS MCM begin
-  use model_MCM_params
-  !use shared_input_parameters, only: &
-  !  SAVE_MESH_FILES
-  ! BS BS end
+#ifdef MCM
+  use model_MCM_params ! BS BS MCM begin
+#endif
 
   implicit none
 
@@ -102,20 +100,9 @@
     case (REFERENCE_MODEL_SEA1D)
       call model_sea1d_broadcast(CRUSTAL)
 
-! BS BS MCM begin
-    ! Initialize and broadcast model_MCM in all cases (e.g., 1-D and 3-D)
-    case (REFERENCE_MODEL_MCM)
-!      if (.not. MCM_V%READ_LOCAL_CHUNK) then
-!        call model_MCM_init_parallel()
-!        ! In SEM3D, we need to limit Q values from the MCM to the range specified in mp.h
-!        ! This statement needs to come after call to model_MCM_init_parallel()
-!        MP_V%LIMIT_Q = .true.
-!        ! This statement needs to come after call to model_MCM_init_parallel()
-!        if (SAVE_MESH_FILES .and. .not. MCM_V%MCM1D_init) then
-!          call model_MCM_1D_init()
-!        endif
-!      endif
-! BS BS end
+#ifdef MCM
+    case (REFERENCE_MODEL_MCM) ! BS BS MCM: nothing to be done here
+#endif
 
   end select
 
@@ -165,11 +152,9 @@
         ! SGLOBE-rani model
         call model_sglobe_broadcast()
 
-! BS BS MCM begin
-      case(THREE_D_MODEL_MCM)
-        ! do nothing here
-! BS BS MCM end
-
+#ifdef MCM
+      case(THREE_D_MODEL_MCM) ! BS BS MCM: nothing to be done here
+#endif
 
       case default
         call exit_MPI(myrank,'3D model not defined')
@@ -390,7 +375,8 @@
       ! SEA1D (by Lebedev & Nolet) - pure isotropic model, used also as background for 3D models
       call model_sea1d(r_prem,rho,vp,vs,Qkappa,Qmu,iregion_code)
 
-! BS BS MCM begin
+#ifdef MCM
+! BS BS MCM
     case(REFERENCE_MODEL_MCM)
       ! As we have to use r_prem instead of r here (r is not passed to this
       ! routine) we have to also use r_prem in the call to model MCM (3-D) to
@@ -401,8 +387,7 @@
                   idoubling,CRUSTAL,ONE_CRUST,.true., & ! last parameter here is check_doubling_flag
                   RICB,RCMB,RTOPDDOUBLEPRIME, &
                   R600,R670,R220,R771,R400,R80,RMOHO,RMIDDLE_CRUST,ROCEAN)
-
-! BS BS MCM end
+#endif
 
     case default
       stop 'unknown 1D reference Earth model in meshfem3D_models_get1D_val()'
@@ -519,13 +504,14 @@
       ! GLL point is in mantle region, takes exact location
       r_used = r
 
-! BS BS MCM begin
+#ifdef MCM
+! BS BS MCM
       if(THREE_D_MODEL == THREE_D_MODEL_MCM) r_used = r_prem
       ! As we have to use r_prem instead of r when calculating the 1-D values
       ! for the MCM (r is not passed to the routine
       ! meshfem3D_models_get1D_val, see above), we have to also use r_prem here to be
       ! consistent and to get drho,dvp and dvs correct
-! BS BS MCM end
+#endif
 
     else ! else if (r_prem >= RMOHO/R_EARTH) then
       if (CRUSTAL) then
@@ -704,12 +690,13 @@
         endif
         rho = rho*(1.0d0+drho)
 
-! BS BS MCM begin
+#ifdef MCM
+! BS BS MCM
       case(THREE_D_MODEL_MCM) 
         call model_MCM_mantle_SEM3D(ISOTROPIC_3D_MANTLE,r_used,xmesh,ymesh,zmesh,vsh,vph,rho)
         vpv=vph
         vsv=vsh
-! BS BS MCM end
+#endif
 
       case default
         stop 'unknown 3D Earth model in meshfem3D_models_get3Dmntl_val() '
