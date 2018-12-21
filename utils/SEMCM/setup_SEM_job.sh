@@ -47,7 +47,7 @@ then
         echo ' '
         echo " Local modifications exist in \$SEM_HOME/src or \$SEMCM_HOME/src_COMMON that are not yet committed!"
         TEXT=" Continue anyway? (y/n) "
-        USE_unclean_git=`ask_user_LOGICAL $TEXT $USE_unclean_git `
+        USE_unclean_git=`ask_user_LOGICAL "$TEXT" $USE_unclean_git `
 
         if ! $USE_unclean_git
         then
@@ -79,7 +79,7 @@ then
 
 else
     TEXT=" Do you want to update the directory $dir/src and synchronize with $SEM_HOME/src? (y/n) "
-    update_src=`ask_user_LOGICAL $TEXT $update_src `
+    update_src=`ask_user_LOGICAL "$TEXT" $update_src `
 
     if $update_src
     then
@@ -89,7 +89,7 @@ else
         then
 
             TEXT=" The directory $SEM_HOME/src contains modifications that are not yet committed/pushed! Continue anyway? (y/n) "
-            USE_unclean_git=`ask_user_LOGICAL $TEXT $USE_unclean_git `
+            USE_unclean_git=`ask_user_LOGICAL "$TEXT" $USE_unclean_git `
 
             if ! $USE_unclean_git
             then
@@ -166,7 +166,7 @@ echo '**************************************************************************
 # First get information on the model to decide wheter we need to call setup_MCM.sh
 
 TEXT=" Do you want to run SEM3D for a mantle convection model (MCM)?          (y/n) "
-USE_MCM=`ask_user_LOGICAL $TEXT $USE_MCM `
+USE_MCM=`ask_user_LOGICAL "$TEXT" $USE_MCM `
 
 if $USE_MCM
 then
@@ -180,7 +180,7 @@ fi
 # Now get general information on the run
 # LE LE
 TEXT=" Please specify the job                               (mesher/solver/both) "
-job=`ask_user_NUM-CHAR $TEXT $job `
+job=`ask_user_NUM-CHAR "$TEXT" $job `
 if [ $job != "both" -a $job != "mesher" -a $job != "solver" ]
 then 
    echo "   *** Not a valid input for job! ***"
@@ -188,7 +188,7 @@ then
 fi
 
 TEXT=" Please specify the job_type              (--inter-active/-i/--batch-job/-b) "
-job_type=`ask_user_NUM-CHAR $TEXT $job_type `
+job_type=`ask_user_NUM-CHAR "$TEXT" $job_type `
 
 if [ $job_type != "-b" -a $job_type != "-i" -a $job_type != "--batch-job" -a $job_type != "--inter-active" ]
 then 
@@ -197,7 +197,7 @@ then
 fi
 
 TEXT=" Please specify, which version of MPI should be used            (IBM/INTEL) "
-export MPI_VERSION=`ask_user_NUM-CHAR $TEXT $MPI_VERSION `
+export MPI_VERSION=`ask_user_NUM-CHAR "$TEXT" $MPI_VERSION `
 source $SEMCM_SETUP/setup_MPI.sh
 
 # LE end
@@ -215,7 +215,7 @@ esac
 
 
 TEXT=" Please specify the create_Par_file_type                          (-d/-e/-s) "
-create_Par_file_type=`ask_user_NUM-CHAR $TEXT $create_Par_file_type `
+create_Par_file_type=`ask_user_NUM-CHAR "$TEXT" $create_Par_file_type `
 
 if [ $create_Par_file_type != "-s" -a $create_Par_file_type != "-d" -a $create_Par_file_type != "-e" ]
 then 
@@ -240,13 +240,13 @@ do
 	NCMT=`ls DATA/CMTSOLUTION* | wc -l`
 
     TEXT=" Do you want to add another source? y/n "
-    add_event=`ask_user_LOGICAL $TEXT true `
+    add_event=`ask_user_LOGICAL "$TEXT" true `
 
 done
 
 
 TEXT=" Do you want to set the half duration of all sources to 0.0? (y/n) "
-set_hdur=`ask_user_LOGICAL $TEXT $set_hdur `
+set_hdur=`ask_user_LOGICAL "$TEXT" $set_hdur `
 
 if $set_hdur
 then

@@ -24,9 +24,6 @@ then
 echo ''
 echo ' *** Found '$nr_loop ' events! *** '
 
-echo ''
-#read -p ' Want to narrow Your search? Otherwise continue!      [n] ' flag
-#      case $flag in '') flag=n; esac  
 flag=`ask_user_LOGICAL " Want to narrow Your search? Otherwise continue! " false `
 
 elif [ $nr_loop -eq 0 ]
