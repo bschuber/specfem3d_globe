@@ -146,7 +146,7 @@ echo ""
 more $Pfile
 
 TEXT="Par_file ok? [y] "
-flag=`ask_user_LOGICAL $TEXT true `
+flag=`ask_user_LOGICAL "$TEXT" true `
 
 if  $flag
 then
