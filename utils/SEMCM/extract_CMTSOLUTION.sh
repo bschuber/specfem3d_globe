@@ -25,8 +25,9 @@ echo ''
 echo ' *** Found '$nr_loop ' events! *** '
 
 echo ''
-read -p ' Want to narrow Your search? Otherwise continue!      [n] ' flag
-      case $flag in '') flag=n; esac  
+#read -p ' Want to narrow Your search? Otherwise continue!      [n] ' flag
+#      case $flag in '') flag=n; esac  
+flag=`ask_user_LOGICAL " Want to narrow Your search? Otherwise continue! " false `
 
 elif [ $nr_loop -eq 0 ]
 then
@@ -72,21 +73,24 @@ cat CMT_tmp/CMTSOLUTION_$i
 i=$[$i+1]
 done
 
-echo ''
-read -p ' Give number of event you want to use! -1 if none     [0] ' ev_nr
-      case $ev_nr in '') ev_nr=0; esac
+#echo ''
+#read -p ' Give number of event you want to use! -1 if none     [0] ' ev_nr
+#      case $ev_nr in '') ev_nr=0; esac
+ev_nr=`ask_user_NUM-CHAR " Give number of event you want to use! -1 if none " 0`
       case $ev_nr in -1) return -1; esac
 
-echo ''
-read -p ' Please specify a name for the chosen CMTSOLUTION   [new] ' cmt_name
-      case $cmt_name in '') cmt_name=new; esac
+#echo ''
+#read -p ' Please specify a name for the chosen CMTSOLUTION   [new] ' cmt_name
+#      case $cmt_name in '') cmt_name=new; esac
+cmt_name=`ask_user_NUM-CHAR " Please specify a name for the chosen CMTSOLUTION " new`
 
 if test -f $SEM_HOME/DATA_SEMCM/CMT_DATABASE/CMTSOLUTION_$cmt_name
 then
 echo ''
 echo ' A file called CMTSOLUTION_'$cmt_name' already exist! '
-echo ''
-read -p ' Please specify another name for the chosen CMTSOLUTION   ' cmt_name
+#echo ''
+#read -p '    ' cmt_name
+cmt_name=`ask_user_NUM-CHAR " Please specify another name for the chosen CMTSOLUTION " `
 fi
 
 
