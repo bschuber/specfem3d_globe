@@ -57,14 +57,16 @@ create_header_file_SHARED_OBJECTS = \
 	$O/save_header_file.shared.o \
 	$(EMPTY_MACRO)
 
-# BS BS MCM
+# conditional MCM linking
+ifeq ($(MCM),yes)
+# BS BS MCM These files come from the SEM3D directory
 create_header_file_SHARED_OBJECTS += \
 	$O/parallel.sharedmpi.o \
-	$O/exit_mpi.sharedmpi.o \
+	$O/exit_mpi.shared.o \
 	$O/model_prem.shared.o \
 	$O/meshfem3D_par.check_module.o \
 	$O/model_MCM_SEM3D.SEM3D.o
-# BS BS MCM
+endif # BS BS MCM
 
 
 #######################################
@@ -117,7 +119,12 @@ endif
 ####
 
 ${E}/xcreate_header_file: $(create_header_file_SHARED_OBJECTS) $(create_header_file_OBJECTS)
-	${MPIFCCOMPILE_CHECK} ${MPILIBS} -o $@ $+ # BS BS MCM
+ifeq ($(MCM),yes) # BS BS MCM
+	${MPIFCCOMPILE_CHECK} ${MPILIBS} -o $@ $+
+else
+	${FCCOMPILE_CHECK} -o $@ $+
+endif # BS BS MCM
+
 
 ## uses MPI compiler to link executable instead (useful for cross-compilation)
 #${E}/xcreate_header_file: $(create_header_file_SHARED_OBJECTS) $(create_header_file_OBJECTS)

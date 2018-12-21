@@ -158,17 +158,24 @@ xcombine_AVS_DX_SHARED_OBJECTS = \
 	$O/rthetaphi_xyz.shared.o \
 	$(EMPTY_MACRO)
 
+# conditional MCM linking
+ifeq ($(MCM),yes)
 # BS BS MCM These files come from the SEM3D directory
 xcombine_AVS_DX_SHARED_OBJECTS += \
 	$O/parallel.sharedmpi.o \
-	$O/exit_mpi.sharedmpi.o \
+	$O/exit_mpi.shared.o \
 	$O/model_prem.shared.o \
 	$O/meshfem3D_par.check_module.o \
 	$O/model_MCM_SEM3D.SEM3D.o
-# BS BS MCM
+endif # BS BS MCM
 
 ${E}/xcombine_AVS_DX: $(xcombine_AVS_DX_OBJECTS) $(xcombine_AVS_DX_SHARED_OBJECTS)
-	${MPIFCCOMPILE_CHECK} ${MPILIBS} -o $@ $+ # BS BS MCM
+ifeq ($(MCM),yes) # BS BS MCM
+	${MPIFCCOMPILE_CHECK} ${MPILIBS} -o $@ $+
+else
+	${FCCOMPILE_CHECK} -o $@ $+
+endif # BS BS MCM
+
 
 #######################################
 

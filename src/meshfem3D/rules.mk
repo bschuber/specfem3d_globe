@@ -29,7 +29,6 @@
 
 meshfem3D_TARGETS = \
 	$E/xmeshfem3D \
-	$E/xcheck_input \
 	$(EMPTY_MACRO)
 
 meshfem3D_OBJECTS = \
@@ -203,18 +202,12 @@ meshfem3D_SHARED_OBJECTS = \
 	$O/ylm.shared.o \
 	$(EMPTY_MACRO)
 
-## BS BS MCM These files come from the SEM3D directory
+# conditional MCM linking
+ifeq ($(MCM),yes)
+# BS BS MCM These files come from the SEM3D directory
 meshfem3D_OBJECTS += $O/model_MCM_SEM3D.SEM3D.o
+endif # BS BS MCM
  
-# For xcheck_input
-meshfem3D_SEM3D_CI_OBJECTS += \
-	$(meshfem3D_SHARED_OBJECTS) \
-	$(meshfem3D_OBJECTS) \
-	$O/meshfem3D_par.check_module.o \
-    $O/check_input.SEM3D.o \
-	$(EMPTY_MACRO)
-# BS BS MCM
-
 
 ###
 ### ADIOS
@@ -265,12 +258,6 @@ endif
 ${E}/xmeshfem3D: $(meshfem3D_SHARED_OBJECTS) $(meshfem3D_OBJECTS)
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
-
-# BS BS MCM
-${E}/xcheck_input: $(meshfem3D_SEM3D_CI_OBJECTS)
-## use MPI here
-	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
-# BS BS MCM
 
 #######################################
 

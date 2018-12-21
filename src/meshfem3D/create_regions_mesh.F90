@@ -53,7 +53,6 @@
     R_CENTRAL_CUBE,RICB,RCMB
 
   use meshfem3D_par, only: &
-    REFERENCE_MODEL_MCM, & ! BS BS
     myrank,nspec,nglob,iregion_code, &
     ibool,idoubling,xstore,ystore,zstore, &
     xstore_glob,ystore_glob,zstore_glob
@@ -67,11 +66,14 @@
     volume_total,Earth_mass_total,Earth_center_of_mass_x_total,Earth_center_of_mass_y_total,Earth_center_of_mass_z_total
 
   use meshfem3D_models_par, only: &
-    REFERENCE_1D_MODEL, & ! BS BS
     SAVE_BOUNDARY_MESH,SUPPRESS_CRUSTAL_MESH,REGIONAL_MOHO_MESH, &
     OCEANS
 
-  use model_MCM_params ! BS BS
+#ifdef MCM
+  use model_MCM_params ! BS BS MCM
+  use meshfem3D_par, only: REFERENCE_MODEL_MCM
+  use meshfem3D_models_par, only: REFERENCE_1D_MODEL
+#endif
 
 #ifdef CEM
   use meshfem3D_models_par, only: CEM_REQUEST
@@ -488,11 +490,12 @@
 
   end select  ! end of test if first or second pass
 
-  ! BS BS begin
+#ifdef MCM
+  ! BS BS MCM begin
   ! For the MCMs, we now need to initialize and broadcast the model (i.e., now that the 
   ! geometric information of the elements is available after pass 1 of create_regions_mesh()).
-  if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MCM .and. ipass == 1 &
-      .and. iregion_code == IREGION_CRUST_MANTLE) then
+  if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MCM .and. (ipass == 1) &
+      .and. (iregion_code == IREGION_CRUST_MANTLE)) then
 
     call synchronize_all()
 
@@ -507,8 +510,7 @@
 
     if (myrank == 0) then
       write(IMAIN,*) 'Finished initializing model_MCM in parallel in SEM3D'
-      flush(IMAIN)
-      flush(6)
+      call flush_IMAIN()
     endif
 
     call synchronize_all()
@@ -523,7 +525,8 @@
 !    endif
 
   endif
-  ! BS BS end
+  ! BS BS MCM end
+#endif
 
 
 
