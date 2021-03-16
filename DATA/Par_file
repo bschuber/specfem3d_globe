@@ -56,7 +56,12 @@ NPROC_ETA                       = 12
 #                          to take the 1D crustal model from the
 #                          associated reference model rather than the default 3D crustal model
 #                          e.g. s20rts_1Dcrust, s362ani_1Dcrust, etc.
+<<<<<<< HEAD
 MODEL                           = MCM
+=======
+#
+MODEL                           = MCM  
+>>>>>>> 804db54912a7b24e04dd5349ac2dfb9607d17bc7
 
 # parameters describing the Earth model
 OCEANS                          = .false.

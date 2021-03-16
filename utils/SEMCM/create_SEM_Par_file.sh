@@ -63,35 +63,41 @@ echo ""
 echo "NCHUNKS = 6"
 echo ""
     
-  DEFAULT=$NEX_XI
-  read -p "Number of elements per chunk (1 direction)?                    [$DEFAULT] " NEX_XI
-          case $NEX_XI in '') NEX_XI=$DEFAULT;esac
-          NEX_ETA=$NEX_XI
+  #DEFAULT=$NEX_XI
+  #read -p "Number of elements per chunk (1 direction)?                    [$DEFAULT] " NEX_XI
+  #        case $NEX_XI in '') NEX_XI=$DEFAULT;esac
+
+  NEX_XI=`ask_user_NUM-CHAR " Number of elements per chunk (1 direction)? " $NEX_XI`
+  NEX_ETA=$NEX_XI
 	  
-  DEFAULT=$NPROC_XI
-  read -p "Number of processors per chunk (1 direction)?                  [$DEFAULT] " NPROC_XI
-          case $NPROC_XI in '') NPROC_XI=$DEFAULT;esac
-          NPROC_ETA=$NPROC_XI
+  #DEFAULT=$NPROC_XI
+  #read -p "Number of processors per chunk (1 direction)?                  [$DEFAULT] " NPROC_XI
+  #        case $NPROC_XI in '') NPROC_XI=$DEFAULT;esac
+  NPROC_XI=`ask_user_NUM-CHAR " Number of processors per chunk (1 direction)? " $NPROC_XI`
+  NPROC_ETA=$NPROC_XI
 
-  DEFAULT=$MODEL
-  read -p "Model to be used for simulations?                              [$DEFAULT] " MODEL
-          case $MODEL in '') MODEL=$DEFAULT;esac
+  #DEFAULT=$MODEL
+  #read -p "Model to be used for simulations?                              [$DEFAULT] " MODEL
+  #        case $MODEL in '') MODEL=$DEFAULT;esac
+  MODEL=`ask_user_NUM-CHAR " Model to be used for simulations? " $MODEL`
 
-  if [ $ATTENUATION == '.false.' ]; then DEFAULT=n; else DEFAULT=y; fi
-  read -p "Use attenuation?                                               [$DEFAULT] " flag
+  if [ $ATTENUATION == '.false.' ]; then DEFAULT=false; else DEFAULT=true; fi
+  #read -p "Use attenuation?                                               [$DEFAULT] " flag
+  flag=`ask_user_LOGICAL " Model to be used for simulations? " $DEFAULT`
           case $flag in y) ATTENUATION=.true.; ;; esac
           case $flag in n) ATTENUATION=.false.; ;; esac
 
-  DEFAULT=$RECORD_LENGTH_IN_MINUTES
-  read -p "Give record length of seismograms in minutes ?                 [$DEFAULT] " RECORD_LENGTH_IN_MINUTES
-          case $RECORD_LENGTH_IN_MINUTES in '') RECORD_LENGTH_IN_MINUTES=$DEFAULT;esac
+  #DEFAULT=$RECORD_LENGTH_IN_MINUTES
+  #read -p "Give record length of seismograms in minutes ?                 [$DEFAULT] " RECORD_LENGTH_IN_MINUTES
+  #        case $RECORD_LENGTH_IN_MINUTES in '') RECORD_LENGTH_IN_MINUTES=$DEFAULT;esac
+  RECORD_LENGTH_IN_MINUTES=`ask_user_NUM-CHAR " Give record length of seismograms in minutes ? " $RECORD_LENGTH_IN_MINUTES`
 
-  DEFAULT=$LOCAL_PATH
-  read -p " Use LOCAL_PATH=$LOCAL_PATH?                             [y] " flag
-          case $flag in
-                    n)  read -p "Give LOCAL_PATH!                                       " LOCAL_PATH
-                    ;;
-          esac
+  #DEFAULT=$LOCAL_PATH
+  #read -p " Use LOCAL_PATH=$LOCAL_PATH?                             [y] " flag
+  flag=`ask_user_LOGICAL " Use LOCAL_PATH=$LOCAL_PATH? " true`
+        if ! $flag
+            LOCAL_PATH=`ask_user_NUM-CHAR " Give LOCAL_PATH! " `
+        fi
 
 fi
 
@@ -120,9 +126,10 @@ then
 
   DEFAULT='vi'
   echo "*** Please edit the Par_file directly!     ***"
-  read -p "*** Please enter the editor command to use! " edit_cmd
-    case $edit_cmd in '') edit_cmd=$DEFAULT;esac
-    $edit_cmd $Pfile
+  #read -p "*** Please enter the editor command to use! " edit_cmd
+  #  case $edit_cmd in '') edit_cmd=$DEFAULT;esac
+  edit_cmd=`ask_user_NUM-CHAR " *** Please enter the editor command to use! " vi`
+  $edit_cmd $Pfile
    
 fi
 
@@ -138,13 +145,10 @@ echo ""
 
 more $Pfile
 
-flag=n
+TEXT="Par_file ok? [y] "
+flag=`ask_user_LOGICAL "$TEXT" true `
 
-read -p "Par_file ok? [y] " flag_check
-    flag=$flag_check
-    case $flag_check in '') flag=y; ;; esac
-
-if [ $flag == y ]
+if  $flag
 then
 cp $Pfile DATA/Par_file
 echo ""
@@ -155,7 +159,8 @@ return 0
 else
 echo ""
 echo "*** Please edit and correct Par_file!     ***"
-read -p "*** Please enter the editor command to use! " edit_cmd
+#read -p "*** Please enter the editor command to use! " edit_cmd
+edit_cmd=`ask_user_NUM-CHAR " *** Please enter the editor command to use! " vi`
 echo ""
 $edit_cmd $Pfile
 cp $Pfile DATA/Par_file

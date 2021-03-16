@@ -1,13 +1,13 @@
-PDE 1994  6  9  0 33 16.40 -13.8300  -67.5600 637.0 6.9 6.8 NORTHERN BOLIVIA                        
-event name:     060994A        
-time shift:     29.0000
-half duration:  20.0000
-latitude:      -13.8200
-longitude:     -67.2500
-depth:         647.1000
-Mrr:      -7.590000e+27
-Mtt:       7.750000e+27
-Mpp:      -1.600000e+26
-Mrt:      -2.503000e+28
-Mrp:       4.200000e+26
-Mtp:      -2.480000e+27
+PDE 2004  1 16 18  7 55.70   7.6400  -37.7000  10.0 5.9 6.0 CENTRAL MID-ATLANTIC RID                
+event name:     011604D
+time shift:      3.0000
+half duration:   0.0000
+latitude:        7.7900
+longitude:     -37.7300
+depth:          15.0000
+Mrr:      -1.180000e+24
+Mtt:      -1.430000e+24
+Mpp:       2.620000e+24
+Mrt:       2.030000e+24
+Mrp:       6.380000e+24
+Mtp:      -2.000000e+25

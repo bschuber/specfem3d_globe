@@ -167,10 +167,13 @@ specfem3D_SHARED_OBJECTS = \
 	$O/write_VTK_file.shared.o \
 	$(EMPTY_MACRO)
 
+# conditional MCM linking
+ifeq ($(MCM),yes)
 # BS BS MCM These files come from the SEM3D directory
 specfem3D_SHARED_OBJECTS += \
 	$O/meshfem3D_par.check_module.o \
 	$O/model_MCM_SEM3D.SEM3D.o
+endif # BS BS MCM
 
 
 ###

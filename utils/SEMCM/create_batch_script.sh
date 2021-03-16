@@ -23,18 +23,21 @@ MAIL=$SEM_MAIL #bernhard.schuberth@geophysik.uni-muenchen.de
 if ! test -n $MAIL
 then
 echo ''
-  read -p " Give e-mail address for job notification " MAIL
+  #read -p " Give e-mail address for job notification " MAIL
+  MAIL=`ask_user_NUM-CHAR " Give e-mail address for job notification " `
 fi
 
 echo ''
-  read -p " Give approximated duration of batch job (hours)   [$duration_default] " duration
-        case $duration in '') duration=$duration_default; esac
+  #read -p " Give approximated duration of batch job (hours)   [$duration_default] " duration
+  #      case $duration in '') duration=$duration_default; esac
+  duration=`ask_user_NUM-CHAR " Give approximated duration of batch job (hours) " $duration_default`
 
   if [ $duration -gt 48 ]
   then
 echo ''
-  read -p " Duration cannot be greater than 48 h           [$duration_default] " duration
-        case $duration in '') duration=$duration_default; esac
+  #read -p " Duration cannot be greater than 48 h           [$duration_default] " duration
+  #      case $duration in '') duration=$duration_default; esac
+  duration=`ask_user_NUM-CHAR " Duration cannot be greater than 48 h " $duration_default`
 #    if [ $duration -gt 48 ]
 #    then
 #echo ''
@@ -47,8 +50,9 @@ echo ''
 ACTA_JOBFILE=$ACTA_HOME/utils/run_ACTA-Py.sh
 
 echo ''
-read -p " Do you wish to run ACTA-Py at the end of the simulation [$do_ACTA_default] " do_ACTA
-        case $do_ACTA in '') do_ACTA=$do_ACTA_default; esac
+#read -p " Do you wish to run ACTA-Py at the end of the simulation [$do_ACTA_default] " do_ACTA
+#        case $do_ACTA in '') do_ACTA=$do_ACTA_default; esac
+do_ACTA=`ask_user_NUM-CHAR " Do you wish to run ACTA-Py at the end of the simulation " $do_ACTA_default`
 
 #if [ $do_ACTA == y ]
 #then
@@ -62,12 +66,14 @@ ACTA_JF_LOCAL=$ACTA_JOBFILE
 
   if [ $ARCH == 'THERA' ]
   then
-  read -p ' USING "'$FC'" as Fortran compiler. OK? [y]/n ' ans
-        case $ans in 'n')
-        read -p ' Pleae give compiler to use: ' FC
-        export FC
-    ;;
-    esac
+  #read -p ' USING "'$FC'" as Fortran compiler. OK? [y]/n ' ans
+  ans=`ask_user_LOGICAL " USING $FC as Fortran compiler. OK? y/n " true `
+        if ! $ans
+        then
+            #read -p ' Pleae give compiler to use: ' FC
+            FC=`ask_user_NUM-CHAR " Pleae give compiler to use " ` 
+            export FC
+        fi
   fi
 
 nproc2=$nproc
@@ -151,11 +157,13 @@ then
 
   pack=n
 
-  read -p ' Do You want to put the job on one partition (place=pack)? [n]/y ' ans
-        case $ans in 'y')
-        pack=y
-    ;;
-    esac
+  #read -p ' Do You want to put the job on one partition (place=pack)? [n]/y ' ans
+  ans=`ask_user_LOGICAL " Do You want to put the job on one partition (place=pack)? " false `
+        if $ans
+        then
+            pack=y
+        fi
+
 nproc2=$nproc
 
 ## BS BS 04.04.2011
@@ -179,7 +187,8 @@ name_len=(`echo $name2 | wc | awk '{print $3}'`)
 
 if [ $name_len -gt 16 ]
 then
-  read -p ' Please give a job name with less than 16 characters ' name2
+  #read -p ' Please give a job name with less than 16 characters ' name2
+  name2=`ask_user_NUM-CHAR " Please give a job name with less than 16 characters " `
 fi
 
 echo '#!/bin/bash' > $JOBFILE 

@@ -17,9 +17,18 @@ do_compile=${tmp2:=true}
 
 jobfile=${tmp3:='job_run_SEM3D'}
 
-do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
-ACTA_INPUT_EX=$ACTA_HOME/$STD_IDIR/run_ACTA-Py.in.default
-ACTA_INPUT=$STD_IDIR/run_ACTA-Py.in
+if [ x$job_type == x-b ]
+then
+    if ! test -s $jobfile
+    then
+        echo " ERROR: Job file $jobfile does not exist! "
+        stop 
+    fi
+
+    do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
+    ACTA_INPUT_EX=$ACTA_HOME/$STD_IDIR/run_ACTA-Py.in.default
+    ACTA_INPUT=$STD_IDIR/run_ACTA-Py.in
+fi
 
 BINDIR=./bin
 
@@ -27,20 +36,26 @@ CHECK_INPUT_LOG=log-files/check_input.log
 
 NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
-export jobtype=`grep -m 1 job_type $jobfile | awk '{print $4}'`
-export jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
-
-if [ $jobtype == MPICH ]
+if [ x$MACHINE == x$MACHINE_SUPERMUC ]
 then
-  export MPI_VERSION=INTEL
+    jobtype=`grep -m 1 job_type $jobfile | awk '{print $4}'`
+    jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
+    
+    if [ $jobtype == MPICH ]
+    then
+      export MPI_VERSION=INTEL
+    else
+      export MPI_VERSION=IBM
+    fi
 else
-  export MPI_VERSION=IBM
+    jobname=$(basename `pwd`)
 fi
 
 MACHINE_FILE=
 if [ $MACHINE != $MACHINE_SUPERMUC ]
 then
-    read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
+    #read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
+    MACHINE_FILE=`ask_user_NUM-CHAR " Please give the machine-file specifying the hosts to be used for the run " `
 fi
 
 source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
@@ -72,6 +87,11 @@ export stat=0
 
 
 LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
+if ! [ $SEM_LOCAL_PATH ]
+then
+    export SEM_LOCAL_PATH=`ask_user_NUM-CHAR " Please specify the path where to store the files from the mesher! " $SEM_LOCAL_PATH`
+fi
+
 LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
 
 mkdir -p $LOCAL_PATH_LINK
@@ -129,7 +149,8 @@ do
       echo ""
       echo "*** One t_cmt must be zero, others positive!      ***"
       echo "*** Please edit and correct DATA/CMTSOLUTION!     ***"
-      read -p "*** Please enter the editor command to use! " edit_cmd
+      #read -p "*** Please enter the editor command to use! " edit_cmd
+      edit_cmd=`ask_user_NUM-CHAR " *** Please enter the editor command to use! " vi`
       echo ""
       $edit_cmd $CMTs #DATA/CMTSOLUTION
     fi
@@ -145,20 +166,22 @@ do
         echo ""
         echo "*** Half duration is not 0.0, but MOVIE_* = .false."
         echo "*** Maybe better change half duration to 0.0    ***"
-        flag_check=
-        read -p "Is the value of hdur=$hdur in $CMTs ok? [y] " flag_check
-        flag=$flag_check
-        case $flag_check in '') flag=y; ;; esac
+        #flag_check=
+        #read -p "Is the value of hdur=$hdur in $CMTs ok? [y] " flag_check
+        #flag=$flag_check
+        #case $flag_check in '') flag=y; ;; esac
+        flag=`ask_user_LOGICAL " Is the value of hdur=$hdur in $CMTs ok? " true`
       
-        if [ $flag == y ]
+        if $flag
         then
           echo ""
           echo "*** Leaving hdur as is in DATA/CMTSOLUTION! ***"
           echo ""
         else
-          echo ""
-          read -p " Please give new value for hdur! [0.0000] " hdur_new
-          case $hdur_new in '') hdur_new='0.0000'; ;; esac
+          #echo ""
+          #read -p " Please give new value for hdur! [0.0000] " hdur_new
+          #case $hdur_new in '') hdur_new='0.0000'; ;; esac
+          hdur_new=`ask_user_NUM-CHAR " Please give new value for hdur! " 0.0000`
           vi -e -s -c "4s/:.*/:   $hdur_new/" -c 'x' $CMTs #DATA/$CMTSOLUTION
           echo ""
           #echo ""
@@ -209,10 +232,11 @@ done # NCMT
 if ! test -d Visualization
 then
   echo ' Directory "Visualization" does not exist! '
-  read -p ' Do you want to create it?                          [y] ' flag
-  case $flag in '') flag=y; esac
+  #read -p ' Do you want to create it?                          [y] ' flag
+  #case $flag in '') flag=y; esac
+  flag=`ask_user_LOGICAL " Do you want to create it? " true`
 
-  if [ $flag != y ]; 
+  if $flag
   then 
     export stat=1; 
   else
@@ -221,7 +245,7 @@ then
 fi
 
 unset edit_cmd
-if [ $do_ACTA == y ]
+if [ x$do_ACTA == xy ]
 then
     #$SEM_HOME/utils/SEMCM/setup_ACTA-Py.sh
   if ! test -s $ACTA_INPUT
@@ -269,14 +293,22 @@ case $job_type in --batch-job) job_type=-b;esac
 
 if $do_config
 then
-    if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+    if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL` == xMCM ]
     then
-      ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC --with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS
+        MCM_conf="--with-mcm MCM_LIBS=$MCMLIB MCM_FCFLAGS=-I$MCMINC"
     else
-      ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC ASDF_LIBS=''
+        MCM_conf=""
     fi
 
-  #./my_configure $SEM_FC $SEM_CC $SEM_MPIFC
+    if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == x.true. ]
+    then
+      ASDF_conf="--with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS"
+    else
+      ASDF_conf=""
+    fi
+
+      ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf
+
 fi
 
 if [ $MACHINE == $MACHINE_SUPERMUC ]
@@ -414,8 +446,9 @@ case $job_type in
   then
           #mpirun.mpich-intel -np $nproc ./$executable
 
-      read -p ' Please give a machinefile for TETHYS [ /DATA/TETHYS.machines.128 ] ' machine_file
-          case $machine_file in '') machine_file=/DATA/TETHYS.machines.128 ; esac
+      #read -p ' Please give a machinefile for TETHYS [ /DATA/TETHYS.machines.128 ] ' machine_file
+      #    case $machine_file in '') machine_file=/DATA/TETHYS.machines.128 ; esac
+      machine_file=`ask_user_NUM-CHAR " Please give a machinefile for TETHYS " /DATA/TETHYS.machines.128 `
     echo Calling: $MPIRUN_NPROC -machinefile $machine_file -nolocal $BINDIR/$executable
     $MPIRUN_NPROC -machinefile $machine_file -nolocal $BINDIR/$executable
   else

@@ -274,6 +274,19 @@ MPILIBS += @ADIOS_LIBS@
 MPILIBS += @ASDF_LIBS@
 
 #######################################
+#### BS BS
+#### MCM
+#### with configure: ./configure --with-mcm MCM_LIBS=..
+####
+#######################################
+
+@COND_MCM_TRUE@MCM = yes
+@COND_MCM_FALSE@MCM = no
+
+FCFLAGS += @MCM_FCFLAGS@
+MPILIBS += @MCM_LIBS@
+
+#######################################
 ####
 #### FORCE_VECTORIZATION
 #### with configure: ./configure --with-vec ..
@@ -329,7 +342,7 @@ OUTPUT = $B/OUTPUT_FILES
 SUBDIRS = \
 	shared \
 	create_header_file \
-	SEMCM \
+	SEM3D \
 	meshfem3D \
 	specfem3D \
 	auxiliaries \

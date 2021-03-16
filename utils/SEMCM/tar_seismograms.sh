@@ -13,15 +13,15 @@ do
   for cmp in MXT MXZ MXR
   do
 
-    overwrite_default=n
+    overwrite_default=false
 
     if test -s $cmp.tar
     then
 
       wdir=`pwd -P`
       echo "File $cmp.tar exists in `basename $wdir`"
-      read -p "Do you want to overwrite it? y/[n] " overwrite
-      case $overwrite in '') overwrite=$overwrite_default; esac
+      TEXT="Do you want to overwrite it? y/n "
+      overwrite=`ask_user_LOGICAL "$TEXT" $overwrite_default `
 
     else
 
