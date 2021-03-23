@@ -1101,7 +1101,6 @@
 ! Smith et al. 1999, The global topography of Mars and implications for surface evolution. Science 284(5419), 1495-1503
 ! uses f = 169.8
   double precision, parameter :: MARS_FLATTENING_F = 1.d0 / 169.8d0
-  integer, parameter :: THREE_D_MODEL_MCM = 903 ! BS BS MCM
   double precision, parameter :: MARS_ONE_MINUS_F_SQUARED = (1.d0 - MARS_FLATTENING_F)**2
 
 ! doubling layers

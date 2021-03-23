@@ -29,7 +29,7 @@
 
 ! preparing model parameter coefficients on all processes
 
-  use shared_parameters, only: LOCAL_PATH,SAVE_MESH_FILES
+  use shared_parameters, only: LOCAL_PATH,SAVE_MESH_FILES,THREE_D_MODEL
   use meshfem3D_models_par
 
 #ifdef USE_MCM
@@ -84,7 +84,6 @@
     ! 3D attenuation
     if (ATTENUATION_GLL) then
       call model_attenuation_gll_broadcast()
-    if () then
     else if (ATTENUATION_3D .and. .not. THREE_D_MODEL == THREE_D_MODEL_MCM) then
       ! Colleen's model defined originally between 24.4km and 650km
       call model_atten3D_QRFSI12_broadcast()
@@ -864,8 +863,9 @@
 ! BS BS MCM
         case(THREE_D_MODEL_MCM) 
             !call model_MCM_mantle_SEM3D(MODEL_3D_MANTLE_PERTUBATIONS,r_used,xmesh,ymesh,zmesh,vsh,vph,rho)
-            call model_MCM_SEM3D(r_used,xmesh,ymesh,zmesh,rho,vph,vsh,Qkappa,Qmu, &
-                                 MODEL_3D_MANTLE_PERTUBATIONS)
+            call model_MCM_SEM3D(r_used,xmesh,ymesh,zmesh,rho,vph,vsh,c11,c12, & ! c11, and c12 actually get assigned Qkappa and
+                                 MODEL_3D_MANTLE_PERTUBATIONS)                   ! Qmu; that is, they are just used as dummy
+                                                                                 ! variables here
             vpv=vph
             vsv=vsh
 #endif

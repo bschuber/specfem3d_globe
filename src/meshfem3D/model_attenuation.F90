@@ -227,12 +227,13 @@
   ! parameter definitions
   !double precision, parameter :: R120 = 6251.d3 ! as defined by IASP91
 
-  ! initializes
-  Qn = 0
-
 #ifdef USE_MCM
   double precision, dimension(nR_MP_Q) :: R_vec_MP, Qmu_vec_MP ! BS BS MCM
 #endif
+
+
+  ! initializes
+  Qn = 0
 
   ! uses "pure" 1D models including their 1D-crust profiles
   ! (uses USE_EXTERNAL_CRUSTAL_MODEL set to false)
@@ -338,7 +339,7 @@
 #ifdef USE_MCM
 ! BS BS MCM
   case (REFERENCE_MODEL_MCM)
-    call model_MCM_attenuation_setup_SEM3D(R_EARTH,R_vec_MP,Qmu_vec_MP)
+    call model_MCM_attenuation_setup_SEM3D(R_vec_MP,Qmu_vec_MP)
     !AM_V%Qr(:)     = R_vec_MP(:)
     Qmu(:)    = Qmu_vec_MP(:)
 #endif
