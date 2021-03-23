@@ -55,7 +55,7 @@ small_kernels = [
 :write_seismograms_transfer_from_device_kernel,
 :write_seismograms_transfer_strain_from_device_kernel,
 :noise_transfer_surface_to_host_kernel,
-:noise_add_source_master_rec_kernel,
+:noise_add_source_main_rec_kernel,
 :noise_add_surface_movie_kernel,
 :compute_seismograms_kernel,
 :compute_stacey_acoustic_kernel,
@@ -68,10 +68,13 @@ small_kernels = [
 :update_veloc_elastic_kernel,
 :update_accel_acoustic_kernel,
 :update_veloc_acoustic_kernel,
+:update_acoustic_lddrk_kernel,
+:update_elastic_lddrk_kernel,
 :compute_rho_kernel,
 :compute_iso_kernel,
 :compute_ani_kernel,
 :compute_hess_kernel,
+:compute_kappa_mu_hess_kernel,
 :compute_acoustic_kernel,
 :compute_strength_noise_kernel,
 :compute_ani_undoatt_kernel,
@@ -93,6 +96,7 @@ kernels = small_kernels + big_kernels
 
 langs = $options[:langs]
 
+# default size for real (float)
 BOAST::set_default_real_size(4)
 BOAST::set_replace_constants(false)
 
@@ -165,7 +169,8 @@ kerns.each { |kern|
       f.puts k_s
       if $options[:check] then
         puts "  building kernel"
-        k.build( :LDFLAGS => " -L/usr/local/cuda-5.5.22/lib64", :NVCCFLAGS => "-arch sm_20 -O2 --compiler-options -Wall", :verbose => $options[:verbose] )
+        puts "  !! for checking with `make test_boast_kernels`, it might need BOAST version 2.0.2 !!"
+        k.build(:LDFLAGS => " -L/usr/local/cuda-5.5.22/lib64", :NVCCFLAGS => "-arch sm_20 -O2 --compiler-options -Wall", :verbose => $options[:verbose] )
       end
     elsif lang == :CL then
       s = k.to_s

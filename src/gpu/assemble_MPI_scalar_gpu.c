@@ -1,7 +1,7 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  7 . 0
+!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
 !          --------------------------------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
@@ -40,10 +40,10 @@
 // (elements on boundary)
 
 extern EXTERN_LANG
-void FC_FUNC_ (transfer_boun_pot_from_device,
-               TRANSFER_BOUN_POT_FROM_DEVICE) (long *Mesh_pointer_f,
-                                               realw *send_buffer,
-                                               int *FORWARD_OR_ADJOINT) {
+void FC_FUNC_(transfer_boun_pot_from_device,
+              TRANSFER_BOUN_POT_FROM_DEVICE) (long *Mesh_pointer_f,
+                                              realw *send_buffer,
+                                              int *FORWARD_OR_ADJOINT) {
 
   TRACE ("transfer_boun_pot_from_device");
   int size_mpi_buffer;
@@ -70,7 +70,7 @@ void FC_FUNC_ (transfer_boun_pot_from_device,
 
   // sets gpu arrays
   gpu_realw_mem accel,buffer;
-  float *h_buffer;
+  realw *h_buffer;
 
   if (*FORWARD_OR_ADJOINT == 1) {
     accel = mp->d_accel_outer_core;
