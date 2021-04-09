@@ -5,7 +5,7 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  7 . 0
+!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
 !          --------------------------------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
@@ -71,9 +71,6 @@
 #ifndef IFLAG_IN_FICTITIOUS_CUBE
 #define IFLAG_IN_FICTITIOUS_CUBE 11
 #endif
-#ifndef R_EARTH_KM
-#define R_EARTH_KM 6371.0f
-#endif
 #ifndef COLORING_MIN_NSPEC_INNER_CORE
 #define COLORING_MIN_NSPEC_INNER_CORE 1000
 #endif
@@ -84,14 +81,21 @@
 #define BLOCKSIZE_TRANSFER 256
 #endif
 
-__global__ void compute_hess_kernel(const int * ibool, const float * accel, const float * b_accel, float * hess_kl, const float deltat, const int NSPEC_AB){
+__global__ void compute_hess_kernel(const int * ibool, const float * accel, const float * b_accel, float * hess_kl, const float deltat, const int NSPEC_AB, const int USE_SOURCE_RECEIVER_HESSIAN){
   int ispec;
   int ijk_ispec;
   int iglob;
+
   ispec = blockIdx.x + (blockIdx.y) * (gridDim.x);
+
   if (ispec < NSPEC_AB) {
     ijk_ispec = threadIdx.x + (NGLL3) * (ispec);
     iglob = ibool[ijk_ispec] - (1);
-    hess_kl[ijk_ispec] = hess_kl[ijk_ispec] + (deltat) * ((accel[0 + (3) * (iglob)]) * (b_accel[0 + (3) * (iglob)]) + (accel[1 + (3) * (iglob)]) * (b_accel[1 + (3) * (iglob)]) + (accel[2 + (3) * (iglob)]) * (b_accel[2 + (3) * (iglob)]));
+
+    if (USE_SOURCE_RECEIVER_HESSIAN) {
+      hess_kl[ijk_ispec] = hess_kl[ijk_ispec] + (deltat) * ((accel[0 + (3) * (iglob)]) * (b_accel[0 + (3) * (iglob)]) + (accel[1 + (3) * (iglob)]) * (b_accel[1 + (3) * (iglob)]) + (accel[2 + (3) * (iglob)]) * (b_accel[2 + (3) * (iglob)]));
+    } else {
+      hess_kl[ijk_ispec] = hess_kl[ijk_ispec] + (deltat) * ((accel[0 + (3) * (iglob)]) * (accel[0 + (3) * (iglob)]) + (accel[1 + (3) * (iglob)]) * (accel[1 + (3) * (iglob)]) + (accel[2 + (3) * (iglob)]) * (accel[2 + (3) * (iglob)]));
+    }
   }
 }

@@ -1,7 +1,7 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  7 . 0
+!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
 !          --------------------------------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
@@ -171,9 +171,15 @@ void FC_FUNC_ (compute_kernels_cm_gpu,
                                                                           deltat,
                                                                           mp->d_ibool_crust_mantle.cuda,
                                                                           mp->d_b_displ_crust_mantle.cuda,
-                                                                          mp->d_xix_crust_mantle.cuda,mp->d_xiy_crust_mantle.cuda,mp->d_xiz_crust_mantle.cuda,
-                                                                          mp->d_etax_crust_mantle.cuda,mp->d_etay_crust_mantle.cuda,mp->d_etaz_crust_mantle.cuda,
-                                                                          mp->d_gammax_crust_mantle.cuda,mp->d_gammay_crust_mantle.cuda,mp->d_gammaz_crust_mantle.cuda,
+                                                                          mp->d_xix_crust_mantle.cuda,
+                                                                          mp->d_xiy_crust_mantle.cuda,
+                                                                          mp->d_xiz_crust_mantle.cuda,
+                                                                          mp->d_etax_crust_mantle.cuda,
+                                                                          mp->d_etay_crust_mantle.cuda,
+                                                                          mp->d_etaz_crust_mantle.cuda,
+                                                                          mp->d_gammax_crust_mantle.cuda,
+                                                                          mp->d_gammay_crust_mantle.cuda,
+                                                                          mp->d_gammaz_crust_mantle.cuda,
                                                                           mp->d_hprime_xx.cuda);
       } else {
         // anisotropic kernels
@@ -188,9 +194,15 @@ void FC_FUNC_ (compute_kernels_cm_gpu,
                                                                           deltat,
                                                                           mp->d_ibool_crust_mantle.cuda,
                                                                           mp->d_b_displ_crust_mantle.cuda,
-                                                                          mp->d_xix_crust_mantle.cuda,mp->d_xiy_crust_mantle.cuda,mp->d_xiz_crust_mantle.cuda,
-                                                                          mp->d_etax_crust_mantle.cuda,mp->d_etay_crust_mantle.cuda,mp->d_etaz_crust_mantle.cuda,
-                                                                          mp->d_gammax_crust_mantle.cuda,mp->d_gammay_crust_mantle.cuda,mp->d_gammaz_crust_mantle.cuda,
+                                                                          mp->d_xix_crust_mantle.cuda,
+                                                                          mp->d_xiy_crust_mantle.cuda,
+                                                                          mp->d_xiz_crust_mantle.cuda,
+                                                                          mp->d_etax_crust_mantle.cuda,
+                                                                          mp->d_etay_crust_mantle.cuda,
+                                                                          mp->d_etaz_crust_mantle.cuda,
+                                                                          mp->d_gammax_crust_mantle.cuda,
+                                                                          mp->d_gammay_crust_mantle.cuda,
+                                                                          mp->d_gammaz_crust_mantle.cuda,
                                                                           mp->d_hprime_xx.cuda);
       }
     }
@@ -638,7 +650,7 @@ void FC_FUNC_ (compute_kernels_strength_noise_gpu,
 extern EXTERN_LANG
 void FC_FUNC_ (compute_kernels_hess_gpu,
                COMPUTE_KERNELS_HESS_GPU) (long *Mesh_pointer_f,
-                                          realw *deltat_f) {
+                                          realw *deltat_f, int *USE_SOURCE_RECEIVER_HESSIAN_f) {
   TRACE ("compute_hess_kernel_gpu");
   // debug
   DEBUG_BACKWARD_KERNEL();
@@ -652,6 +664,7 @@ void FC_FUNC_ (compute_kernels_hess_gpu,
   }
 
   int blocksize = NGLL3;   // NGLLX*NGLLY*NGLLZ
+  int USE_SOURCE_RECEIVER_HESSIAN = *USE_SOURCE_RECEIVER_HESSIAN_f;
   realw deltat = *deltat_f;
 
   int num_blocks_x, num_blocks_y;
@@ -679,6 +692,30 @@ void FC_FUNC_ (compute_kernels_hess_gpu,
 
     clCheck (clEnqueueNDRangeKernel (mocl.command_queue, mocl.kernels.compute_hess_kernel, 2, NULL,
                                      global_work_size, local_work_size, 0, NULL, NULL));
+
+    // approximate hessian for rho, kappa, mu
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_ibool_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_veloc_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_b_veloc_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_xix_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_xiy_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_xiz_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_etax_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_etay_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_etaz_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_gammax_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_gammay_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_gammaz_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_hprime_xx.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (realw), (void *) &deltat));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_hess_rho_kl_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_hess_kappa_kl_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_hess_mu_kl_crust_mantle.ocl));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (int), (void *) &mp->NSPEC_CRUST_MANTLE));
+    clCheck (clSetKernelArg (mocl.kernels.compute_kappa_mu_hess_kernel, idx++, sizeof (int), (void *) &USE_SOURCE_RECEIVER_HESSIAN));
+
+    clCheck (clEnqueueNDRangeKernel (mocl.command_queue, mocl.kernels.compute_kappa_mu_hess_kernel, 2, NULL,
+                                     global_work_size, local_work_size, 0, NULL, NULL));
   }
 #endif
 #ifdef USE_CUDA
@@ -691,7 +728,29 @@ void FC_FUNC_ (compute_kernels_hess_gpu,
                                                                mp->d_b_accel_crust_mantle.cuda,
                                                                mp->d_hess_kl_crust_mantle.cuda,
                                                                deltat,
-                                                               mp->NSPEC_CRUST_MANTLE);
+                                                               mp->NSPEC_CRUST_MANTLE,
+                                                               USE_SOURCE_RECEIVER_HESSIAN);
+
+    compute_kappa_mu_hess_kernel<<<grid,threads,0,mp->compute_stream>>>(
+        mp->d_ibool_crust_mantle.cuda,
+        mp->d_veloc_crust_mantle.cuda,
+        mp->d_b_veloc_crust_mantle.cuda,
+        mp->d_xix_crust_mantle.cuda,
+        mp->d_xiy_crust_mantle.cuda,
+        mp->d_xiz_crust_mantle.cuda,
+        mp->d_etax_crust_mantle.cuda,
+        mp->d_etay_crust_mantle.cuda,
+        mp->d_etaz_crust_mantle.cuda,
+        mp->d_gammax_crust_mantle.cuda,
+        mp->d_gammay_crust_mantle.cuda,
+        mp->d_gammaz_crust_mantle.cuda,
+        mp->d_hprime_xx.cuda,
+        deltat,
+        mp->d_hess_rho_kl_crust_mantle.cuda,
+        mp->d_hess_kappa_kl_crust_mantle.cuda,
+        mp->d_hess_mu_kl_crust_mantle.cuda,
+        mp->NSPEC_CRUST_MANTLE,
+        USE_SOURCE_RECEIVER_HESSIAN);
   }
 #endif
 

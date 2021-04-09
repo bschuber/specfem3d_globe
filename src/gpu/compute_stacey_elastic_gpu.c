@@ -1,7 +1,7 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  7 . 0
+!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
 !          --------------------------------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
@@ -330,7 +330,7 @@ void FC_FUNC_ (compute_stacey_elastic_undoatt_gpu,
   Mesh *mp = (Mesh *) *Mesh_pointer_f;
 
   // checks if anything to do
-  if (mp->simulation_type /= 3 || mp->save_forward) return;
+  if (mp->simulation_type != 3 || mp->save_forward) return;
 
   // absorbing boundary type
   int interface_type = *itype;
