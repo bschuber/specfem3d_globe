@@ -1,7 +1,7 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  7 . 0
+!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
 !          --------------------------------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
@@ -32,6 +32,9 @@
 /* ----------------------------------------------------------------------------------------------- */
 // OpenCL setup
 /* ----------------------------------------------------------------------------------------------- */
+#ifdef USE_OPENCL
+#define FAST_2D_MEMCPY
+#endif
 
 #ifdef USE_OPENCL
 #ifdef USE_TEXTURES_FIELDS
@@ -79,7 +82,7 @@ void FC_FUNC_ (prepare_constants_device,
                                           int *NSOURCES, int *nsources_local,
                                           realw *h_sourcearrays,
                                           int *h_islice_selected_source, int *h_ispec_selected_source,
-                                          int *nrec, int *nrec_local, int *nadj_rec_local,
+                                          int *nrec, int *nrec_local,
                                           int *h_number_receiver_global,
                                           int *h_islice_selected_rec, int *h_ispec_selected_rec,
                                           int *NSPEC_CRUST_MANTLE, int *NGLOB_CRUST_MANTLE,
@@ -96,12 +99,16 @@ void FC_FUNC_ (prepare_constants_device,
                                           int *PARTIAL_PHYS_DISPERSION_ONLY_f, int *USE_3D_ATTENUATION_ARRAYS_f,
                                           int *COMPUTE_AND_STORE_STRAIN_f,
                                           int *ANISOTROPIC_3D_MANTLE_f, int *ANISOTROPIC_INNER_CORE_f,
-                                          int *SAVE_BOUNDARY_MESH_f,
+                                          int *SAVE_KERNELS_OC_f,
+                                          int *SAVE_KERNELS_IC_f,
+                                          int *SAVE_KERNELS_BOUNDARY_f,
                                           int *USE_MESH_COLORING_GPU_f,
                                           int *ANISOTROPIC_KL_f, int *APPROXIMATE_HESS_KL_f,
-                                          realw *deltat_f, realw *b_deltat_f,
+                                          realw *deltat_f,
                                           int *GPU_ASYNC_COPY_f,
-                                          double * h_xir,double * h_etar,double * h_gammar,double * h_nu ) {
+                                          double * h_hxir_store,double * h_hetar_store,double * h_hgammar_store,double * h_nu,
+                                          int *SAVE_SEISMOGRAMS_STRAIN_f,
+                                          int *CUSTOM_REAL_f) {
 
   TRACE ("prepare_constants_device");
 
@@ -125,12 +132,25 @@ void FC_FUNC_ (prepare_constants_device,
 #ifdef USE_MESH_COLORING_GPU
   if (! *USE_MESH_COLORING_GPU_f) { exit_on_error("Error with USE_MESH_COLORING_GPU constant; please re-compile\n"); }
 #endif
+  if (*CUSTOM_REAL_f != CUSTOM_REAL){ exit_on_error ("CUSTOM_REAL must be the same in constants.h and mesh_constants_gpu.h; please re-compile"); }
 
   // initializes gpu array pointers
   gpuInitialize_buffers(mp);
 
   // MPI process rank
   mp->myrank = *myrank_f;
+
+  // simulation type
+  mp->simulation_type = *SIMULATION_TYPE;
+  mp->noise_tomography = *NOISE_TOMOGRAPHY;
+
+  if (mp->simulation_type != 1 && mp->simulation_type != 2 && mp->simulation_type != 3 ) {
+    exit_on_error ("SIMULATION_TYPE must be set to 1,2 or 3 for GPU devices; please re-compile");
+  }
+  if (mp->noise_tomography != 0 && mp->noise_tomography != 1 && mp->noise_tomography != 2 && mp->noise_tomography != 3 ) {
+    exit_on_error ("NOISE_TOMOGRAPHY must be set to 0,1,2 or 3 for GPU devices; please re-compile");
+  }
+
 
 #ifdef USE_CUDA
   if (run_cuda) {
@@ -148,6 +168,50 @@ void FC_FUNC_ (prepare_constants_device,
     print_CUDA_error_if_any( cudaStreamCreate(&mp->compute_stream), 101);
     // copy stream (needed to transfer MPI buffers)
     if (GPU_ASYNC_COPY) print_CUDA_error_if_any( cudaStreamCreate(&mp->copy_stream), 102);
+
+    // graphs
+#ifdef USE_CUDA_GRAPHS
+    // CUDA graphs (version >= 10)
+    //
+    // we will create graphs for updating velocity/accelerations after the main iphase-loop of the stiffness calculations.
+    // those kernels are very small (multiply accel, ocean coupling, velocity update),
+    // thus launching each one separately creates an overhead.
+    // we will capture 2 graphs for elastic and acoustic updates and call the graphs instead.
+    //
+    // experimental feature
+    //
+    // initializes
+    mp->init_graph_elastic = 0;
+    mp->use_graph_call_elastic = 0;
+    mp->init_graph_acoustic = 0;
+    mp->use_graph_call_acoustic = 0;
+    mp->init_graph_norm = 0;
+    mp->use_graph_call_norm = 0;
+    mp->init_graph_norm_strain = 0;
+    mp->use_graph_call_norm_strain = 0;
+    // turns graphs on for only for forward runs for now...
+    //
+    // first, we set init_graph_** to capture cuda kernel calls. after capturing the first time we met these calls,
+    // we will set use_graph_call_** to true to then use the graph launch instead of explicit kernel calls.
+    if (mp->simulation_type == 1){
+      // initializes graph setup
+      mp->init_graph_elastic = 1;       // elastic veloc update graph
+      mp->use_graph_call_elastic = 0;
+      mp->init_graph_acoustic = 1;      // acoustic veloc update graph
+      mp->use_graph_call_acoustic = 0;
+      // debug
+      //if (mp->myrank == 0) printf("Graph: using CUDA graph\n");
+      if (GPU_ASYNC_COPY){
+        // check norm and norm strain graphs require async copies between host-device
+        mp->init_graph_norm = 1;              // check norm graph
+        mp->use_graph_call_norm = 0;
+        mp->init_graph_norm_strain = 1;       // check strain norm graph
+        mp->use_graph_call_norm_strain = 0;
+        //debug
+        //if (mp->myrank == 0) printf("Graph: using CUDA graph for stability check of norms of wavefield and strain\n");
+      }
+    }
+#endif
   }
 #endif
 
@@ -179,7 +243,8 @@ void FC_FUNC_ (prepare_constants_device,
     // in the code with #USE_TEXTURES_FIELDS not-defined.
 #ifdef USE_TEXTURES_CONSTANTS
     // checks that realw is a float
-    if (sizeof(realw) != sizeof(float)) exit_on_error("TEXTURES only work with realw selected as float");
+    if (sizeof(realw) != sizeof(float) && sizeof(realw) != sizeof(double))
+      exit_on_error("TEXTURES only work with realw selected as float or double");
 
     // note: device memory returned by cudaMalloc guarantees that the offset is 0,
     //       however here we use the global memory array d_hprime_xx and need to provide an offset variable
@@ -235,11 +300,8 @@ void FC_FUNC_ (prepare_constants_device,
   mp->NGLOB_INNER_CORE = *NGLOB_INNER_CORE;
   mp->NSPEC_INNER_CORE_STRAIN_ONLY = *NSPEC_INNER_CORE_STRAIN_ONLY;
 
-  // simulation type
-  mp->simulation_type = *SIMULATION_TYPE;
-  mp->noise_tomography = *NOISE_TOMOGRAPHY;
-
   // simulation flags initialization
+  mp->use_lddrk = 0;
   mp->save_forward = *SAVE_FORWARD_f;
   mp->absorbing_conditions = *ABSORBING_CONDITIONS_f;
   mp->oceans = *OCEANS_f;
@@ -255,7 +317,10 @@ void FC_FUNC_ (prepare_constants_device,
   mp->compute_and_store_strain = *COMPUTE_AND_STORE_STRAIN_f;
   mp->anisotropic_3D_mantle = *ANISOTROPIC_3D_MANTLE_f;
   mp->anisotropic_inner_core = *ANISOTROPIC_INNER_CORE_f;
-  mp->save_boundary_mesh = *SAVE_BOUNDARY_MESH_f;
+
+  mp->save_kernels_oc = *SAVE_KERNELS_OC_f;
+  mp->save_kernels_ic = *SAVE_KERNELS_IC_f;
+  mp->save_kernels_boundary = *SAVE_KERNELS_BOUNDARY_f;
 
   mp->anisotropic_kl = *ANISOTROPIC_KL_f;
   mp->approximate_hess_kl = *APPROXIMATE_HESS_KL_f;
@@ -297,51 +362,51 @@ void FC_FUNC_ (prepare_constants_device,
 
   // receiver stations
   // note that:   size (number_receiver_global) = nrec_local
-  //                   size (ispec_selected_rec) = nrec
+  //              size (ispec_selected_rec) = nrec
   // number of receiver located in this partition
-
   mp->nrec_local = *nrec_local;
   if (mp->nrec_local > 0) {
     gpuCreateCopy_todevice_int (&mp->d_number_receiver_global, h_number_receiver_global, mp->nrec_local);
     // for seismograms
     if (mp->simulation_type == 1 || mp->simulation_type == 3 ) {
-
+      // forward/kernel simulations
       realw * xir    = (realw *)malloc(NGLLX * mp->nrec_local*sizeof(realw));
       realw * etar   = (realw *)malloc(NGLLX * mp->nrec_local*sizeof(realw));
       realw * gammar = (realw *)malloc(NGLLX * mp->nrec_local*sizeof(realw));
-      int i;
-      for (i=0;i<NGLLX * mp->nrec_local;i++){
-        xir[i]    = (realw)h_xir[i];
-        etar[i]   = (realw)h_etar[i];
-        gammar[i] = (realw)h_gammar[i];
+      // converts to double to realw arrays, assumes NGLLX == NGLLY == NGLLZ
+      for (int i=0;i<NGLLX * mp->nrec_local;i++){
+        xir[i]    = (realw)h_hxir_store[i];
+        etar[i]   = (realw)h_hetar_store[i];
+        gammar[i] = (realw)h_hgammar_store[i];
       }
-      gpuCreateCopy_todevice_realw (&mp->d_xir   , xir     , NGLLX * mp->nrec_local);
-      gpuCreateCopy_todevice_realw (&mp->d_etar  , etar    , NGLLX * mp->nrec_local);
-      gpuCreateCopy_todevice_realw (&mp->d_gammar, gammar  , NGLLX * mp->nrec_local);
+      gpuCreateCopy_todevice_realw (&mp->d_hxir   , xir     , NGLLX * mp->nrec_local);
+      gpuCreateCopy_todevice_realw (&mp->d_hetar  , etar    , NGLLX * mp->nrec_local);
+      gpuCreateCopy_todevice_realw (&mp->d_hgammar, gammar  , NGLLX * mp->nrec_local);
       free(xir);
       free(etar);
       free(gammar);
 
+      // local seismograms
       gpuMalloc_realw (&mp->d_seismograms, NDIM * mp->nrec_local);
 
-      float* nu;
-      nu=(float*)malloc(9 * sizeof(float) * mp->nrec_local);
-      int irec_loc=0;
-
-      for (i=0;i < (*nrec);i++)
-      {
-        if ( mp->myrank == h_islice_selected_rec[i])
-        {
+      // orientation
+      realw* nu;
+      nu = (realw*) malloc(9 * sizeof(realw) * mp->nrec_local);
+      int irec_loc = 0;
+      for (int i=0;i < (*nrec);i++) {
+        if ( mp->myrank == h_islice_selected_rec[i]) {
          int j;
-         for (j=0;j < 9;j++) nu[j + 9*irec_loc] = (float)h_nu[j + 9*i];
+         for (j=0;j < 9;j++) nu[j + 9*irec_loc] = (realw)h_nu[j + 9*i];
          irec_loc = irec_loc + 1;
         }
       }
       gpuCreateCopy_todevice_realw (&mp->d_nu, nu, 3*3* mp->nrec_local);
       free(nu);
+    }
 
-    } else if (mp->simulation_type == 2) {
-
+    if (mp->simulation_type == 2 || *SAVE_SEISMOGRAMS_STRAIN_f) {
+      // adjoint simulations or strain seismograms
+      // seismograms will still be computed on CPU, no need for interpolators hxi,heta,hgamma
       // for transferring values from GPU to CPU
       if (GPU_ASYNC_COPY) {
 #ifdef USE_OPENCL
@@ -367,70 +432,12 @@ void FC_FUNC_ (prepare_constants_device,
       if (mp->h_station_strain_field == NULL) { exit_on_error("h_station_strain_field not allocated \n"); }
     }
   }
-
   gpuCreateCopy_todevice_int (&mp->d_ispec_selected_rec, h_ispec_selected_rec, *nrec);
-
-  // receiver adjoint source arrays only used for noise and adjoint simulations
-  // adjoint source arrays
-
-  mp->nadj_rec_local = *nadj_rec_local;
-  if (mp->nadj_rec_local > 0) {
-    // adjoint simulations
-    // checks simulation flag
-    if (mp->simulation_type != 2 && mp->simulation_type != 3 )
-      exit_on_error ("prepare_constants_device: nadj_rec_local invalid with simulation type\n");
-
-    // prepares local irec array:
-    gpuMalloc_int (&mp->d_pre_computed_irec, mp->nadj_rec_local);
-
-    // the irec_local variable needs to be precomputed (as
-    // h_pre_comp..), because normally it is in the loop updating accel,
-    // and due to how it's incremented, it cannot be parallelized
-    int *h_pre_computed_irec = (int *) malloc (mp->nadj_rec_local * sizeof (int));
-    if (h_pre_computed_irec == NULL) exit_on_error ("h_pre_computed_irec not allocated\n");
-
-    // sets up local irec array
-    int irec_local = 0;
-    int irec;
-    for (irec = 0; irec < *nrec; irec++) {
-      if (mp->myrank == h_islice_selected_rec[irec]) {
-        irec_local++;
-        h_pre_computed_irec[irec_local-1] = irec;
-      }
-    }
-    if (irec_local != mp->nadj_rec_local) exit_on_error ("prepare_constants_device: irec_local not equal to nadj_rec_local\n");
-
-    // copies values onto GPU
-    gpuCopy_todevice_int (&mp->d_pre_computed_irec, h_pre_computed_irec, mp->nadj_rec_local);
-
-    free (h_pre_computed_irec);
-
-    // temporary array to prepare extracted source array values
-    if (GPU_ASYNC_COPY) {
-#ifdef USE_OPENCL
-      if (run_opencl) {
-        ALLOC_PINNED_BUFFER_OCL(source_adjoint, mp->nadj_rec_local * NDIM * sizeof(realw));
-      }
-#endif
-#ifdef USE_CUDA
-      if (run_cuda) {
-        // note: Allocate pinned buffers otherwise cudaMemcpyAsync() will behave like cudaMemcpy(), i.e. synchronously.
-        print_CUDA_error_if_any(cudaMallocHost((void**)&(mp->h_source_adjoint),
-                                               (mp->nadj_rec_local)*NDIM*sizeof(realw)),6011);
-      }
-#endif
-    } else {
-      mp->h_source_adjoint = (realw *) malloc (mp->nadj_rec_local * NDIM * sizeof (realw));
-      if (mp->h_source_adjoint == NULL) exit_on_error ("h_source_adjoint_slice not allocated\n");
-    }
-    gpuMalloc_realw (&mp->d_source_adjoint, mp->nadj_rec_local * NDIM );
-  }
+  mp->nadj_rec_local = 0;
 
   // for rotation and new attenuation
   mp->deltat = *deltat_f;
-  if (mp->simulation_type == 3) {
-    mp->b_deltat = *b_deltat_f;
-  }
+  mp->b_deltat = 0.f;
 
   // initializes for rotational effects
   mp->two_omega_earth = 0.f;
@@ -449,21 +456,151 @@ void FC_FUNC_ (prepare_constants_device,
   int num_blocks_x,num_blocks_y;
 
   // buffer for crust_mantle arrays has maximum size
-  if (mp->compute_and_store_strain){
-    size = MAX(mp->NGLOB_CRUST_MANTLE, NGLL3 * (mp->NSPEC_CRUST_MANTLE));
-  } else{
-    size = mp->NGLOB_CRUST_MANTLE;
-  }
+  int size_block_norm,size_block_norm_strain;
+
+  // norm arrays
+  size = mp->NGLOB_CRUST_MANTLE;
+
   size_padded = ((int) ceil (((double) size) / ((double) blocksize))) * blocksize;
   get_blocks_xy (size_padded / blocksize, &num_blocks_x, &num_blocks_y);
 
+  size_block_norm = num_blocks_x * num_blocks_y;
+
+  // norm strain arrays
+  if (mp->compute_and_store_strain){
+    size = MAX(mp->NGLOB_CRUST_MANTLE, NGLL3 * (mp->NSPEC_CRUST_MANTLE));
+
+    size_padded = ((int) ceil (((double) size) / ((double) blocksize))) * blocksize;
+    get_blocks_xy (size_padded / blocksize, &num_blocks_x, &num_blocks_y);
+
+    size_block_norm_strain = num_blocks_x * num_blocks_y;
+  } else{
+    // dummy
+    size_block_norm_strain = 1;
+  }
+
   // creates buffer on GPU for maximum array values
-  gpuMalloc_realw (&mp->d_norm_max, num_blocks_x * num_blocks_y);
+  gpuMalloc_realw (&mp->d_norm_max, 3 * size_block_norm);        // factor 3 for fluid/cm/ic
+  gpuMalloc_realw (&mp->d_norm_strain_max, 6 * size_block_norm_strain); // factor 6 for strain trace,xx,yy,..
+  // initializes values to zero
+  gpuMemset_realw (&mp->d_norm_max, 3 * size_block_norm, 0);
+  gpuMemset_realw (&mp->d_norm_strain_max, 6 * size_block_norm_strain, 0);
+
+  // creates pinned host buffer
+  if (GPU_ASYNC_COPY) {
+#ifdef USE_OPENCL
+    if (run_opencl) {
+        ALLOC_PINNED_BUFFER_OCL(norm_max, 3 * size_block_norm * sizeof(realw));
+        ALLOC_PINNED_BUFFER_OCL(norm_strain_max, 6 * size_block_norm_strain * sizeof(realw));
+      }
+#endif
+#ifdef USE_CUDA
+    if (run_cuda) {
+      // note: Allocate pinned buffers otherwise cudaMemcpyAsync() will behave like cudaMemcpy(), i.e. synchronously.
+      print_CUDA_error_if_any(cudaMallocHost((void**)&(mp->h_norm_max), 3 * size_block_norm * sizeof(realw)),8001);
+      print_CUDA_error_if_any(cudaMallocHost((void**)&(mp->h_norm_strain_max), 6 * size_block_norm_strain * sizeof(realw)),8002);
+      print_CUDA_error_if_any(cudaEventCreate(&mp->kernel_event),8003);
+    }
+#endif
+  } else {
+    mp->h_norm_max = (realw *) malloc (3 * size_block_norm * sizeof (realw));
+    if (mp->h_norm_max == NULL) exit_on_error ("h_norm_max not allocated\n");
+    mp->h_norm_strain_max = (realw *) malloc (6 * size_block_norm_strain * sizeof (realw));
+    if (mp->h_norm_strain_max == NULL) exit_on_error ("h_norm_strain_max not allocated\n");
+  }
 
   // synchronizes gpu calls
   gpuSynchronize();
 
   GPU_ERROR_CHECKING ("prepare_constants_device");
+}
+
+
+/*----------------------------------------------------------------------------------------------- */
+
+
+extern EXTERN_LANG
+void FC_FUNC_ (prepare_constants_adjoint_device,
+               PREPARE_CONSTANTS_ADJOINT_DEVICE) (long *Mesh_pointer_f,
+                                                  realw *b_deltat_f,
+                                                  int *nadj_rec_local, int *h_number_adjsources_global,
+                                                  double * h_hxir_adjstore,
+                                                  double * h_hetar_adjstore,
+                                                  double * h_hgammar_adjstore) {
+
+  TRACE ("prepare_constants_adjoint_device");
+  Mesh *mp = (Mesh *) *Mesh_pointer_f;
+
+  // safety checks
+  if (mp->simulation_type != 2 && mp->simulation_type != 3)
+    exit_on_error ("prepare_constants_adjoint_device: invalid simulation type\n");
+
+  // backward run
+  if (mp->simulation_type == 3) {
+    mp->b_deltat = *b_deltat_f;
+  }
+
+  // receiver adjoint source arrays only (used for noise and adjoint simulations)
+  // adjoint source arrays
+  mp->nadj_rec_local = *nadj_rec_local;
+  if (mp->nadj_rec_local > 0) {
+    // adjoint simulations
+    if (mp->simulation_type == 2){
+      gpuCreateCopy_todevice_int (&mp->d_number_adjsources_global, h_number_adjsources_global, mp->nadj_rec_local);
+    }else{
+      mp->d_number_adjsources_global = gpuTakeRef(mp->d_number_receiver_global);
+    }
+
+    if (mp->simulation_type == 2){
+      // adjoint simulations
+      // hxir for receivers and hxir_adj for adjoint source might be different
+      realw * xir_adj    = (realw *)malloc(NGLLX * mp->nadj_rec_local*sizeof(realw));
+      realw * etar_adj   = (realw *)malloc(NGLLX * mp->nadj_rec_local*sizeof(realw));
+      realw * gammar_adj = (realw *)malloc(NGLLX * mp->nadj_rec_local*sizeof(realw));
+      // converts to double to realw arrays, assumes NGLLX == NGLLY == NGLLZ
+      for (int i=0;i<NGLLX * mp->nadj_rec_local;i++){
+        xir_adj[i]    = (realw)h_hxir_adjstore[i];
+        etar_adj[i]   = (realw)h_hetar_adjstore[i];
+        gammar_adj[i] = (realw)h_hgammar_adjstore[i];
+      }
+      gpuCreateCopy_todevice_realw (&mp->d_hxir_adj   , xir_adj     , NGLLX * mp->nadj_rec_local);
+      gpuCreateCopy_todevice_realw (&mp->d_hetar_adj  , etar_adj    , NGLLX * mp->nadj_rec_local);
+      gpuCreateCopy_todevice_realw (&mp->d_hgammar_adj, gammar_adj  , NGLLX * mp->nadj_rec_local);
+      free(xir_adj);
+      free(etar_adj);
+      free(gammar_adj);
+    }else{
+      // kernel simulation
+      // adjoint source arrays and receiver arrays are the same, no need to allocate new arrays, just point to the existing ones
+      mp->d_hxir_adj = gpuTakeRef(mp->d_hxir);
+      mp->d_hetar_adj = gpuTakeRef(mp->d_hetar);
+      mp->d_hgammar_adj = gpuTakeRef(mp->d_hgammar);
+    }
+
+    // temporary array to prepare extracted source array values
+    if (GPU_ASYNC_COPY) {
+#ifdef USE_OPENCL
+      if (run_opencl) {
+        ALLOC_PINNED_BUFFER_OCL(stf_array_adjoint, mp->nadj_rec_local * NDIM * sizeof(realw));
+      }
+#endif
+#ifdef USE_CUDA
+      if (run_cuda) {
+        // note: Allocate pinned buffers otherwise cudaMemcpyAsync() will behave like cudaMemcpy(), i.e. synchronously.
+        print_CUDA_error_if_any(cudaMallocHost((void**)&(mp->h_stf_array_adjoint),(mp->nadj_rec_local)*NDIM*sizeof(realw)),6011);
+      }
+#endif
+    } else {
+      mp->h_stf_array_adjoint = (realw *) malloc (mp->nadj_rec_local * NDIM * sizeof (realw));
+      if (mp->h_stf_array_adjoint == NULL) exit_on_error ("h_stf_array_adjoint not allocated\n");
+    }
+    gpuMalloc_realw (&mp->d_stf_array_adjoint, mp->nadj_rec_local * NDIM );
+  }
+
+  // synchronizes gpu calls
+  gpuSynchronize();
+
+  GPU_ERROR_CHECKING ("prepare_constants_adjoint_device");
 }
 
 /*----------------------------------------------------------------------------------------------- */
@@ -486,7 +623,6 @@ void FC_FUNC_ (prepare_fields_rotation_device,
   Mesh *mp = (Mesh *) *Mesh_pointer_f;
 
   // arrays only needed when rotation is required
-
   if (! mp->rotation) {exit_on_error("prepare_fields_rotation_device: rotation flag not properly initialized");}
 
   // checks array size
@@ -515,16 +651,17 @@ void FC_FUNC_ (prepare_fields_rotation_device,
 // GRAVITY simulations
 /*----------------------------------------------------------------------------------------------- */
 
+// new routine to setup gravity with pre-calculated arrays
+// note: will need more memory for array allocations
 extern EXTERN_LANG
 void FC_FUNC_ (prepare_fields_gravity_device,
                PREPARE_FIELDS_gravity_DEVICE) (long *Mesh_pointer_f,
-                                               realw *d_ln_density_dr_table,
-                                               realw *minus_rho_g_over_kappa_fluid,
-                                               realw *minus_gravity_table,
-                                               realw *minus_deriv_gravity_table,
-                                               realw *density_table,
+                                               realw *gravity_pre_store_outer_core,
+                                               realw *gravity_pre_store_crust_mantle,
+                                               realw *gravity_pre_store_inner_core,
+                                               realw *gravity_H_crust_mantle,
+                                               realw *gravity_H_inner_core,
                                                realw *h_wgll_cube,
-                                               int *NRAD_GRAVITY,
                                                realw *minus_g_icb,
                                                realw *minus_g_cmb,
                                                double *RHO_BOTTOM_OC,
@@ -533,12 +670,11 @@ void FC_FUNC_ (prepare_fields_gravity_device,
   TRACE ("prepare_fields_gravity_device");
   Mesh *mp = (Mesh *) *Mesh_pointer_f;
 
-  if (!mp->gravity) {
-    // no gravity case
-    // d ln (rho)/dr needed for the no gravity fluid potential
-    gpuCreateCopy_todevice_realw (&mp->d_d_ln_density_dr_table, d_ln_density_dr_table, *NRAD_GRAVITY);
+  // for both gravity & no gravity case
+  // (d ln (rho)/dr needed for the no gravity fluid potential)
+  gpuCreateCopy_todevice_realw (&mp->d_gravity_pre_store_outer_core, gravity_pre_store_outer_core, NDIM * mp->NGLOB_OUTER_CORE);
 
-  } else {
+  if (mp->gravity) {
     // gravity case
     mp->minus_g_icb = *minus_g_icb;
     mp->minus_g_cmb = *minus_g_cmb;
@@ -547,10 +683,11 @@ void FC_FUNC_ (prepare_fields_gravity_device,
     gpuSetConst (&mp->d_wgll_cube, NGLL3, h_wgll_cube);
 
     // prepares gravity arrays
-    gpuCreateCopy_todevice_realw (&mp->d_minus_rho_g_over_kappa_fluid, minus_rho_g_over_kappa_fluid, *NRAD_GRAVITY);
-    gpuCreateCopy_todevice_realw (&mp->d_minus_gravity_table, minus_gravity_table, *NRAD_GRAVITY);
-    gpuCreateCopy_todevice_realw (&mp->d_minus_deriv_gravity_table, minus_deriv_gravity_table, *NRAD_GRAVITY);
-    gpuCreateCopy_todevice_realw (&mp->d_density_table, density_table, *NRAD_GRAVITY);
+    gpuCreateCopy_todevice_realw (&mp->d_gravity_pre_store_crust_mantle, gravity_pre_store_crust_mantle, NDIM * mp->NGLOB_CRUST_MANTLE);
+    gpuCreateCopy_todevice_realw (&mp->d_gravity_pre_store_inner_core, gravity_pre_store_inner_core, NDIM * mp->NGLOB_INNER_CORE);
+
+    gpuCreateCopy_todevice_realw (&mp->d_gravity_H_crust_mantle, gravity_H_crust_mantle, 6 * mp->NGLOB_CRUST_MANTLE);
+    gpuCreateCopy_todevice_realw (&mp->d_gravity_H_inner_core, gravity_H_inner_core, 6 * mp->NGLOB_INNER_CORE);
   }
 
   // constants
@@ -594,7 +731,8 @@ void FC_FUNC_ (prepare_fields_attenuat_device,
                                                 realw *factor_common_inner_core,
                                                 realw *one_minus_sum_beta_inner_core,
                                                 realw *alphaval, realw *betaval, realw *gammaval,
-                                                realw *b_alphaval, realw *b_betaval, realw *b_gammaval) {
+                                                realw *b_alphaval, realw *b_betaval, realw *b_gammaval,
+                                                int *N_SLS_f) {
 
   TRACE ("prepare_fields_attenuat_device");
   int R_size1, R_size2, R_size3;
@@ -602,6 +740,7 @@ void FC_FUNC_ (prepare_fields_attenuat_device,
 
   // checks flag
   if (! mp->attenuation) { exit_on_error("prepare_fields_attenuat_device attenuation not properly initialized"); }
+  if (*N_SLS_f != N_SLS) { exit_on_error("N_SLS must be the same for CPU and GPU, please check setting in mesh_constants_gpu.h"); }
 
   // crust_mantle
   R_size1 = N_SLS*NGLL3*mp->NSPEC_CRUST_MANTLE;
@@ -1273,16 +1412,134 @@ void FC_FUNC_ (prepare_oceans_device,
 
 extern EXTERN_LANG
 void FC_FUNC_ (prepare_lddrk_device,
-               PREPARE_LDDRK_DEVICE) (long *Mesh_pointer_f) {
+               PREPARE_LDDRK_DEVICE) (long *Mesh_pointer_f,
+                                      realw *tau_sigmainvval) {
 
   // prepares LDDRK time scheme arrays on GPU
   TRACE ("prepare_lddrk_device");
   Mesh *mp = (Mesh *) *Mesh_pointer_f;
+  size_t size;
 
   // sets flag
   mp->use_lddrk = 1;
 
-  exit_on_error ("prepare_lddrk_device not implemented yet");
+  // note: we don't support yet reading initial wavefields for re-starting simulations with LDDRK.
+  //       this would require to store and copy also the **_lddrk wavefields to the restart files which is not done yet.
+
+  // wavefields intermediate
+  // crust/mantle
+  size = NDIM * mp->NGLOB_CRUST_MANTLE;
+  gpuMalloc_realw (&mp->d_displ_crust_mantle_lddrk, size);
+  gpuMalloc_realw (&mp->d_veloc_crust_mantle_lddrk, size);
+  gpuMemset_realw (&mp->d_displ_crust_mantle_lddrk, size, 0);
+  gpuMemset_realw (&mp->d_veloc_crust_mantle_lddrk, size, 0);
+  // backward/reconstructed wavefield
+  if (mp->simulation_type == 3) {
+    gpuMalloc_realw (&mp->d_b_displ_crust_mantle_lddrk, size);
+    gpuMalloc_realw (&mp->d_b_veloc_crust_mantle_lddrk, size);
+    gpuMemset_realw (&mp->d_b_displ_crust_mantle_lddrk, size, 0);
+    gpuMemset_realw (&mp->d_b_veloc_crust_mantle_lddrk, size, 0);
+  }
+  // outer core
+  size = mp->NGLOB_OUTER_CORE;
+  gpuMalloc_realw (&mp->d_displ_outer_core_lddrk, size);
+  gpuMalloc_realw (&mp->d_veloc_outer_core_lddrk, size);
+  gpuMemset_realw (&mp->d_displ_outer_core_lddrk, size, 0);
+  gpuMemset_realw (&mp->d_veloc_outer_core_lddrk, size, 0);
+  // backward/reconstructed wavefield
+  if (mp->simulation_type == 3) {
+    gpuMalloc_realw (&mp->d_b_displ_outer_core_lddrk, size);
+    gpuMalloc_realw (&mp->d_b_veloc_outer_core_lddrk, size);
+    gpuMemset_realw (&mp->d_b_displ_outer_core_lddrk, size, 0);
+    gpuMemset_realw (&mp->d_b_veloc_outer_core_lddrk, size, 0);
+  }
+  // inner core
+  size = NDIM * mp->NGLOB_INNER_CORE;
+  gpuMalloc_realw (&mp->d_displ_inner_core_lddrk, size);
+  gpuMalloc_realw (&mp->d_veloc_inner_core_lddrk, size);
+  gpuMemset_realw (&mp->d_displ_inner_core_lddrk, size, 0);
+  gpuMemset_realw (&mp->d_veloc_inner_core_lddrk, size, 0);
+  // backward/reconstructed wavefield
+  if (mp->simulation_type == 3) {
+    gpuMalloc_realw (&mp->d_b_displ_inner_core_lddrk, size);
+    gpuMalloc_realw (&mp->d_b_veloc_inner_core_lddrk, size);
+    gpuMemset_realw (&mp->d_b_displ_inner_core_lddrk, size, 0);
+    gpuMemset_realw (&mp->d_b_veloc_inner_core_lddrk, size, 0);
+  }
+
+  // rotation arrays (needed only for outer core region)
+  if (mp->rotation){
+    size = NGLL3 * mp->NSPEC_OUTER_CORE;
+    gpuMalloc_realw (&mp->d_A_array_rotation_lddrk, size);
+    gpuMalloc_realw (&mp->d_B_array_rotation_lddrk, size);
+    gpuMemset_realw (&mp->d_A_array_rotation_lddrk, size, 0);
+    gpuMemset_realw (&mp->d_B_array_rotation_lddrk, size, 0);
+    // backward/reconstructed fields
+    if (mp->simulation_type == 3) {
+      gpuMalloc_realw (&mp->d_b_A_array_rotation_lddrk, size);
+      gpuMalloc_realw (&mp->d_b_B_array_rotation_lddrk, size);
+      gpuMemset_realw (&mp->d_b_A_array_rotation_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_b_B_array_rotation_lddrk, size, 0);
+    }
+  }
+
+  // attenuation
+  if (mp->attenuation){
+    if (! mp->partial_phys_dispersion_only) {
+      // memory variables
+      gpuCreateCopy_todevice_realw (&mp->d_tau_sigmainvval, tau_sigmainvval, N_SLS);
+      // crust/mantle
+      size = N_SLS * NGLL3 * mp->NSPEC_CRUST_MANTLE;
+      gpuMalloc_realw (&mp->d_R_xx_crust_mantle_lddrk, size);
+      gpuMalloc_realw (&mp->d_R_yy_crust_mantle_lddrk, size);
+      gpuMalloc_realw (&mp->d_R_xy_crust_mantle_lddrk, size);
+      gpuMalloc_realw (&mp->d_R_xz_crust_mantle_lddrk, size);
+      gpuMalloc_realw (&mp->d_R_yz_crust_mantle_lddrk, size);
+      gpuMemset_realw (&mp->d_R_xx_crust_mantle_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_R_yy_crust_mantle_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_R_xy_crust_mantle_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_R_xz_crust_mantle_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_R_yz_crust_mantle_lddrk, size, 0);
+      // inner core
+      size = N_SLS * NGLL3 * mp->NSPEC_INNER_CORE;
+      gpuMalloc_realw (&mp->d_R_xx_inner_core_lddrk, size);
+      gpuMalloc_realw (&mp->d_R_yy_inner_core_lddrk, size);
+      gpuMalloc_realw (&mp->d_R_xy_inner_core_lddrk, size);
+      gpuMalloc_realw (&mp->d_R_xz_inner_core_lddrk, size);
+      gpuMalloc_realw (&mp->d_R_yz_inner_core_lddrk, size);
+      gpuMemset_realw (&mp->d_R_xx_inner_core_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_R_yy_inner_core_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_R_xy_inner_core_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_R_xz_inner_core_lddrk, size, 0);
+      gpuMemset_realw (&mp->d_R_yz_inner_core_lddrk, size, 0);
+      if (mp->simulation_type == 3) {
+        // crust/mantle
+        size = N_SLS * NGLL3 * mp->NSPEC_CRUST_MANTLE;
+        gpuMalloc_realw (&mp->d_b_R_xx_crust_mantle_lddrk, size);
+        gpuMalloc_realw (&mp->d_b_R_yy_crust_mantle_lddrk, size);
+        gpuMalloc_realw (&mp->d_b_R_xy_crust_mantle_lddrk, size);
+        gpuMalloc_realw (&mp->d_b_R_xz_crust_mantle_lddrk, size);
+        gpuMalloc_realw (&mp->d_b_R_yz_crust_mantle_lddrk, size);
+        gpuMemset_realw (&mp->d_b_R_xx_crust_mantle_lddrk, size, 0);
+        gpuMemset_realw (&mp->d_b_R_yy_crust_mantle_lddrk, size, 0);
+        gpuMemset_realw (&mp->d_b_R_xy_crust_mantle_lddrk, size, 0);
+        gpuMemset_realw (&mp->d_b_R_xz_crust_mantle_lddrk, size, 0);
+        gpuMemset_realw (&mp->d_b_R_yz_crust_mantle_lddrk, size, 0);
+        // inner core
+        size = N_SLS * NGLL3 * mp->NSPEC_INNER_CORE;
+        gpuMalloc_realw (&mp->d_b_R_xx_inner_core_lddrk, size);
+        gpuMalloc_realw (&mp->d_b_R_yy_inner_core_lddrk, size);
+        gpuMalloc_realw (&mp->d_b_R_xy_inner_core_lddrk, size);
+        gpuMalloc_realw (&mp->d_b_R_xz_inner_core_lddrk, size);
+        gpuMalloc_realw (&mp->d_b_R_yz_inner_core_lddrk, size);
+        gpuMemset_realw (&mp->d_b_R_xx_inner_core_lddrk, size, 0);
+        gpuMemset_realw (&mp->d_b_R_yy_inner_core_lddrk, size, 0);
+        gpuMemset_realw (&mp->d_b_R_xy_inner_core_lddrk, size, 0);
+        gpuMemset_realw (&mp->d_b_R_xz_inner_core_lddrk, size, 0);
+        gpuMemset_realw (&mp->d_b_R_yz_inner_core_lddrk, size, 0);
+      }
+    }
+  }
 
   GPU_ERROR_CHECKING ("prepare_lddrk_device");
 }
@@ -1366,6 +1623,7 @@ void FC_FUNC_ (prepare_crust_mantle_device,
   // transfer constant element data with padding
 #ifdef USE_OPENCL
   if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
     int i;
     for (i = 0; i < mp->NSPEC_CRUST_MANTLE; i++) {
       int offset = i * NGLL3_PADDED * sizeof (realw);
@@ -1396,6 +1654,47 @@ void FC_FUNC_ (prepare_crust_mantle_device,
       clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_gammaz_crust_mantle.ocl, CL_FALSE, offset,
                                      NGLL3*sizeof (realw),&h_gammaz[i*NGLL3], 0, NULL, NULL));
     }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_CRUST_MANTLE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xix_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_xix, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xiy_crust_mantle.ocl, CL_FALSE, d_offsets,
+             h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+             NGLL3*sizeof (realw), 0,
+             h_xiy, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xiz_crust_mantle.ocl, CL_FALSE, d_offsets,
+             h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+             NGLL3*sizeof (realw), 0,
+             h_xiz, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etax_crust_mantle.ocl, CL_FALSE, d_offsets,
+             h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+             NGLL3*sizeof (realw), 0,
+             h_etax, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etay_crust_mantle.ocl, CL_FALSE, d_offsets,
+             h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+             NGLL3*sizeof (realw), 0,
+             h_etay, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etaz_crust_mantle.ocl, CL_FALSE, d_offsets,
+             h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+             NGLL3*sizeof (realw), 0,
+             h_etaz, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammax_crust_mantle.ocl, CL_FALSE, d_offsets,
+             h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+             NGLL3*sizeof (realw), 0,
+             h_gammax, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammay_crust_mantle.ocl, CL_FALSE, d_offsets,
+             h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+             NGLL3*sizeof (realw), 0,
+             h_gammay, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammaz_crust_mantle.ocl, CL_FALSE, d_offsets,
+             h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+             NGLL3*sizeof (realw), 0,
+             h_gammaz, 0, NULL, NULL));
+#endif
   }
 #endif
 #ifdef USE_CUDA
@@ -1434,19 +1733,19 @@ void FC_FUNC_ (prepare_crust_mantle_device,
     // no anisotropy
     // only needed if not anisotropic 3D mantle
 
-    // transverse isotropic elements
-
     // transverse isotropy flag
     gpuCreateCopy_todevice_int (&mp->d_ispec_is_tiso_crust_mantle, h_ispec_is_tiso, mp->NSPEC_CRUST_MANTLE);
 
-    // kappavstore, kappahstore
+    // isotropic elements
+    // kappavstore
     gpuMalloc_realw (&mp->d_kappavstore_crust_mantle, size_padded_iso);
-    gpuMalloc_realw (&mp->d_kappahstore_crust_mantle, size_padded_tiso);
-
-    // muvstore, muhstore
+    // muvstore
     gpuMalloc_realw (&mp->d_muvstore_crust_mantle, size_padded_iso);
-    gpuMalloc_realw (&mp->d_muhstore_crust_mantle, size_padded_tiso);
 
+    // transverse isotropic elements
+    // need additional kappah,muh and eta
+    gpuMalloc_realw (&mp->d_kappahstore_crust_mantle, size_padded_tiso);
+    gpuMalloc_realw (&mp->d_muhstore_crust_mantle, size_padded_tiso);
     // eta_anisostore
     gpuMalloc_realw (&mp->d_eta_anisostore_crust_mantle, size_padded_tiso);
 
@@ -1454,6 +1753,7 @@ void FC_FUNC_ (prepare_crust_mantle_device,
 #ifdef USE_OPENCL
     if (run_opencl) {
       // both iso/tiso elements
+#ifndef FAST_2D_MEMCPY
       int i;
       for (i = 0; i < mp->NSPECMAX_ISO_MANTLE; i++) {
         int offset = i * NGLL3_PADDED * sizeof (realw);
@@ -1462,7 +1762,21 @@ void FC_FUNC_ (prepare_crust_mantle_device,
         clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_muvstore_crust_mantle.ocl, CL_FALSE, offset,
                                        NGLL3*sizeof (realw), &h_muv[i*NGLL3], 0, NULL, NULL));
       }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPECMAX_ISO_MANTLE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_kappavstore_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_kappav, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_muvstore_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_muv, 0, NULL, NULL));
+#endif
       // only tiso elements
+#ifndef FAST_2D_MEMCPY
       for (i = 0; i < mp->NSPECMAX_TISO_MANTLE; i++) {
         int offset = i * NGLL3_PADDED * sizeof (realw);
         clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_kappahstore_crust_mantle.ocl, CL_FALSE, offset,
@@ -1472,6 +1786,21 @@ void FC_FUNC_ (prepare_crust_mantle_device,
         clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_eta_anisostore_crust_mantle.ocl, CL_FALSE, offset,
                                        NGLL3*sizeof (realw), &h_eta_aniso[i*NGLL3], 0, NULL, NULL));
       }
+#else
+      const size_t d_region_2[3] = {NGLL3*sizeof(realw), mp->NSPECMAX_TISO_MANTLE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_kappahstore_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region_2, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_kappah, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_muhstore_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region_2, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_muh, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_eta_anisostore_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region_2, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_eta_aniso, 0, NULL, NULL));
+#endif
     }
 #endif
 #ifdef USE_CUDA
@@ -1520,6 +1849,7 @@ void FC_FUNC_ (prepare_crust_mantle_device,
     // transfer constant element data with padding
 #ifdef USE_OPENCL
     if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
       int i;
       for (i = 0; i < mp->NSPEC_CRUST_MANTLE; i++) {
         int offset = i * NGLL3_PADDED * sizeof (realw);
@@ -1587,6 +1917,95 @@ void FC_FUNC_ (prepare_crust_mantle_device,
         clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_c66store_crust_mantle.ocl, CL_FALSE, offset,
                                        NGLL3*sizeof (realw), &c66store[i*NGLL3], 0, NULL, NULL));
       }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_CRUST_MANTLE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c11store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c11store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c12store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c12store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c13store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c13store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c14store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c14store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c15store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c15store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c16store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c16store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c22store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c22store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c23store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c23store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c24store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c24store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c25store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c25store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c26store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c26store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c33store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c33store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c34store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c34store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c35store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c35store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c36store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c36store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c44store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c44store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c45store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c45store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c46store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c46store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c55store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c55store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c56store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c56store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c66store_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c66store, 0, NULL, NULL));
+#endif
     }
 #endif
 #ifdef USE_CUDA
@@ -1636,10 +2055,40 @@ void FC_FUNC_ (prepare_crust_mantle_device,
                                            NGLL3*sizeof(realw), NGLL3*sizeof(realw),mp->NSPEC_CRUST_MANTLE,cudaMemcpyHostToDevice),4800);
     }
 #endif
+
+    // muvstore (needed for attenuation)
+    gpuMalloc_realw (&mp->d_muvstore_crust_mantle, size_padded);
+    // transfer with padding
+#ifdef USE_OPENCL
+    if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
+      for (int i = 0; i < mp->NSPEC_CRUST_MANTLE; i++) {
+        int offset = i * NGLL3_PADDED * sizeof (realw);
+        clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_muvstore_crust_mantle.ocl, CL_FALSE, offset,
+                                       NGLL3*sizeof (realw), &h_muv[i*NGLL3], 0, NULL, NULL));
+      }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_CRUST_MANTLE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_muvstore_crust_mantle.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_muv, 0, NULL, NULL));
+#endif
+    }
+#endif
+#ifdef USE_CUDA
+    if (run_cuda) {
+      // faster (small memcpy above have low bandwidth...)
+      print_CUDA_error_if_any(cudaMemcpy2D(mp->d_muvstore_crust_mantle.cuda, NGLL3_PADDED*sizeof(realw), h_muv,
+                                           NGLL3*sizeof(realw), NGLL3*sizeof(realw),mp->NSPEC_CRUST_MANTLE,cudaMemcpyHostToDevice),48100);
+    }
+#endif
   }
 
   // needed for boundary kernel calculations
-  if (mp->simulation_type == 3 && mp->save_boundary_mesh) {
+  if (mp->simulation_type == 3 && mp->save_kernels_boundary) {
     gpuMalloc_realw (&mp->d_rhostore_crust_mantle, size_padded);
 
     int i;
@@ -1721,9 +2170,11 @@ void FC_FUNC_ (prepare_crust_mantle_device,
   if (run_cuda) {
 #ifdef USE_TEXTURES_FIELDS
     {
-    // checks single precision
-    if (sizeof(realw) != sizeof(float)) exit_on_error("TEXTURES only work with realw selected as float");
-    // binds textures
+      // checks single precision
+      if (sizeof(realw) != sizeof(float) && sizeof(realw) != sizeof(double))
+        exit_on_error("TEXTURES only work with realw selected as float or double");
+
+      // binds textures
 #ifdef USE_OLDER_CUDA4_GPU
       cudaChannelFormatDesc channelDesc = cudaCreateChannelDesc<realw>();
       const textureReference* d_displ_cm_tex_ref_ptr;
@@ -1816,6 +2267,15 @@ void FC_FUNC_ (prepare_crust_mantle_device,
     if (mp->approximate_hess_kl) {
       gpuMalloc_realw (&mp->d_hess_kl_crust_mantle, size);
       gpuMemset_realw (&mp->d_hess_kl_crust_mantle, size, 0);
+
+      gpuMalloc_realw (&mp->d_hess_rho_kl_crust_mantle, size);
+      gpuMemset_realw (&mp->d_hess_rho_kl_crust_mantle, size, 0);
+
+      gpuMalloc_realw (&mp->d_hess_kappa_kl_crust_mantle, size);
+      gpuMemset_realw (&mp->d_hess_kappa_kl_crust_mantle, size, 0);
+
+      gpuMalloc_realw (&mp->d_hess_mu_kl_crust_mantle, size);
+      gpuMemset_realw (&mp->d_hess_mu_kl_crust_mantle, size, 0);
     }
   }
 
@@ -1889,6 +2349,7 @@ void FC_FUNC_ (prepare_outer_core_device,
   // transfer constant element data with padding
 #ifdef USE_OPENCL
   if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
     int i;
     for (i = 0; i < mp->NSPEC_OUTER_CORE; i++) {
       int offset = i * NGLL3_PADDED * sizeof (realw);
@@ -1922,6 +2383,52 @@ void FC_FUNC_ (prepare_outer_core_device,
       clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_kappavstore_outer_core.ocl, CL_FALSE, offset,
                                      NGLL3*sizeof (realw), &h_kappav[i*NGLL3], 0, NULL, NULL));
     }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_OUTER_CORE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xix_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_xix, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xiy_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_xiy, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xiz_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_xiz, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etax_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_etax, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etay_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_etay, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etaz_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_etaz, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammax_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_gammax, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammay_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_gammay, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammaz_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_gammaz, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_kappavstore_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_kappav, 0, NULL, NULL));
+
+#endif
   }
 #endif
 #ifdef USE_CUDA
@@ -1959,12 +2466,23 @@ void FC_FUNC_ (prepare_outer_core_device,
 
 #ifdef USE_OPENCL
     if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
       int i;
       for (i = 0; i < mp->NSPEC_OUTER_CORE; i++) {
         int offset = i * NGLL3_PADDED * sizeof (realw);
         clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_rhostore_outer_core.ocl, CL_FALSE, offset,
                                        NGLL3 * sizeof (realw), &h_rho[i*NGLL3], 0, NULL, NULL));
       }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_OUTER_CORE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_rhostore_outer_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_rho, 0, NULL, NULL));
+
+#endif
     }
 #endif
 #ifdef USE_CUDA
@@ -1978,11 +2496,6 @@ void FC_FUNC_ (prepare_outer_core_device,
 
   // global indexing
   gpuCreateCopy_todevice_int (&mp->d_ibool_outer_core, h_ibool, NGLL3 * (mp->NSPEC_OUTER_CORE));
-
-  // mesh locations
-
-  // always needed
-  gpuCreateCopy_todevice_realw (&mp->d_rstore_outer_core, h_rstore, NDIM * size_glob);
 
   // inner/outer elements
 
@@ -2097,15 +2610,17 @@ void FC_FUNC_ (prepare_outer_core_device,
     mp->d_b_rmass_outer_core = gpuTakeRef(mp->d_rmass_outer_core);
 
     //kernels
-    size_t size = NGLL3 * (mp->NSPEC_OUTER_CORE);
+    if (mp->save_kernels_oc){
+      size_t size = NGLL3 * (mp->NSPEC_OUTER_CORE);
 
-    // density kernel
-    gpuMalloc_realw (&mp->d_rho_kl_outer_core, size);
-    gpuMemset_realw (&mp->d_rho_kl_outer_core, size, 0);
+      // density kernel
+      gpuMalloc_realw (&mp->d_rho_kl_outer_core, size);
+      gpuMemset_realw (&mp->d_rho_kl_outer_core, size, 0);
 
-    // isotropic kernel
-    gpuMalloc_realw (&mp->d_alpha_kl_outer_core, size);
-    gpuMemset_realw (&mp->d_alpha_kl_outer_core, size, 0);
+      // isotropic kernel
+      gpuMalloc_realw (&mp->d_alpha_kl_outer_core, size);
+      gpuMemset_realw (&mp->d_alpha_kl_outer_core, size, 0);
+    }
   }
 
   // mesh coloring
@@ -2173,6 +2688,7 @@ void FC_FUNC_ (prepare_inner_core_device,
   // transfer constant element data with padding
 #ifdef USE_OPENCL
   if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
     int i;
     for (i = 0;i < mp->NSPEC_INNER_CORE;i++) {
       int offset = i * NGLL3_PADDED * sizeof (realw);
@@ -2207,6 +2723,52 @@ void FC_FUNC_ (prepare_inner_core_device,
       clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_muvstore_inner_core.ocl, CL_FALSE, offset,
                                      NGLL3*sizeof (realw), &h_muv[i*NGLL3], 0, NULL, NULL));
     }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_INNER_CORE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xix_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_xix, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xiy_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_xiy, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_xiz_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_xiz, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etax_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_etax, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etay_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_etay, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_etaz_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_etaz, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammax_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_gammax, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammay_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_gammay, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_gammaz_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_gammaz, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_muvstore_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_muv, 0, NULL, NULL));
+
+#endif
   }
 #endif
 #ifdef USE_CUDA
@@ -2247,12 +2809,22 @@ void FC_FUNC_ (prepare_inner_core_device,
 
 #ifdef USE_OPENCL
     if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
       int i;
       for (i = 0;i < mp->NSPEC_INNER_CORE;i++) {
         int offset = i * NGLL3_PADDED * sizeof (realw);
         clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_kappavstore_inner_core.ocl, CL_FALSE, offset,
                                        NGLL3*sizeof (realw), &h_kappav[i*NGLL3], 0, NULL, NULL));
       }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_INNER_CORE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_kappavstore_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_kappav, 0, NULL, NULL));
+#endif
     }
 #endif
 #ifdef USE_CUDA
@@ -2273,6 +2845,7 @@ void FC_FUNC_ (prepare_inner_core_device,
     // transfer constant element data with padding
 #ifdef USE_OPENCL
     if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
       int i;
       for (i = 0;i < mp->NSPEC_INNER_CORE; i++) {
         int offset = i * NGLL3_PADDED * sizeof (realw);
@@ -2291,6 +2864,31 @@ void FC_FUNC_ (prepare_inner_core_device,
         clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_c44store_inner_core.ocl, CL_FALSE, offset,
                                        NGLL3*sizeof (realw), &c44store[i*NGLL3], 0, NULL, NULL));
       }
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_INNER_CORE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c11store_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c11store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c12store_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c12store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c13store_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c13store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c33store_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c33store, 0, NULL, NULL));
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_c44store_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        c44store, 0, NULL, NULL));
+#endif
     }
 #endif
 #ifdef USE_CUDA
@@ -2311,17 +2909,28 @@ void FC_FUNC_ (prepare_inner_core_device,
   }
 
   // needed for boundary kernel calculations
-  if (mp->simulation_type == 3 && mp->save_boundary_mesh) {
+  if (mp->simulation_type == 3 && mp->save_kernels_boundary) {
     gpuMalloc_realw (&mp->d_rhostore_inner_core, size_padded);
 
 #ifdef USE_OPENCL
     if (run_opencl) {
+#ifndef FAST_2D_MEMCPY
       int i;
       for (i = 0; i < mp->NSPEC_INNER_CORE; i++) {
         int offset = i * NGLL3_PADDED * sizeof (realw);
         clCheck (clEnqueueWriteBuffer (mocl.command_queue, mp->d_rhostore_inner_core.ocl, CL_FALSE, offset,
                                        NGLL3*sizeof (realw), &h_rho[i*NGLL3], 0, NULL, NULL));
       }
+
+#else
+      const size_t d_offsets[3] = {0,0,0};
+      const size_t h_offsets[3] = {0,0,0};
+      const size_t d_region[3] = {NGLL3*sizeof(realw), mp->NSPEC_INNER_CORE, 1};
+      clCheck (clEnqueueWriteBufferRect (mocl.command_queue, mp->d_rhostore_inner_core.ocl, CL_FALSE, d_offsets,
+        h_offsets, d_region, NGLL3_PADDED*sizeof(realw), 0,
+        NGLL3*sizeof (realw), 0,
+        h_rho, 0, NULL, NULL));
+#endif
     }
 #endif
 #ifdef USE_CUDA
@@ -2339,14 +2948,6 @@ void FC_FUNC_ (prepare_inner_core_device,
   // fictious element flags
 
   gpuCreateCopy_todevice_int (&mp->d_idoubling_inner_core, h_idoubling_inner_core, mp->NSPEC_INNER_CORE);
-
-  // mesh locations
-
-  // only needed when gravity is on
-
-  if (mp->gravity) {
-    gpuCreateCopy_todevice_realw (&mp->d_rstore_inner_core, h_rstore, NDIM * size_glob);
-  }
 
   // inner/outer elements
   mp->num_phase_ispec_inner_core = *num_phase_ispec;
@@ -2466,20 +3067,21 @@ void FC_FUNC_ (prepare_inner_core_device,
       mp->d_b_rmassy_inner_core = gpuTakeRef(mp->d_rmassy_inner_core);
     }
 
-
     // kernels
-    size = NGLL3 * (mp->NSPEC_INNER_CORE);
+    if (mp->save_kernels_ic) {
+      size = NGLL3 * (mp->NSPEC_INNER_CORE);
 
-    // density kernel
-    gpuMalloc_realw (&mp->d_rho_kl_inner_core, size);
-    gpuMemset_realw (&mp->d_rho_kl_inner_core, size, 0);
+      // density kernel
+      gpuMalloc_realw (&mp->d_rho_kl_inner_core, size);
+      gpuMemset_realw (&mp->d_rho_kl_inner_core, size, 0);
 
-    // isotropic kernel
-    gpuMalloc_realw (&mp->d_alpha_kl_inner_core, size);
-    gpuMemset_realw (&mp->d_alpha_kl_inner_core, size, 0);
+      // isotropic kernel
+      gpuMalloc_realw (&mp->d_alpha_kl_inner_core, size);
+      gpuMemset_realw (&mp->d_alpha_kl_inner_core, size, 0);
 
-    gpuMalloc_realw (&mp->d_beta_kl_inner_core, size);
-    gpuMemset_realw (&mp->d_beta_kl_inner_core, size, 0);
+      gpuMalloc_realw (&mp->d_beta_kl_inner_core, size);
+      gpuMemset_realw (&mp->d_beta_kl_inner_core, size, 0);
+    }
   }
 
   // mesh coloring
@@ -2568,13 +3170,13 @@ void FC_FUNC_ (prepare_cleanup_device,
   if (mp->nadj_rec_local > 0) {
     if (GPU_ASYNC_COPY) {
 #ifdef USE_OPENCL
-      if (run_opencl) RELEASE_PINNED_BUFFER_OCL (source_adjoint);
+      if (run_opencl) RELEASE_PINNED_BUFFER_OCL (stf_array_adjoint);
 #endif
 #ifdef USE_CUDA
-      if (run_cuda) cudaFreeHost(mp->h_source_adjoint);
+      if (run_cuda) cudaFreeHost(mp->h_stf_array_adjoint);
 #endif
     } else {
-      free (mp->h_source_adjoint);
+      free (mp->h_stf_array_adjoint);
     }
   }
 
@@ -2683,9 +3285,9 @@ void FC_FUNC_ (prepare_cleanup_device,
   if (mp->nrec_local > 0) {
     gpuFree (&mp->d_number_receiver_global);
     if (mp->simulation_type == 1 || mp->simulation_type == 3 ) {
-      gpuFree (&mp->d_xir);
-      gpuFree (&mp->d_etar);
-      gpuFree (&mp->d_gammar);
+      gpuFree (&mp->d_hxir);
+      gpuFree (&mp->d_hetar);
+      gpuFree (&mp->d_hgammar);
       gpuFree (&mp->d_nu);
       gpuFree (&mp->d_seismograms);
     }else {
@@ -2695,11 +3297,88 @@ void FC_FUNC_ (prepare_cleanup_device,
   }
   gpuFree (&mp->d_ispec_selected_rec);
   if (mp->nadj_rec_local > 0) {
-    gpuFree (&mp->d_source_adjoint);
-    gpuFree (&mp->d_pre_computed_irec);
+    gpuFree (&mp->d_stf_array_adjoint);
+    if (mp->simulation_type == 2){
+      gpuFree (&mp->d_number_adjsources_global);
+      gpuFree (&mp->d_hxir_adj);
+      gpuFree (&mp->d_hetar_adj);
+      gpuFree (&mp->d_hgammar_adj);
+    }
   }
 
+  if (GPU_ASYNC_COPY){
+#ifdef USE_OPENCL
+    if (run_opencl){
+      RELEASE_PINNED_BUFFER_OCL (norm_max);
+      RELEASE_PINNED_BUFFER_OCL (norm_strain_max);
+    }
+#endif
+#ifdef USE_CUDA
+    if (run_cuda){
+      cudaFreeHost(mp->h_norm_max);
+      cudaFreeHost(mp->h_norm_strain_max);
+      cudaEventDestroy(mp->kernel_event);
+    }
+#endif
+  }
   gpuFree (&mp->d_norm_max);
+  gpuFree (&mp->d_norm_strain_max);
+
+  //------------------------------------------
+  // LDDRK
+  //------------------------------------------
+  if (mp->use_lddrk){
+    // wavefields
+    gpuFree (&mp->d_displ_crust_mantle_lddrk);
+    gpuFree (&mp->d_veloc_crust_mantle_lddrk);
+    gpuFree (&mp->d_displ_outer_core_lddrk);
+    gpuFree (&mp->d_veloc_outer_core_lddrk);
+    gpuFree (&mp->d_displ_inner_core_lddrk);
+    gpuFree (&mp->d_veloc_inner_core_lddrk);
+    if (mp->simulation_type == 3) {
+      gpuFree (&mp->d_b_displ_crust_mantle_lddrk);
+      gpuFree (&mp->d_b_veloc_crust_mantle_lddrk);
+      gpuFree (&mp->d_b_displ_outer_core_lddrk);
+      gpuFree (&mp->d_b_veloc_outer_core_lddrk);
+      gpuFree (&mp->d_b_displ_inner_core_lddrk);
+      gpuFree (&mp->d_b_veloc_inner_core_lddrk);
+    }
+    if (mp->rotation) {
+      gpuFree (&mp->d_A_array_rotation_lddrk);
+      gpuFree (&mp->d_B_array_rotation_lddrk);
+      if (mp->simulation_type == 3) {
+        gpuFree (&mp->d_b_A_array_rotation_lddrk);
+        gpuFree (&mp->d_b_B_array_rotation_lddrk);
+      }
+    }
+    if (mp->attenuation) {
+      if (! mp->partial_phys_dispersion_only) {
+        gpuFree (&mp->d_R_xx_crust_mantle_lddrk);
+        gpuFree (&mp->d_R_yy_crust_mantle_lddrk);
+        gpuFree (&mp->d_R_xy_crust_mantle_lddrk);
+        gpuFree (&mp->d_R_xz_crust_mantle_lddrk);
+        gpuFree (&mp->d_R_yz_crust_mantle_lddrk);
+        gpuFree (&mp->d_R_xx_inner_core_lddrk);
+        gpuFree (&mp->d_R_yy_inner_core_lddrk);
+        gpuFree (&mp->d_R_xy_inner_core_lddrk);
+        gpuFree (&mp->d_R_xz_inner_core_lddrk);
+        gpuFree (&mp->d_R_yz_inner_core_lddrk);
+        gpuFree (&mp->d_tau_sigmainvval);
+        if (mp->simulation_type == 3) {
+          gpuFree (&mp->d_b_R_xx_crust_mantle_lddrk);
+          gpuFree (&mp->d_b_R_yy_crust_mantle_lddrk);
+          gpuFree (&mp->d_b_R_xy_crust_mantle_lddrk);
+          gpuFree (&mp->d_b_R_xz_crust_mantle_lddrk);
+          gpuFree (&mp->d_b_R_yz_crust_mantle_lddrk);
+          gpuFree (&mp->d_b_R_xx_inner_core_lddrk);
+          gpuFree (&mp->d_b_R_yy_inner_core_lddrk);
+          gpuFree (&mp->d_b_R_xy_inner_core_lddrk);
+          gpuFree (&mp->d_b_R_xz_inner_core_lddrk);
+          gpuFree (&mp->d_b_R_yz_inner_core_lddrk);
+        }
+      }
+    }
+  }
 
   //------------------------------------------
   // rotation arrays
@@ -2716,13 +3395,12 @@ void FC_FUNC_ (prepare_cleanup_device,
   //------------------------------------------
   // gravity arrays
   //------------------------------------------
-  if (! mp->gravity) {
-    gpuFree (&mp->d_d_ln_density_dr_table);
-  } else {
-    gpuFree (&mp->d_minus_rho_g_over_kappa_fluid);
-    gpuFree (&mp->d_minus_gravity_table);
-    gpuFree (&mp->d_minus_deriv_gravity_table);
-    gpuFree (&mp->d_density_table);
+  gpuFree (&mp->d_gravity_pre_store_outer_core);
+  if (mp->gravity) {
+    gpuFree (&mp->d_gravity_pre_store_crust_mantle);
+    gpuFree (&mp->d_gravity_pre_store_inner_core);
+    gpuFree (&mp->d_gravity_H_crust_mantle);
+    gpuFree (&mp->d_gravity_H_inner_core);
   }
 
   //------------------------------------------
@@ -2744,6 +3422,18 @@ void FC_FUNC_ (prepare_cleanup_device,
       gpuFree (&mp->d_R_xy_inner_core);
       gpuFree (&mp->d_R_xz_inner_core);
       gpuFree (&mp->d_R_yz_inner_core);
+      if (mp->simulation_type == 3) {
+        gpuFree (&mp->d_b_R_xx_crust_mantle);
+        gpuFree (&mp->d_b_R_yy_crust_mantle);
+        gpuFree (&mp->d_b_R_xy_crust_mantle);
+        gpuFree (&mp->d_b_R_xz_crust_mantle);
+        gpuFree (&mp->d_b_R_yz_crust_mantle);
+        gpuFree (&mp->d_b_R_xx_inner_core);
+        gpuFree (&mp->d_b_R_yy_inner_core);
+        gpuFree (&mp->d_b_R_xy_inner_core);
+        gpuFree (&mp->d_b_R_xz_inner_core);
+        gpuFree (&mp->d_b_R_yz_inner_core);
+      }
     }
     gpuFree (&mp->d_alphaval);
     gpuFree (&mp->d_betaval);
@@ -2963,7 +3653,7 @@ void FC_FUNC_ (prepare_cleanup_device,
     gpuFree (&mp->d_c66store_crust_mantle);
   }
 
-  if (mp->simulation_type == 3 && mp->save_boundary_mesh) {
+  if (mp->simulation_type == 3 && mp->save_kernels_boundary) {
     gpuFree (&mp->d_rhostore_crust_mantle);
   }
 
@@ -3005,6 +3695,9 @@ void FC_FUNC_ (prepare_cleanup_device,
     }
     if (mp->approximate_hess_kl) {
       gpuFree (&mp->d_hess_kl_crust_mantle);
+      gpuFree (&mp->d_hess_rho_kl_crust_mantle);
+      gpuFree (&mp->d_hess_kappa_kl_crust_mantle);
+      gpuFree (&mp->d_hess_mu_kl_crust_mantle);
     }
   }
 
@@ -3027,8 +3720,6 @@ void FC_FUNC_ (prepare_cleanup_device,
   }
 
   gpuFree (&mp->d_ibool_outer_core);
-
-  gpuFree (&mp->d_rstore_outer_core);
 
   gpuFree (&mp->d_phase_ispec_inner_outer_core);
 
@@ -3053,7 +3744,7 @@ void FC_FUNC_ (prepare_cleanup_device,
   // mass matrix
   gpuFree (&mp->d_rmass_outer_core);
 
-  if (mp->simulation_type == 3) {
+  if (mp->simulation_type == 3 && mp->save_kernels_oc) {
     gpuFree (&mp->d_rho_kl_outer_core);
     gpuFree (&mp->d_alpha_kl_outer_core);
   }
@@ -3082,17 +3773,12 @@ void FC_FUNC_ (prepare_cleanup_device,
     gpuFree (&mp->d_c44store_inner_core);
   }
 
-  if (mp->simulation_type == 3 && mp->save_boundary_mesh) {
+  if (mp->simulation_type == 3 && mp->save_kernels_boundary) {
     gpuFree (&mp->d_rhostore_inner_core);
   }
 
   gpuFree (&mp->d_ibool_inner_core);
   gpuFree (&mp->d_idoubling_inner_core);
-
-  // gravity
-  if (mp->gravity) {
-    gpuFree (&mp->d_rstore_inner_core);
-  }
 
   gpuFree (&mp->d_phase_ispec_inner_inner_core);
   gpuFree (&mp->d_ibelm_top_inner_core);
@@ -3121,9 +3807,11 @@ void FC_FUNC_ (prepare_cleanup_device,
       gpuFree (&mp->d_b_rmassy_inner_core);
     }
     // kernels
-    gpuFree (&mp->d_rho_kl_inner_core);
-    gpuFree (&mp->d_alpha_kl_inner_core);
-    gpuFree (&mp->d_beta_kl_inner_core);
+    if (mp->save_kernels_ic){
+      gpuFree (&mp->d_rho_kl_inner_core);
+      gpuFree (&mp->d_alpha_kl_inner_core);
+      gpuFree (&mp->d_beta_kl_inner_core);
+    }
   }
 
   //------------------------------------------
@@ -3175,6 +3863,25 @@ void FC_FUNC_ (prepare_cleanup_device,
   if (run_cuda) {
     cudaStreamDestroy(mp->compute_stream);
     if (GPU_ASYNC_COPY) cudaStreamDestroy(mp->copy_stream);
+    // graphs
+#ifdef USE_CUDA_GRAPHS
+    if (mp->use_graph_call_elastic) {
+      cudaGraphExecDestroy(mp->graphExec_elastic);
+      cudaGraphDestroy(mp->graph_elastic);
+    }
+    if (mp->use_graph_call_acoustic) {
+      cudaGraphExecDestroy(mp->graphExec_acoustic);
+      cudaGraphDestroy(mp->graph_acoustic);
+    }
+    if (mp->use_graph_call_norm) {
+      cudaGraphExecDestroy(mp->graphExec_norm);
+      cudaGraphDestroy(mp->graph_norm);
+    }
+    if (mp->use_graph_call_norm_strain) {
+      cudaGraphExecDestroy(mp->graphExec_norm_strain);
+      cudaGraphDestroy(mp->graph_norm_strain);
+    }
+#endif
   }
 #endif
 

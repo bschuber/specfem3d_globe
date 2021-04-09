@@ -5,7 +5,7 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  7 . 0
+!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
 !          --------------------------------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
@@ -71,9 +71,6 @@
 #ifndef IFLAG_IN_FICTITIOUS_CUBE
 #define IFLAG_IN_FICTITIOUS_CUBE 11
 #endif
-#ifndef R_EARTH_KM
-#define R_EARTH_KM 6371.0f
-#endif
 #ifndef COLORING_MIN_NSPEC_INNER_CORE
 #define COLORING_MIN_NSPEC_INNER_CORE 1000
 #endif
@@ -88,14 +85,15 @@ __global__ void write_seismograms_transfer_strain_from_device_kernel(const int *
   int tx;
   int irec;
   int ispec;
-  int iglob;
   int blockID;
+
   blockID = blockIdx.x + (blockIdx.y) * (gridDim.x);
   tx = threadIdx.x;
+
   if (blockID < nrec_local) {
     irec = number_receiver_global[blockID] - (1);
     ispec = ispec_selected_rec[irec] - (1);
-    iglob = ibool[tx + (NGLL3) * (ispec)] - (1);
-    station_strain_field[(NGLL3) * (blockID) + tx] = d_field[iglob];
+
+    station_strain_field[(NGLL3) * (blockID) + tx] = d_field[(NGLL3) * (ispec) + tx];
   }
 }
