@@ -261,7 +261,7 @@
     ! write out seismograms: all processes write their local seismograms themselves
     if (.not. WRITE_SEISMOGRAMS_BY_MAIN) then
 
-    if (.not. SAVE_ALL_SEISMOS_IN_ONE_FILE)) &
+    if (.not. SAVE_ALL_SEISMOS_IN_ONE_FILE) &
        write(OUTPUT_FILES,'(A,A,I6.6)') trim(OUTPUT_FILES),'/seismograms/proc_',myrank ! BS BS
        call execute_command_line('mkdir -p '//trim(OUTPUT_FILES))                      ! BS BS
 
@@ -535,12 +535,14 @@
       if (iorientation == 4) then ! radial component
          do isample = 1,seismo_current
             seismogram_tmp(iorientation,isample) = &
-               cphi * one_seismogram(cmp_offset+1,isample) + sphi * one_seismogram(cmp_offset+2,isample) ! BS BS ROT: for rotational seismograms
+               cphi * one_seismogram(cmp_offset+1,isample) + &
+               sphi * one_seismogram(cmp_offset+2,isample) ! BS BS ROT: for rotational seismograms
          enddo
       else if (iorientation == 5) then ! transverse component
          do isample = 1,seismo_current
             seismogram_tmp(iorientation,isample) = &
-            -1*sphi * one_seismogram(cmp_offset+1,isample) + cphi * one_seismogram(cmp_offset+2,isample) ! BS BS ROT: for rotational seismograms
+            -1*sphi * one_seismogram(cmp_offset+1,isample) + &
+            cphi * one_seismogram(cmp_offset+2,isample) ! BS BS ROT: for rotational seismograms
          enddo
       endif
 

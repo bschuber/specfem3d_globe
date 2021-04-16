@@ -66,7 +66,7 @@ ifeq ($(MCM),yes)
 create_header_file_SHARED_OBJECTS += \
 	$O/parallel.sharedmpi.o \
 	$O/exit_mpi.shared.o \
-	$O/model_prem.shared.o \
+	$O/flush_system.shared.o \
 	$O/meshfem3D_par.check_module.o \
 	$O/model_MCM_SEM3D.SEM3D.o
 endif # BS BS MCM

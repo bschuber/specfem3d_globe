@@ -21,12 +21,12 @@ GAMMA_ROTATION_AZIMUTH          = 0.d0
 
 # number of elements at the surface along the two sides of the first chunk
 # (must be multiple of 16 and 8 * multiple of NPROC below)
-NEX_XI                          = 96
-NEX_ETA                         = 96
+NEX_XI                          = 864
+NEX_ETA                         = 864
 
 # number of MPI processors along the two sides of the first chunk
-NPROC_XI                        = 1
-NPROC_ETA                       = 1
+NPROC_XI                        = 36
+NPROC_ETA                       = 36
 
 #-----------------------------------------------------------
 #
@@ -43,10 +43,16 @@ NPROC_ETA                       = 1
 # fully 3D models:
 # transversely_isotropic_prem_plus_3D_crust_2.0, 3D_anisotropic, 3D_attenuation,
 # s20rts, s40rts, s362ani, s362iso, s362wmani, s362ani_prem, s362ani_3DQ, s362iso_3DQ,
-# s29ea, s29ea,sea99_jp3d1994,sea99,jp3d1994,heterogen,full_sh,sglobe
+# s29ea, sea99_jp3d1994, sea99, jp3d1994, heterogen, full_sh, sgloberani_aniso, sgloberani_iso
 #
 # 3D crustal models:
 # crust1.0, crust2.0, EPcrust, EuCRUST, crustmaps, crustSH
+#
+# Mars models:
+# 1D_Sohl, 1D_Sohl_3D_crust, 1D_case65TAY, 1D_case65TAY_3D_crust
+#
+# Moon models:
+# vpremoon
 #
 # 3D models with 3D crust: append "_**crustname**" to the mantle model name
 #                          to take a 3D crustal model (by default crust2.0 is taken for 3D mantle models)
@@ -57,7 +63,7 @@ NPROC_ETA                       = 1
 #                          associated reference model rather than the default 3D crustal model
 #                          e.g. s20rts_1Dcrust, s362ani_1Dcrust, etc.
 #
-MODEL                           = MCM  
+MODEL                           = MCM
 
 # parameters describing the Earth model
 OCEANS                          = .false.
@@ -65,10 +71,20 @@ ELLIPTICITY                     = .false.
 TOPOGRAPHY                      = .false.
 GRAVITY                         = .false.
 ROTATION                        = .false.
-ATTENUATION                     = .false.
+ATTENUATION                     = ..
 
 # absorbing boundary conditions for a regional simulation
 ABSORBING_CONDITIONS            = .false.
+
+# run global simulation for a circular region and apply high attenuation for the rest of the model
+# this creates an absorbing boundary with less reflection than stacey at a cost of 6x the computational cost
+# NCHUNKS must be set to 6 to enable this flag
+ABSORB_USING_GLOBAL_SPONGE      = .false.
+
+# location and size of the region with no sponge (the region to run simulation)
+SPONGE_LATITUDE_IN_DEGREES      = 40.d0
+SPONGE_LONGITUDE_IN_DEGREES     = 25.d0
+SPONGE_RADIUS_IN_DEGREES        = 25.d0
 
 # record length in minutes
 RECORD_LENGTH_IN_MINUTES        = 1.d0
@@ -95,7 +111,7 @@ UNDO_ATTENUATION                = .false.
 # and run your job with "aprun -n$NPROC -N1 -S1 -j1"
 # (each host has 32 GB on Titan, each GPU has 6 GB, thus even if all the GPU arrays are duplicated on the host
 #  this leaves 32 - 6 = 26 GB free on the host; leaving 1 GB for the Linux system, we can safely use 100% of 25 GB)
-MEMORY_INSTALLED_PER_CORE_IN_GB = 4.d0
+MEMORY_INSTALLED_PER_CORE_IN_GB = 2.d0
 # What percentage of this total do you allow us to use for arrays to undo attenuation, keeping in mind that you
 # need to leave some memory available for the GNU/Linux system to run
 #   (a typical value is 85%; any value below is fine but the code will then save a lot of data to disk;
@@ -163,7 +179,7 @@ MOVIE_START                     = 0
 MOVIE_STOP                      = 40000
 
 # save mesh files to check the mesh
-SAVE_MESH_FILES                 = .true.
+SAVE_MESH_FILES                 = .false.
 
 # restart files (number of runs can be 1 or higher, choose 1 for no restart files)
 NUMBER_OF_RUNS                  = 1
@@ -184,7 +200,7 @@ NTSTEP_BETWEEN_OUTPUT_INFO      = 500
 #-----------------------------------------------------------
 
 # interval in time steps for temporary writing of seismograms
-NTSTEP_BETWEEN_OUTPUT_SEISMOS   = 500000
+NTSTEP_BETWEEN_OUTPUT_SEISMOS   = 5000000
 NTSTEP_BETWEEN_READ_ADJSRC      = 1000
 
 # use a (tilted) FORCESOLUTION force point source (or several) instead of a CMTSOLUTION moment-tensor source.
@@ -201,6 +217,11 @@ NTSTEP_BETWEEN_READ_ADJSRC      = 1000
 # its norm is ignored and the norm of the force used is the factor force source times the source time function.
 USE_FORCE_POINT_SOURCE          = .false.
 
+# use monochromatic source time function for CMTSOLUTION moment-tensor source.
+# half duration is interpreted as a PERIOD just to avoid changing CMTSOLUTION file format
+# default is .false. which uses Heaviside function
+USE_MONOCHROMATIC_CMT_SOURCE    = .false.
+
 # option to save strain seismograms
 # this option is useful for strain Green's tensor
 # this feature is currently under development
@@ -213,14 +234,14 @@ SAVE_SEISMOGRAMS_IN_ADJOINT_RUN = .false.
 # output format for the seismograms (one can use either or all of the three formats)
 OUTPUT_SEISMOS_ASCII_TEXT       = .false.
 OUTPUT_SEISMOS_SAC_ALPHANUM     = .false.
-OUTPUT_SEISMOS_SAC_BINARY       = .true.
-OUTPUT_SEISMOS_ASDF             = .false.
+OUTPUT_SEISMOS_SAC_BINARY       = .false.
+OUTPUT_SEISMOS_ASDF             = .true.
 
 # rotate seismograms to Radial-Transverse-Z or use default North-East-Z reference frame
 ROTATE_SEISMOGRAMS_RT           = .true.
 
-# decide if master process writes all the seismograms or if all processes do it in parallel
-WRITE_SEISMOGRAMS_BY_MASTER     = .true.
+# decide if main process writes all the seismograms or if all processes do it in parallel
+WRITE_SEISMOGRAMS_BY_MAIN       = .false.
 
 # save all seismograms in one large combined file instead of one file per seismogram
 # to avoid overloading shared non-local file systems such as LUSTRE or GPFS for instance
@@ -228,7 +249,7 @@ SAVE_ALL_SEISMOS_IN_ONE_FILE    = .false.
 USE_BINARY_FOR_LARGE_FILE       = .false.
 
 # flag to impose receivers at the surface or allow them to be buried
-RECEIVERS_CAN_BE_BURIED         = .false.
+RECEIVERS_CAN_BE_BURIED         = .true.
 
 # print source time function
 PRINT_SOURCE_TIME_FUNCTION      = .false.
@@ -252,6 +273,11 @@ ANISOTROPIC_KL                  = .false.
 # means to save radial anisotropic kernels, i.e., sensitivity kernels for beta_v, beta_h, etc.
 SAVE_TRANSVERSE_KL_ONLY         = .false.
 
+# output only the kernels used for the current azimuthally anisotropic inversions of surface waves,
+# i.e., bulk_c, bulk_betav, bulk_betah, eta, Gc_prime, Gs_prime and rho
+# (Gc' & Gs' which are the normalized Gc & Gs kernels by isotropic \rho\beta of the 1D reference model)
+SAVE_AZIMUTHAL_ANISO_KL_ONLY    = .false.
+
 # output approximate Hessian in crust mantle region.
 # means to save the preconditioning for gradients, they are cross correlations between forward and adjoint accelerations.
 APPROXIMATE_HESS_KL             = .false.
@@ -267,6 +293,10 @@ SAVE_SOURCE_MASK                = .false.
 
 # output kernels on a regular grid instead of on the GLL mesh points (a bit expensive)
 SAVE_REGULAR_KL                 = .false.
+
+# compute steady state kernels for source encoding
+STEADY_STATE_KERNEL             = .false.
+STEADY_STATE_LENGTH_IN_MINUTES  = 0.d0
 
 #-----------------------------------------------------------
 

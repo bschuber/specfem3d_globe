@@ -406,10 +406,7 @@ SUBDIRS = \
 	auxiliaries \
 	create_header_file \
 	SEM3D \
-<<<<<<< HEAD
-=======
 	gpu \
->>>>>>> 31864e8c061376e7cfebe3b6d11005fc7607dc8d
 	meshfem3D \
 	shared \
 	specfem3D \
