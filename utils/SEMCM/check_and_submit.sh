@@ -200,7 +200,7 @@ do
   fi
 
 
-  EV_NAME=`grep 'event name' $CMTSOLUTION | awk '{print $3}'`
+  EV_NAME=`grep 'event name' $CMTs | awk '{print $3}'`
 
   if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
   then
