@@ -46,7 +46,7 @@ then
 
         echo ' '
         echo " Local modifications exist in \$SEM_HOME/src or \$SEMCM_HOME/src_COMMON that are not yet committed!"
-        TEXT=" Continue anyway? (y/n) "
+        TEXT=" Continue anyway? "
         USE_unclean_git=`ask_user_LOGICAL "$TEXT" $USE_unclean_git `
 
         if ! $USE_unclean_git
@@ -78,7 +78,7 @@ then
   done
 
 else
-    TEXT=" Do you want to update the directory $dir/src and synchronize with $SEM_HOME/src? (y/n) "
+    TEXT=" Do you want to update the directory $dir/src and synchronize with $SEM_HOME/src? "
     update_src=`ask_user_LOGICAL "$TEXT" $update_src `
 
     if $update_src
@@ -88,7 +88,7 @@ else
         if [ `cd $SEMCM_HOME; git status -s -uno | wc -l` -ne 0 ]
         then
 
-            TEXT=" The directory $SEM_HOME/src contains modifications that are not yet committed/pushed! Continue anyway? (y/n) "
+            TEXT=" The directory $SEM_HOME/src contains modifications that are not yet committed/pushed! Continue anyway? "
             USE_unclean_git=`ask_user_LOGICAL "$TEXT" $USE_unclean_git `
 
             if ! $USE_unclean_git
@@ -144,7 +144,7 @@ mkdir -p INPUT_FILES # for MCM.in, etc.
 mkdir -p OUTPUT_FILES
 mkdir -p Visualization
 
-#cp Makefile_$SEM_MACHINE Makefile
+#cp Makefile_$MACHINE Makefile
 
 # End of directory setup
 #############################################################################
@@ -165,7 +165,7 @@ echo '**************************************************************************
 
 # First get information on the model to decide wheter we need to call setup_MCM.sh
 
-TEXT=" Do you want to run SEM3D for a mantle convection model (MCM)?          (y/n) "
+TEXT=" Do you want to run SEM3D for a mantle convection model (MCM)?          "
 USE_MCM=`ask_user_LOGICAL "$TEXT" $USE_MCM `
 
 if $USE_MCM
@@ -229,23 +229,24 @@ $SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir_name $create_Par_file_type $US
 
 if [ $? -ne 0 ]; then exit; fi
 
-add_event='y'
+add_event=true #'y'
 NCMT=1
 
-while [ $add_event == 'y' ]
+#while [ $add_event == 'y' ]
+while $add_event
 do
 
 	#NCMT=$(($NCMT+1)) # now we check how many CMTSOLUTION files do already exist in DATA/
 	$SEM_HOME/utils/SEMCM/get_CMTSOLUTION.sh $dir $NCMT # multiple source in one run
 	NCMT=`ls DATA/CMTSOLUTION* | wc -l`
 
-    TEXT=" Do you want to add another source? y/n "
+    TEXT=" Do you want to add another source? "
     add_event=`ask_user_LOGICAL "$TEXT" true `
 
 done
 
 
-TEXT=" Do you want to set the half duration of all sources to 0.0? (y/n) "
+TEXT=" Do you want to set the half duration of all sources to 0.0? "
 set_hdur=`ask_user_LOGICAL "$TEXT" $set_hdur `
 
 if $set_hdur

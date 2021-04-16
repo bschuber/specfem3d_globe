@@ -20,7 +20,7 @@ do
 
       wdir=`pwd -P`
       echo "File $cmp.tar exists in `basename $wdir`"
-      TEXT="Do you want to overwrite it? y/n "
+      TEXT="Do you want to overwrite it? "
       overwrite=`ask_user_LOGICAL "$TEXT" $overwrite_default `
 
     else

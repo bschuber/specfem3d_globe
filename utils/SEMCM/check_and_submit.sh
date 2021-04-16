@@ -38,15 +38,15 @@ NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
 if [ x$MACHINE == x$MACHINE_SUPERMUC ]
 then
-    jobtype=`grep -m 1 job_type $jobfile | awk '{print $4}'`
-    jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
+    #jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
+    jobname=`grep -m 1 'SBATCH --job-name' $jobfile | sed -s s/.*=// `
     
-    if [ $jobtype == MPICH ]
-    then
-      export MPI_VERSION=INTEL
-    else
-      export MPI_VERSION=IBM
-    fi
+#    if [ $jobtype == MPICH ]
+#    then
+#      export MPI_VERSION=INTEL
+#    else
+#      export MPI_VERSION=IBM
+#    fi
 else
     jobname=$(basename `pwd`)
 fi
@@ -200,12 +200,14 @@ do
   fi
 
 
+  EV_NAME=`grep 'event name' $CMTSOLUTION | awk '{print $3}'`
+
   if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
   then
-    mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION
+    mkdir -p OUTPUT_FILES/seismograms_$EV_NAME
     for ((j=0;j<$NPROC;j++))
     do
-      mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION/proc_`printf %06i $j`
+      mkdir -p OUTPUT_FILES/seismograms_$EV_NAME/proc_`printf %06i $j`
     done
   fi
 
@@ -222,7 +224,7 @@ do
     if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
     then
       rm -f OUTPUT_FILES/seismograms
-      ln -sv seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
+      ln -sv seismograms_$EV_NAME OUTPUT_FILES/seismograms
     fi
   fi
 
@@ -399,7 +401,7 @@ else # do_compile == false
 
 fi
 
-if [ $SEM_MACHINE == 'SUPERMUC' ]
+if [ $MACHINE == $MACHINE_SUPERMUC ]
 then
     #poe $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
     $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
@@ -442,7 +444,7 @@ case $job_type in
   echo ' '
   echo '             *** JOB "'$jobname ' ' $job '" started   ***           ' 
   echo ' '
-    if [ $SEM_MACHINE = 'TETHYS' ]
+    if [ $MACHINE = 'TETHYS' ]
   then
           #mpirun.mpich-intel -np $nproc ./$executable
 
@@ -460,10 +462,10 @@ case $job_type in
 ;;
 -b|--batch-job)
 
-  if [ $SEM_MACHINE = SUPERMUC ]
+  if [ $MACHINE = $MACHINE_SUPERMUC ]
   then
-          nproc_batch=(`grep -m 1 total_tasks $jobfile | awk '{print $4}'`)
-          num_nodes=(`grep -m 1 'node =' $jobfile | awk '{print $4}'`)
+          nproc_batch=(`grep -m 1 'SBATCH --ntasks' $jobfile | sed -s s/.*=// `)
+          num_nodes=(`grep -m 1 'SBATCH --nodes' $jobfile | sed -s s/.*=// `)
   else
     nproc_batch=(`grep $MPIRUN_NPROC $jobfile`)
   fi
@@ -494,9 +496,9 @@ case $job_type in
     fi
   fi
 
-  if [ $SEM_MACHINE = SUPERMUC ]
+  if [ $MACHINE == $MACHINE_SUPERMUC ] || [ $MACHINE == $MACHINE_TETHYS ]
   then
-    submit_cmd=llsubmit
+    submit_cmd=sbatch #llsubmit
   else
     submit_cmd=qsub
   fi

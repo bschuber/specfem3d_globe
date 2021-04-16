@@ -83,7 +83,7 @@ echo ""
 
   if [ $ATTENUATION == '.false.' ]; then DEFAULT=false; else DEFAULT=true; fi
   #read -p "Use attenuation?                                               [$DEFAULT] " flag
-  flag=`ask_user_LOGICAL " Model to be used for simulations? " $DEFAULT`
+  flag=`ask_user_LOGICAL " Use attenuation? " $DEFAULT`
           case $flag in y) ATTENUATION=.true.; ;; esac
           case $flag in n) ATTENUATION=.false.; ;; esac
 
@@ -91,11 +91,13 @@ echo ""
   #read -p "Give record length of seismograms in minutes ?                 [$DEFAULT] " RECORD_LENGTH_IN_MINUTES
   #        case $RECORD_LENGTH_IN_MINUTES in '') RECORD_LENGTH_IN_MINUTES=$DEFAULT;esac
   RECORD_LENGTH_IN_MINUTES=`ask_user_NUM-CHAR " Give record length of seismograms in minutes ? " $RECORD_LENGTH_IN_MINUTES`
+  RECORD_LENGTH_IN_MINUTES=`printf $RECORD_LENGTH_IN_MINUTES'.d0'`
 
   #DEFAULT=$LOCAL_PATH
   #read -p " Use LOCAL_PATH=$LOCAL_PATH?                             [y] " flag
   flag=`ask_user_LOGICAL " Use LOCAL_PATH=$LOCAL_PATH? " true`
         if ! $flag
+        then
             LOCAL_PATH=`ask_user_NUM-CHAR " Give LOCAL_PATH! " `
         fi
 
@@ -145,7 +147,7 @@ echo ""
 
 more $Pfile
 
-TEXT="Par_file ok? [y] "
+TEXT="Par_file ok? "
 flag=`ask_user_LOGICAL "$TEXT" true `
 
 if  $flag

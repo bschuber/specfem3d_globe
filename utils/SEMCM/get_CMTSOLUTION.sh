@@ -21,13 +21,14 @@ NCMT=$2
 if [ $database == y ]
 then
 
-adirs=`find $CMT_dir  -maxdepth 1 -type d | grep -v '\.svn' | sed -s 's!/$!/.!'`;
+#adirs=`find $CMT_dir  -maxdepth 1 -type d | grep -v '\.svn' | sed -s 's!/$!/.!'`;
+adirs=`find DATA/CMT_DATABASE/  -maxdepth 1 -mindepth 1 -type d`;
 
 echo ''
 echo '   Following sub-directories are available in local database:'
 echo ''
 
-counter=0;
+counter=1;
 #while [ $counter -lt ${#adirs[@]} ]
 #do
 for i in ${adirs[@]}
@@ -224,7 +225,7 @@ echo ''
 
 #url='''http://www.seismology.harvard.edu/cgi-bin/CMT2/form?itype=ymd&yr='$yr'&mo='$mo'&day='$day'&otype='$otype'&oyr='$oyr'&omo='$omo'&oday='$oday'&jyr=1976&jday=1&ojyr=1976&ojday=1&nday='$nd'&lmw='$lmw'&umw='$umw'&lms=0&ums=10&lmb=0&umb=10&llat='$llat'&ulat='$ulat'&llon='$llon'&ulon='$ulon'&lhd='$lhd'&uhd='$uhd'&lts=-9999&uts=9999&lpe1=0&upe1=90&lpe2=0&upe2=90&list=4'''
 
-if [ $SEM_MACHINE == SUPERMUC ]
+if [ $MACHINE == SUPERMUC ]
 then
 url='''http://localhost:10444/cgi-bin/globalcmt-cgi-bin/CMT4/form?itype=ymd&yr='$yr'&mo='$mo'&day='$day'&otype='$otype'&oyr='$oyr'&omo='$omo'&oday='$oday'&jyr=1976&jday=1&ojyr=1976&ojday=1&nday='$nd'&lmw='$lmw'&umw='$umw'&lms=0&ums=10&lmb=0&umb=10&llat='$llat'&ulat='$ulat'&llon='$llon'&ulon='$ulon'&lhd='$lhd'&uhd='$uhd'&lts=-9999&uts=9999&lpe1=0&upe1=90&lpe2=0&upe2=90&list=4'''
 else

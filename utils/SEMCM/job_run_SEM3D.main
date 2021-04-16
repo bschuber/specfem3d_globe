@@ -22,34 +22,34 @@ source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
 source $SEMCM_SETUP/setup_ASDF.sh
 
 
-if [ $SEM_TASK == mesher ]
-then
-	if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" ; 
-	then
-		COMPILER_USED=INTEL
-	else
-		COMPILER_USED=IBM
-	fi
-elif [ $SEM_TASK == both ] || [ $SEM_TASK == solver ]
-then
-	if test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 
-	then
-		COMPILER_USED=INTEL
-	else
-		COMPILER_USED=IBM
-	fi
-fi
-
-if [ $MPI_VERSION != $COMPILER_USED ]
-then
-  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC #> /dev/stderr
-  module list
-  exit 70
-  #make clean
-  #make $SEM_MESHER $SEM_SOLVER
-#else
-#  echo "Compiler and MPI version used: $COMPILER_USED"
-fi
+#if [ $SEM_TASK == mesher ]
+#then
+#	if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" ; 
+#	then
+#		COMPILER_USED=INTEL
+#	else
+#		COMPILER_USED=IBM
+#	fi
+#elif [ $SEM_TASK == both ] || [ $SEM_TASK == solver ]
+#then
+#	if test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 
+#	then
+#		COMPILER_USED=INTEL
+#	else
+#		COMPILER_USED=IBM
+#	fi
+#fi
+#
+#if [ $MPI_VERSION != $COMPILER_USED ]
+#then
+#  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC #> /dev/stderr
+#  module list
+#  exit 70
+#  #make clean
+#  #make $SEM_MESHER $SEM_SOLVER
+##else
+##  echo "Compiler and MPI version used: $COMPILER_USED"
+#fi
 
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
