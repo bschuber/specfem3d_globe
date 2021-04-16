@@ -29,12 +29,6 @@ write(*,*) ' *** CHECKING INPUT for SPECFEM3D! *** '
 ! read the parameter file and compute additional parameters
   call read_compute_parameters()
 
-!! count the total number of sources in the CMTSOLUTION file
-!  call count_number_of_sources(NSOURCES)
-!
-!allocate(t_cmt(NSOURCES),hdur(NSOURCES),elat(NSOURCES),elon(NSOURCES),depth(NSOURCES))
-!allocate(moment_tensor(6,NSOURCES))
-
 ! LMU BS BS begin
   if(MODEL == 'mcm' .or. MODEL == 'MCM') then
 
@@ -48,9 +42,7 @@ write(*,*) ' *** CHECKING INPUT for SPECFEM3D! *** '
 
     call set_model_MCM_params_SEM3D()
 
-    if(ISOTROPIC_3D_MANTLE .and. THREE_D_MODEL == THREE_D_MODEL_MCM) then
-
-      !read(unit=MODEL(4:7),fmt='(i4.4)') MCM_V%lmax
+    if(MODEL_3D_MANTLE_PERTUBATIONS .and. THREE_D_MODEL == THREE_D_MODEL_MCM) then
 
       write(*,*) ! information on MCM 
       write(*,*) 'incorporating 3-D mantle '
@@ -128,10 +120,7 @@ ios=0
     if(ios == 0) icounter = icounter + 1
   enddo
 
-!  write(*,*) icounter,nrec
-!if (icounter /= nrec) stop ' Something is wrong with number of receivers in DATA/STATIONS!'
   nrec = icounter
-
 
   close(IIN)
 
