@@ -137,7 +137,7 @@ do
 
   ## BS BS 13.06.2016: We do not check DATA/CMTSOLUTION in check_input.f90 any more
   ## If these tests are necessary, they can be done from within this script
-  NLINES_PER_CMTSOLUTION=`grep NLINES_PER_CMTSOLUTION_SOURCE setup/constants.h | sed 's/.* = //'`
+  NLINES_PER_CMTSOLUTION=`grep NLINES_PER_CMTSOLUTION_SOURCE setup/constants.h.in | sed 's/.* = //'`
   NLINES_CMTSOLUTION=`wc -l $CMTs | awk '{print $1}'`
   hdur=`grep 'half duration:' $CMTs | awk '{print $3}' | sort -n | head -1`
   t_cmt=`grep 'time shift:' $CMTs | awk '{print $3}' | sort -n | head -1`
@@ -315,10 +315,10 @@ fi
 
 if [ $MACHINE == $MACHINE_SUPERMUC ]
 then
-    if [ $MPI_VERSION == IBM ]
-    then
-        ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 200'
-    elif [ $MPI_VERSION == INTEL ]
+    #if [ $MPI_VERSION == IBM ]
+    #then
+    #    ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 200'
+    if [ $MPI_VERSION == INTEL ]
     then
         ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 1000'
     fi
