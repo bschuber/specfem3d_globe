@@ -90,14 +90,14 @@ SEM3D_SHARED_OBJECTS = \
 SEM3D_MODULES = \
 	$(EMPTY_MACRO)
 
-ifeq ($(MCM),yes)
+#ifeq ($(MCM),yes)
 # For xcheck_input
 meshfem3D_SEM3D_CI_OBJECTS += \
 	$(SEM3D_SHARED_OBJECTS) \
 	$(SEM3D_MESHFEM3D_OBJECTS) \
 	$(SEM3D_OBJECTS) \
 	$(EMPTY_MACRO)
-endif # BS BS MCM
+#endif # BS BS MCM
 
 #######################################
 
@@ -105,12 +105,12 @@ endif # BS BS MCM
 #### rules for executables
 ####
 
-ifeq ($(MCM),yes)
+#ifeq ($(MCM),yes)
 # BS BS MCM
 ${E}/xcheck_input: $(meshfem3D_SEM3D_CI_OBJECTS)
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
-endif # BS BS MCM
+#endif # BS BS MCM
 
 #######################################
 
