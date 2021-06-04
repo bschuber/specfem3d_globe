@@ -22,7 +22,7 @@ USE_MCM=true
 jobfile='job_run_SEM3D'
 job='both'
 job_type='-b'
-create_Par_file_type='-s'
+create_Par_file_type='s'
 
 set_hdur=true
 
