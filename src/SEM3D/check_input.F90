@@ -4,7 +4,9 @@ program check_input
   use constants
   use shared_parameters
 
+#ifdef USE_MCM
   use model_MCM_params
+#endif
 
   implicit none
 
@@ -30,6 +32,7 @@ write(*,*) ' *** CHECKING INPUT for SPECFEM3D! *** '
   call read_compute_parameters()
 
 ! LMU BS BS begin
+#ifdef USE_MCM
   if(MODEL == 'mcm' .or. MODEL == 'MCM') then
 
     call read_model_MCM_params()
@@ -62,7 +65,7 @@ write(*,*) ' *** CHECKING INPUT for SPECFEM3D! *** '
     MCM_V%verbose=.false.
   endif
 ! LMU BS BS end
-
+#endif
 
 sizeprocs=NPROCTOT 
 
