@@ -202,10 +202,6 @@ echo ''                                                                         
 echo '#constraints are optional'                                                >> $JOBFILE
 echo '#--constraint="scratch&work"'                                             >> $JOBFILE
 echo ''                                                                         >> $JOBFILE
-echo '#Important'                                                               >> $JOBFILE
-echo 'module load slurm_setup'                                                  >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
 echo '. /etc/profile '                                                          >> $JOBFILE 
 echo '. /etc/profile.d/modules.sh'                                              >> $JOBFILE
 echo 'source ~/.bashrc'                                                         >> $JOBFILE
