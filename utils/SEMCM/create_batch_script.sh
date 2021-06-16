@@ -191,9 +191,8 @@ echo '# Wall clock limit:'                                                      
 echo "#SBATCH --time=`printf %02i $duration`:00:00"                             >> $JOBFILE
 echo '#SBATCH --no-requeue'                                                     >> $JOBFILE
 echo '# Setup of execution environment'                                         >> $JOBFILE
-echo '#SBATCH --export=NONE'                                                    >> $JOBFILE
+echo '#SBATCH --export=ALL'                                                     >> $JOBFILE
 echo '#SBATCH --get-user-env'                                                   >> $JOBFILE
-#echo "#SBATCH --account=$projectID"                                             >> $JOBFILE
 echo "#SBATCH --partition=$class"                                               >> $JOBFILE
 echo '# Number of nodes and MPI tasks per node:'                                >> $JOBFILE
 echo "#SBATCH --nodes=$num_nodes"                                               >> $JOBFILE
@@ -220,7 +219,6 @@ echo ' echo $jobname $NPROC'                                                    
 echo ''    
 
 fi
-
 
 
 echo ''                                                                         >> $JOBFILE     
