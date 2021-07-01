@@ -305,6 +305,8 @@ then
     if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == x.true. ]
     then
       ASDF_conf="--with-asdf ASDF_LIBS="$ASDF_LIBS" "$HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS"
+      #ASDF_conf="--with-asdf ASDF_LIBS="$ASDF_LIBS" ASDF_FCFLAGS=$HDF5_FCFLAGS"
+      echo $ASDF_conf
     else
       ASDF_conf=""
     fi
