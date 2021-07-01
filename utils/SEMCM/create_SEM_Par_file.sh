@@ -90,6 +90,7 @@ echo ""
   #DEFAULT=$RECORD_LENGTH_IN_MINUTES
   #read -p "Give record length of seismograms in minutes ?                 [$DEFAULT] " RECORD_LENGTH_IN_MINUTES
   #        case $RECORD_LENGTH_IN_MINUTES in '') RECORD_LENGTH_IN_MINUTES=$DEFAULT;esac
+  RECORD_LENGTH_IN_MINUTES=${RECORD_LENGTH_IN_MINUTES%.d0}
   RECORD_LENGTH_IN_MINUTES=`ask_user_NUM-CHAR " Give record length of seismograms in minutes ? " $RECORD_LENGTH_IN_MINUTES`
   RECORD_LENGTH_IN_MINUTES=`printf $RECORD_LENGTH_IN_MINUTES'.d0'`
 
