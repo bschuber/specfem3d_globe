@@ -27,13 +27,6 @@ source Par_file_defaults_tmp.sh
 rm Par_file_defaults_tmp.sh
 
 
-if $USE_MCM
-then
-    source $STD_IDIR/MCM.in
-    MODEL='MCM'
-    ATTENUATION='.'$MCM_ATTENUATION'.'
-fi
-
 #LOCAL_PATH=$SEM_LOCAL_PATH/${name}_LOCAL_PATH/
 
 
@@ -83,11 +76,20 @@ echo ""
 
   if [ $ATTENUATION == '.false.' ]; then DEFAULT=false; else DEFAULT=true; fi
   #read -p "Use attenuation?                                               [$DEFAULT] " flag
-  flag=`ask_user_LOGICAL " Use attenuation? " $DEFAULT`
-          case $flag in y) ATTENUATION=.true.; ;; esac
-          case $flag in n) ATTENUATION=.false.; ;; esac
+  #        case $flag in y) ATTENUATION=.true.; ;; esac
+  #        case $flag in n) ATTENUATION=.false.; ;; esac
+  ATTENUATION=`ask_user_LOGICAL " Use attenuation? " $DEFAULT`
 
-  #DEFAULT=$RECORD_LENGTH_IN_MINUTES
+  if $USE_MCM
+  then
+    source $STD_IDIR/MCM.in
+    MODEL='MCM'
+    ATTENUATION=$MCM_ATTENUATION
+  fi
+
+  ATTENUATION='.'$ATTENUATION'.'
+
+ #DEFAULT=$RECORD_LENGTH_IN_MINUTES
   #read -p "Give record length of seismograms in minutes ?                 [$DEFAULT] " RECORD_LENGTH_IN_MINUTES
   #        case $RECORD_LENGTH_IN_MINUTES in '') RECORD_LENGTH_IN_MINUTES=$DEFAULT;esac
   RECORD_LENGTH_IN_MINUTES=${RECORD_LENGTH_IN_MINUTES%.d0}
