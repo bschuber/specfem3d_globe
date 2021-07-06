@@ -109,6 +109,8 @@ then
 fi
 
 LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
+echo " Files for the mesher saved at: LOCAL_PATH_LINK= $LOCAL_PATH_LINK "
+
 
 mkdir -p $LOCAL_PATH_LINK
 rm -f $LOCAL_PATH
