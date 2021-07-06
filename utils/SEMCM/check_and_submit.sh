@@ -17,6 +17,21 @@ do_compile=${tmp2:=true}
 
 jobfile=${tmp3:='job_run_SEM3D'}
 
+BINDIR=./$STD_BDIR
+
+CHECK_INPUT_LOG=$STD_LOGDIR/check_input.log
+
+NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+
+MACHINE_FILE=machinefile.mf
+
+# Make sure standard directories exist
+mkdir -p $STD_ODIR
+mkdir -p $STD_LOGDIR
+
+case $job_type in --inter-active) job_type=-i;esac
+case $job_type in --batch-job) job_type=-b;esac
+
 if [ x$job_type == x-b ]
 then
     if ! test -s $jobfile
@@ -28,13 +43,21 @@ then
     do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
     ACTA_INPUT_EX=$ACTA_HOME/$STD_IDIR/run_ACTA-Py.in.default
     ACTA_INPUT=$STD_IDIR/run_ACTA-Py.in
+
+elif [ x$job_type == x-i ]
+then
+    if [ x$MACHINE == x$MACHINE_SUPERMUC ] && [ x$MACHINE == x$MACHINE_TETHYS_2G ]
+    then
+        echo " ERROR: Cannot run interactive jobs on $MACHINE "
+        echo ''
+        echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+        echo ''
+        exit
+    else
+        MACHINE_FILE=`ask_user_NUM-CHAR " Please give the machine-file specifying the hosts to be used for the run " $MACHINE_FILE`
+    fi
 fi
 
-BINDIR=./bin
-
-CHECK_INPUT_LOG=log-files/check_input.log
-
-NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
 if [ x$MACHINE == x$MACHINE_SUPERMUC ] || [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
@@ -49,13 +72,6 @@ then
 #    fi
 else
     jobname=$(basename `pwd`)
-fi
-
-MACHINE_FILE=
-if [ $MACHINE != $MACHINE_SUPERMUC ]
-then
-    #read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
-    MACHINE_FILE=`ask_user_NUM-CHAR " Please give the machine-file specifying the hosts to be used for the run " `
 fi
 
 source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
@@ -121,10 +137,6 @@ then
         exit
     fi
 fi
-
-mkdir -p OUTPUT_FILES
-
-mkdir -p log-files
 
 
 NCMT=0
@@ -288,9 +300,6 @@ echo ' *** JOB HAS NOT BEEN SUBMITTED! *** '
 exit
 fi
 
-case $job_type in --inter-active) job_type=-i;esac
-case $job_type in --batch-job) job_type=-b;esac
-
 
 
 if $do_config
@@ -304,13 +313,16 @@ then
 
     if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == x.true. ]
     then
-      ASDF_conf="--with-asdf ASDF_LIBS="$ASDF_LIBS" "$HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS"
+      #ASDF_conf="--with-asdf ASDF_LIBS='$ASDF_LIBS $HDF5_LDFLAGS' FCFLAGS=$HDF5_FCFLAGS"
+      export ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" # Do this to avoid problems in configure with second variable
+      ASDF_conf="--with-asdf FCFLAGS="$HDF5_FCFLAGS
       #ASDF_conf="--with-asdf ASDF_LIBS="$ASDF_LIBS" ASDF_FCFLAGS=$HDF5_FCFLAGS"
-      echo $ASDF_conf
+      #echo $ASDF_conf
     else
       ASDF_conf=""
     fi
 
+      echo ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf
       ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf
 
 fi
@@ -409,7 +421,7 @@ then
     rm -Rf fort.42
 else
     $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
-  rm -Rf fort.42
+    rm -Rf fort.42
 fi
 
 nproc_check_input=`grep 'MPI processes' $CHECK_INPUT_LOG | awk '{print $3}'`
@@ -481,19 +493,22 @@ case $job_type in
     exit
   fi
 
-  mod=`awk 'BEGIN {print '$nproc_batch'%'$num_nodes'}'`
-  if [ $mod -ne 0 ]
+  if [ $MACHINE = $MACHINE_SUPERMUC ] || [ $MACHINE = $MACHINE_TETHYS_2G ]
   then
-    nproc_max_num_nodes=`awk 'BEGIN {print '$num_nodes'*'$CORES_PER_NODE'}'`
-    diff_nproc=`awk 'BEGIN {print '$nproc_max_num_nodes'-'$nproc_batch'}'`
-    if [ $diff_nproc -ge $CORES_PER_NODE ]
+    mod=`awk 'BEGIN {print '$nproc_batch'%'$num_nodes'}'`
+    if [ $mod -ne 0 ]
     then
-            echo ''
-            echo ' Number of nodes requested in job_SEM_'$job' is too large for required number of processes'
-            echo ''
-            echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
-            echo ''
-            exit
+      nproc_max_num_nodes=`awk 'BEGIN {print '$num_nodes'*'$CORES_PER_NODE'}'`
+      diff_nproc=`awk 'BEGIN {print '$nproc_max_num_nodes'-'$nproc_batch'}'`
+      if [ $diff_nproc -ge $CORES_PER_NODE ]
+      then
+              echo ''
+              echo ' Number of nodes requested in job_SEM_'$job' is too large for required number of processes'
+              echo ''
+              echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+              echo ''
+              exit
+      fi
     fi
   fi
 
