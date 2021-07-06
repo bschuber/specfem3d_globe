@@ -41,11 +41,11 @@ SETUP_DIR=$cur_dir
 if (! test -d $SETUP_DIR/$dir )
 then
     #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src_COMMON/ $SEM_HOME/src/`
-    if [ `cd $SEM_HOME/src; git status -s -uno . | wc -l` -ne 0 ] || [ `cd $SEMCM_HOME/src_COMMON; git status -s -uno . | wc -l` -ne 0 ]
+    if [ `cd $SEM_HOME/src; git status -s -uno . | wc -l` -ne 0 ] || [ `cd $SEMCM_SRC; git status -s -uno . | wc -l` -ne 0 ]
     then
 
         echo ' '
-        echo " Local modifications exist in \$SEM_HOME/src or \$SEMCM_HOME/src_COMMON that are not yet committed!"
+        echo " Local modifications exist in \$SEM_HOME/src or \$SEMCM_SRC that are not yet committed!"
         TEXT=" Continue anyway? "
         USE_unclean_git=`ask_user_LOGICAL "$TEXT" $USE_unclean_git `
 
@@ -84,7 +84,7 @@ else
     if $update_src
     then
 
-        #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src_COMMON/ $SEM_HOME/src/`
+        #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src/ $SEM_HOME/src/`
         if [ `cd $SEMCM_HOME; git status -s -uno | wc -l` -ne 0 ]
         then
 
