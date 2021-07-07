@@ -106,8 +106,8 @@ then
     echo '# Job Name and Files (also -J|--job-name)'                                >> $JOBFILE
     echo "#SBATCH --job-name=$jobname"                                              >> $JOBFILE
     echo '# Output and error (also --output, --error):'                             >> $JOBFILE
-    echo '#SBATCH -o log-files/%x.%j.out'                                           >> $JOBFILE
-    echo '#SBATCH -e log-files/%x.%j.err'                                           >> $JOBFILE
+    echo "#SBATCH -o $STD_LOGDIR/%x.%j.out"                                         >> $JOBFILE
+    echo "#SBATCH -e $STD_LOGDIR/%x.%j.err"                                         >> $JOBFILE
     echo '# Initial working directory (also --chdir):'                              >> $JOBFILE
     echo '#SBATCH -D ./'                                                            >> $JOBFILE
     echo '# Notification and type'                                                  >> $JOBFILE
@@ -180,8 +180,8 @@ then
     echo '# Job Name and Files (also -J|--job-name)'                                >> $JOBFILE
     echo "#SBATCH --job-name=$jobname"                                              >> $JOBFILE
     echo '# Output and error (also --output, --error):'                             >> $JOBFILE
-    echo '#SBATCH -o log-files/%x.%j.out'                                           >> $JOBFILE
-    echo '#SBATCH -e log-files/%x.%j.err'                                           >> $JOBFILE
+    echo "#SBATCH -o $STD_LOGDIR/%x.%j.out"                                         >> $JOBFILE
+    echo "#SBATCH -e $STD_LOGDIR/%x.%j.err"                                         >> $JOBFILE
     echo '# Initial working directory (also --chdir):'                              >> $JOBFILE
     echo '#SBATCH -D ./'                                                            >> $JOBFILE
     echo '# Notification and type'                                                  >> $JOBFILE
