@@ -36,7 +36,7 @@ CHECK_INPUT_LOG=log-files/check_input.log
 
 NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
-if [ x$MACHINE == x$MACHINE_SUPERMUC ]
+if [ x$MACHINE == x$MACHINE_SUPERMUC ] || [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
     #jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
     jobname=`grep -m 1 'SBATCH --job-name' $jobfile | sed -s s/.*=// `
@@ -313,7 +313,7 @@ then
 
 fi
 
-if [ $MACHINE == $MACHINE_SUPERMUC ]
+if [ $MACHINE == $MACHINE_SUPERMUC ] || [ $MACHINE == $MACHINE_TETHYS_2G ]
 then
     #if [ $MPI_VERSION == IBM ]
     #then
@@ -323,7 +323,6 @@ then
         ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 1000'
     fi
 fi
-
 
 this_path=(`pwd`)
 if $do_compile
@@ -401,7 +400,7 @@ else # do_compile == false
 
 fi
 
-if [ $MACHINE == $MACHINE_SUPERMUC ]
+if [ $MACHINE == $MACHINE_SUPERMUC ] || [ $MACHINE == $MACHINE_TETHYS_2G ]
 then
     #poe $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
     $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
@@ -462,7 +461,7 @@ case $job_type in
 ;;
 -b|--batch-job)
 
-  if [ $MACHINE = $MACHINE_SUPERMUC ]
+  if [ $MACHINE = $MACHINE_SUPERMUC ] || [ $MACHINE = $MACHINE_TETHYS_2G ]
   then
           nproc_batch=(`grep -m 1 'SBATCH --ntasks' $jobfile | sed -s s/.*=// `)
           num_nodes=(`grep -m 1 'SBATCH --nodes' $jobfile | sed -s s/.*=// `)
@@ -496,7 +495,7 @@ case $job_type in
     fi
   fi
 
-  if [ $MACHINE == $MACHINE_SUPERMUC ] || [ $MACHINE == $MACHINE_TETHYS ]
+  if [ $MACHINE == $MACHINE_SUPERMUC ] || [ $MACHINE == $MACHINE_TETHYS_2G ]
   then
     submit_cmd=sbatch #llsubmit
   else

@@ -31,10 +31,17 @@ SEM3D_TARGETS = \
 	$E/xcheck_input \
 	$(EMPTY_MACRO)
 
+ifeq ($(MCM),yes)
 SEM3D_OBJECTS = \
   $O/model_MCM_SEM3D.SEM3D.o \
   $O/check_input.SEM3D.o \
   $(EMPTY_MACRO)
+
+else 
+SEM3D_OBJECTS = \
+  $O/check_input.SEM3D.o \
+  $(EMPTY_MACRO)
+endif
 
 # These files come from the shared directory
 SEM3D_MESHFEM3D_OBJECTS = \

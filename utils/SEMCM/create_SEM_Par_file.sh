@@ -7,7 +7,7 @@ stat=1
 type=$2
 
 case $2 in '')
-type=-s  # default
+type=s  # default
 ;;
 esac
 
@@ -45,7 +45,7 @@ echo "            *** CREATE SEM Par_file!  ***         "
 #         ;;
 #esac
 
-if [ $type == -d ]
+if [ $type == d ]
 then
 
 echo ""
@@ -54,7 +54,7 @@ echo "*** Using default values ***"
 # do nothing -> defaults are taken
 
 
-elif [ $type == -s ]
+elif [ $type == s ]
 then
 echo ""
 echo "*** Short version ***"
@@ -119,7 +119,7 @@ sed -i -f tmp.sed $Pfile
 rm tmp.sed
 
 
-if [ $type == -e ]
+if [ $type == e ]
 then
 
   echo ""

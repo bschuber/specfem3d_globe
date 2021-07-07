@@ -22,7 +22,7 @@ USE_MCM=true
 jobfile='job_run_SEM3D'
 job='both'
 job_type='-b'
-create_Par_file_type='-s'
+create_Par_file_type='s'
 
 set_hdur=true
 
@@ -214,10 +214,10 @@ esac
 
 
 
-TEXT=" Please specify the create_Par_file_type                          (-d/-e/-s) "
+TEXT=" Please specify the create_Par_file_type ('d'=default / 'e'=extended / 's'=short) "
 create_Par_file_type=`ask_user_NUM-CHAR "$TEXT" $create_Par_file_type `
 
-if [ $create_Par_file_type != "-s" -a $create_Par_file_type != "-d" -a $create_Par_file_type != "-e" ]
+if [ $create_Par_file_type != "s" -a $create_Par_file_type != "d" -a $create_Par_file_type != "e" ]
 then 
    echo "    *** Not a valid input for create_Par_file_type! ***"
    exit

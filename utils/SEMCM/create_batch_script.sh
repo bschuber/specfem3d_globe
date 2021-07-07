@@ -149,8 +149,76 @@ echo ''                                                                         
 echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
 echo ''                                                                         >> $JOBFILE
 
-fi
+# TETHYS-2G
+elif [ $MACHINE == $MACHINE_TETHYS_2G ]
+then	  
+ 
+    mod=`awk 'BEGIN {print '$nproc'%'$CORES_PER_NODE'}'`
+    if [ $mod -eq 0 ]
+    then
+        num_nodes=`awk 'BEGIN {print int('$nproc'/'$CORES_PER_NODE')}'`
+    else
+        num_nodes=`awk 'BEGIN {print int('$nproc'/'$CORES_PER_NODE')+1}'`
+    fi
 
+    # SuperMUC-NG
+    if [ $num_nodes -le 22 ]
+    then
+        if [ $num_nodes -le 2 ]
+        then
+            class='TEST'
+        else
+            class='MID'
+        fi
+    elif [ $num_nodes -le 52 ]
+    then
+        class='BIG'
+    fi
+
+echo "#!/bin/bash"                                                       > $JOBFILE
+
+echo '# Job Name and Files (also -J|--job-name)'                                >> $JOBFILE
+echo "#SBATCH --job-name=$jobname"                                              >> $JOBFILE
+echo '# Output and error (also --output, --error):'                             >> $JOBFILE
+echo '#SBATCH -o log-files/%x.%j.out'                                           >> $JOBFILE
+echo '#SBATCH -e log-files/%x.%j.err'                                           >> $JOBFILE
+echo '# Initial working directory (also --chdir):'                              >> $JOBFILE
+echo '#SBATCH -D ./'                                                            >> $JOBFILE
+echo '# Notification and type'                                                  >> $JOBFILE
+echo '#SBATCH --mail-type=END'                                                  >> $JOBFILE
+echo "#SBATCH --mail-user=$MAIL"                                                >> $JOBFILE
+echo '# Wall clock limit:'                                                      >> $JOBFILE
+echo "#SBATCH --time=`printf %02i $duration`:00:00"                             >> $JOBFILE
+echo '#SBATCH --no-requeue'                                                     >> $JOBFILE
+echo '# Setup of execution environment'                                         >> $JOBFILE
+echo '#SBATCH --export=ALL'                                                     >> $JOBFILE
+echo '#SBATCH --get-user-env'                                                   >> $JOBFILE
+echo "#SBATCH --partition=$class"                                               >> $JOBFILE
+echo '# Number of nodes and MPI tasks per node:'                                >> $JOBFILE
+echo "#SBATCH --nodes=$num_nodes"                                               >> $JOBFILE
+echo "#SBATCH --ntasks=$nproc"                                                  >> $JOBFILE
+echo ''                                                                         >> $JOBFILE
+echo '#constraints are optional'                                                >> $JOBFILE
+echo '#--constraint="scratch&work"'                                             >> $JOBFILE
+echo ''                                                                         >> $JOBFILE
+echo '. /etc/profile '                                                          >> $JOBFILE 
+echo '. /etc/profile.d/modules.sh'                                              >> $JOBFILE
+echo 'source ~/.bashrc'                                                         >> $JOBFILE
+echo ''                                                                         >> $JOBFILE     
+echo "export SEM_TASK=$job"                                                     >> $JOBFILE
+echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
+echo ''                                                                         >> $JOBFILE
+#echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
+echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
+echo 'export NPROC=`grep -m 1 '"'SBATCH --ntasks'"' $0 | sed -s s/.*=// `'      >> $JOBFILE
+echo ''                                                                         >> $JOBFILE
+
+# Debugging
+echo ''                                                                         >> $JOBFILE
+echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
+echo ''    
+
+fi
 
 
 echo ''                                                                         >> $JOBFILE     
