@@ -18,7 +18,7 @@ NCMT=$2
 
 # first check CMT Database if CMTSOLUTION is already available
 
-if [ $database == y ]
+if [ x$database == xy ]
 then
 
 #adirs=`find $CMT_dir  -maxdepth 1 -type d | grep -v '\.svn' | sed -s 's!/$!/.!'`;
@@ -94,7 +94,7 @@ esac
 
 af_counter=0
 
-if [ $cp_all == y ]
+if [ x$cp_all == xy ]
 then
 	for af in ${afiles[@]}
 	do
@@ -118,7 +118,7 @@ then
 fi
 
 
-if [ $copy == y ]
+if [ x$copy == xy ]
 then
 cp $CMT_dir`basename ${afiles[ $CMT_NR ]}` DATA
 
@@ -139,7 +139,7 @@ fi # afiles lt 1
 fi # database
 
 
-if [ $search == y ]
+if [ x$search == xy ]
 then
 
 while [ $finished -ne 0 ]
@@ -225,7 +225,7 @@ echo ''
 
 #url='''http://www.seismology.harvard.edu/cgi-bin/CMT2/form?itype=ymd&yr='$yr'&mo='$mo'&day='$day'&otype='$otype'&oyr='$oyr'&omo='$omo'&oday='$oday'&jyr=1976&jday=1&ojyr=1976&ojday=1&nday='$nd'&lmw='$lmw'&umw='$umw'&lms=0&ums=10&lmb=0&umb=10&llat='$llat'&ulat='$ulat'&llon='$llon'&ulon='$ulon'&lhd='$lhd'&uhd='$uhd'&lts=-9999&uts=9999&lpe1=0&upe1=90&lpe2=0&upe2=90&list=4'''
 
-if [ $MACHINE == SUPERMUC ]
+if [ x$MACHINE == x$MACHINE_SUPERMUC ]
 then
 url='''http://localhost:10444/cgi-bin/globalcmt-cgi-bin/CMT4/form?itype=ymd&yr='$yr'&mo='$mo'&day='$day'&otype='$otype'&oyr='$oyr'&omo='$omo'&oday='$oday'&jyr=1976&jday=1&ojyr=1976&ojday=1&nday='$nd'&lmw='$lmw'&umw='$umw'&lms=0&ums=10&lmb=0&umb=10&llat='$llat'&ulat='$ulat'&llon='$llon'&ulon='$ulon'&lhd='$lhd'&uhd='$uhd'&lts=-9999&uts=9999&lpe1=0&upe1=90&lpe2=0&upe2=90&list=4'''
 else

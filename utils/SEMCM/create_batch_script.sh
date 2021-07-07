@@ -56,7 +56,7 @@ echo ''
 #        case $do_ACTA in '') do_ACTA=$do_ACTA_default; esac
 do_ACTA=`ask_user_NUM-CHAR " Do you wish to run ACTA-Py at the end of the simulation " $do_ACTA_default`
 
-#if [ $do_ACTA == y ]
+#if [ x$do_ACTA == xy ]
 #then
 # ln -sf $ACTA_JOBFILE .
 # ACTA_JF_LOCAL=`basename $ACTA_JOBFILE`
@@ -69,12 +69,12 @@ ACTA_JF_LOCAL=$ACTA_JOBFILE
 nproc2=$nproc
 
 
-if [ $MACHINE == 'TETHYS' ]
+if [ x$MACHINE == x$MACHINE_GEO ]
 then
 
     echo '' > /dev/null
 
-elif [ $MACHINE == 'SUPERMUC' ]
+elif [ x$MACHINE == x$MACHINE_SUPERMUC ]
 then
 
     mod=`awk 'BEGIN {print '$nproc'%'$CORES_PER_NODE'}'`
@@ -101,56 +101,56 @@ then
         class='large'
     fi
 
-echo "#!/bin/bash"                                                       > $JOBFILE
-
-echo '# Job Name and Files (also -J|--job-name)'                                >> $JOBFILE
-echo "#SBATCH --job-name=$jobname"                                              >> $JOBFILE
-echo '# Output and error (also --output, --error):'                             >> $JOBFILE
-echo '#SBATCH -o log-files/%x.%j.out'                                           >> $JOBFILE
-echo '#SBATCH -e log-files/%x.%j.err'                                           >> $JOBFILE
-echo '# Initial working directory (also --chdir):'                              >> $JOBFILE
-echo '#SBATCH -D ./'                                                            >> $JOBFILE
-echo '# Notification and type'                                                  >> $JOBFILE
-echo '#SBATCH --mail-type=END'                                                  >> $JOBFILE
-echo "#SBATCH --mail-user=$MAIL"                                                >> $JOBFILE
-echo '# Wall clock limit:'                                                      >> $JOBFILE
-echo "#SBATCH --time=`printf %02i $duration`:00:00"                             >> $JOBFILE
-echo '#SBATCH --no-requeue'                                                     >> $JOBFILE
-echo '# Setup of execution environment'                                         >> $JOBFILE
-echo '#SBATCH --export=NONE'                                                    >> $JOBFILE
-echo '#SBATCH --get-user-env'                                                   >> $JOBFILE
-echo "#SBATCH --account=$projectID"                                             >> $JOBFILE
-echo "#SBATCH --partition=$class"                                               >> $JOBFILE
-echo '# Number of nodes and MPI tasks per node:'                                >> $JOBFILE
-echo "#SBATCH --nodes=$num_nodes"                                               >> $JOBFILE
-echo "#SBATCH --ntasks=$nproc"                                                  >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-echo '#constraints are optional'                                                >> $JOBFILE
-echo '#--constraint="scratch&work"'                                             >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-echo '#Important'                                                               >> $JOBFILE
-echo 'module load slurm_setup'                                                  >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-echo '. /etc/profile '                                                          >> $JOBFILE 
-echo '. /etc/profile.d/modules.sh'                                              >> $JOBFILE
-echo 'source ~/.bashrc'                                                         >> $JOBFILE
-echo ''                                                                         >> $JOBFILE     
-echo "export SEM_TASK=$job"                                                     >> $JOBFILE
-echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-#echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
-echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
-echo 'export NPROC=`grep -m 1 '"'SBATCH --ntasks'"' $0 | sed -s s/.*=// `'      >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-
-# Debugging
-echo ''                                                                         >> $JOBFILE
-echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
+    echo "#!/bin/bash"                                                               > $JOBFILE
+    
+    echo '# Job Name and Files (also -J|--job-name)'                                >> $JOBFILE
+    echo "#SBATCH --job-name=$jobname"                                              >> $JOBFILE
+    echo '# Output and error (also --output, --error):'                             >> $JOBFILE
+    echo '#SBATCH -o log-files/%x.%j.out'                                           >> $JOBFILE
+    echo '#SBATCH -e log-files/%x.%j.err'                                           >> $JOBFILE
+    echo '# Initial working directory (also --chdir):'                              >> $JOBFILE
+    echo '#SBATCH -D ./'                                                            >> $JOBFILE
+    echo '# Notification and type'                                                  >> $JOBFILE
+    echo '#SBATCH --mail-type=END'                                                  >> $JOBFILE
+    echo "#SBATCH --mail-user=$MAIL"                                                >> $JOBFILE
+    echo '# Wall clock limit:'                                                      >> $JOBFILE
+    echo "#SBATCH --time=`printf %02i $duration`:00:00"                             >> $JOBFILE
+    echo '#SBATCH --no-requeue'                                                     >> $JOBFILE
+    echo '# Setup of execution environment'                                         >> $JOBFILE
+    echo '#SBATCH --export=NONE'                                                    >> $JOBFILE
+    echo '#SBATCH --get-user-env'                                                   >> $JOBFILE
+    echo "#SBATCH --account=$projectID"                                             >> $JOBFILE
+    echo "#SBATCH --partition=$class"                                               >> $JOBFILE
+    echo '# Number of nodes and MPI tasks per node:'                                >> $JOBFILE
+    echo "#SBATCH --nodes=$num_nodes"                                               >> $JOBFILE
+    echo "#SBATCH --ntasks=$nproc"                                                  >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    echo '#constraints are optional'                                                >> $JOBFILE
+    echo '#--constraint="scratch&work"'                                             >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    echo '#Important'                                                               >> $JOBFILE
+    echo 'module load slurm_setup'                                                  >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    echo '. /etc/profile '                                                          >> $JOBFILE 
+    echo '. /etc/profile.d/modules.sh'                                              >> $JOBFILE
+    echo 'source ~/.bashrc'                                                         >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE     
+    echo "export SEM_TASK=$job"                                                     >> $JOBFILE
+    echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    #echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
+    echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
+    echo 'export NPROC=`grep -m 1 '"'SBATCH --ntasks'"' $0 | sed -s s/.*=// `'      >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    
+    # Debugging
+    echo ''                                                                         >> $JOBFILE
+    echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
 
 # TETHYS-2G
-elif [ $MACHINE == $MACHINE_TETHYS_2G ]
+elif [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then	  
  
     mod=`awk 'BEGIN {print '$nproc'%'$CORES_PER_NODE'}'`
@@ -175,59 +175,59 @@ then
         class='BIG'
     fi
 
-echo "#!/bin/bash"                                                       > $JOBFILE
-
-echo '# Job Name and Files (also -J|--job-name)'                                >> $JOBFILE
-echo "#SBATCH --job-name=$jobname"                                              >> $JOBFILE
-echo '# Output and error (also --output, --error):'                             >> $JOBFILE
-echo '#SBATCH -o log-files/%x.%j.out'                                           >> $JOBFILE
-echo '#SBATCH -e log-files/%x.%j.err'                                           >> $JOBFILE
-echo '# Initial working directory (also --chdir):'                              >> $JOBFILE
-echo '#SBATCH -D ./'                                                            >> $JOBFILE
-echo '# Notification and type'                                                  >> $JOBFILE
-echo '#SBATCH --mail-type=END'                                                  >> $JOBFILE
-echo "#SBATCH --mail-user=$MAIL"                                                >> $JOBFILE
-echo '# Wall clock limit:'                                                      >> $JOBFILE
-echo "#SBATCH --time=`printf %02i $duration`:00:00"                             >> $JOBFILE
-echo '#SBATCH --no-requeue'                                                     >> $JOBFILE
-echo '# Setup of execution environment'                                         >> $JOBFILE
-echo '#SBATCH --export=ALL'                                                     >> $JOBFILE
-echo '#SBATCH --get-user-env'                                                   >> $JOBFILE
-echo "#SBATCH --partition=$class"                                               >> $JOBFILE
-echo '# Number of nodes and MPI tasks per node:'                                >> $JOBFILE
-echo "#SBATCH --nodes=$num_nodes"                                               >> $JOBFILE
-echo "#SBATCH --ntasks=$nproc"                                                  >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-echo '#constraints are optional'                                                >> $JOBFILE
-echo '#--constraint="scratch&work"'                                             >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-echo '. /etc/profile '                                                          >> $JOBFILE 
-echo '. /etc/profile.d/modules.sh'                                              >> $JOBFILE
-echo 'source ~/.bashrc'                                                         >> $JOBFILE
-echo ''                                                                         >> $JOBFILE     
-echo "export SEM_TASK=$job"                                                     >> $JOBFILE
-echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-#echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
-echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
-echo 'export NPROC=`grep -m 1 '"'SBATCH --ntasks'"' $0 | sed -s s/.*=// `'      >> $JOBFILE
-echo ''                                                                         >> $JOBFILE
-
-# Debugging
-echo ''                                                                         >> $JOBFILE
-echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
-echo ''    
+    echo "#!/bin/bash"                                                               > $JOBFILE
+    
+    echo '# Job Name and Files (also -J|--job-name)'                                >> $JOBFILE
+    echo "#SBATCH --job-name=$jobname"                                              >> $JOBFILE
+    echo '# Output and error (also --output, --error):'                             >> $JOBFILE
+    echo '#SBATCH -o log-files/%x.%j.out'                                           >> $JOBFILE
+    echo '#SBATCH -e log-files/%x.%j.err'                                           >> $JOBFILE
+    echo '# Initial working directory (also --chdir):'                              >> $JOBFILE
+    echo '#SBATCH -D ./'                                                            >> $JOBFILE
+    echo '# Notification and type'                                                  >> $JOBFILE
+    echo '#SBATCH --mail-type=END'                                                  >> $JOBFILE
+    echo "#SBATCH --mail-user=$MAIL"                                                >> $JOBFILE
+    echo '# Wall clock limit:'                                                      >> $JOBFILE
+    echo "#SBATCH --time=`printf %02i $duration`:00:00"                             >> $JOBFILE
+    echo '#SBATCH --no-requeue'                                                     >> $JOBFILE
+    echo '# Setup of execution environment'                                         >> $JOBFILE
+    echo '#SBATCH --export=ALL'                                                     >> $JOBFILE
+    echo '#SBATCH --get-user-env'                                                   >> $JOBFILE
+    echo "#SBATCH --partition=$class"                                               >> $JOBFILE
+    echo '# Number of nodes and MPI tasks per node:'                                >> $JOBFILE
+    echo "#SBATCH --nodes=$num_nodes"                                               >> $JOBFILE
+    echo "#SBATCH --ntasks=$nproc"                                                  >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    echo '#constraints are optional'                                                >> $JOBFILE
+    echo '#--constraint="scratch&work"'                                             >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    echo '. /etc/profile '                                                          >> $JOBFILE 
+    echo '. /etc/profile.d/modules.sh'                                              >> $JOBFILE
+    echo 'source ~/.bashrc'                                                         >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE     
+    echo "export SEM_TASK=$job"                                                     >> $JOBFILE
+    echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    #echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
+    echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
+    echo 'export NPROC=`grep -m 1 '"'SBATCH --ntasks'"' $0 | sed -s s/.*=// `'      >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
+    
+    # Debugging
+    echo ''                                                                         >> $JOBFILE
+    echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
+    echo ''    
 
 fi
 
 
-echo ''                                                                         >> $JOBFILE     
-echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                          >> $JOBFILE
-echo ''                                                                         >> $JOBFILE     
-echo 'if [ $DO_ACTA == y ] '                                                    >> $JOBFILE
-echo 'then'                                                                     >> $JOBFILE
-echo "    source $ACTA_JF_LOCAL \$NPROC"                                        >> $JOBFILE
-echo 'fi'                                                                       >> $JOBFILE
+echo ''                                                                             >> $JOBFILE     
+echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                              >> $JOBFILE
+echo ''                                                                             >> $JOBFILE     
+echo 'if [ x$DO_ACTA == xy ] '                                                      >> $JOBFILE
+echo 'then'                                                                         >> $JOBFILE
+echo "    source $ACTA_JF_LOCAL \$NPROC"                                            >> $JOBFILE
+echo 'fi'                                                                           >> $JOBFILE
 
 
 echo ''

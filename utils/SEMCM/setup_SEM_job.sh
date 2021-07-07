@@ -217,7 +217,7 @@ esac
 TEXT=" Please specify the create_Par_file_type ('d'=default / 'e'=extended / 's'=short) "
 create_Par_file_type=`ask_user_NUM-CHAR "$TEXT" $create_Par_file_type `
 
-if [ $create_Par_file_type != "s" -a $create_Par_file_type != "d" -a $create_Par_file_type != "e" ]
+if [ x$create_Par_file_type != x"s" -a x$create_Par_file_type != x"d" -a x$create_Par_file_type != x"e" ]
 then 
    echo "    *** Not a valid input for create_Par_file_type! ***"
    exit
@@ -232,7 +232,6 @@ if [ $? -ne 0 ]; then exit; fi
 add_event=true #'y'
 NCMT=1
 
-#while [ $add_event == 'y' ]
 while $add_event
 do
 
@@ -268,30 +267,12 @@ $SEM_HOME/utils/SEMCM/get_STATIONS.sh $dir
 CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
 
 ## The checking for LOCAL_PATH is now done in check_and_submit.sh
-#LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
-#LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$dir 
-#
-#test -d $LOCAL_PATH_LINK
-#if [ $? != 0 ]; then mkdir $LOCAL_PATH_LINK; fi
-#ln -sf $LOCAL_PATH_LINK $LOCAL_PATH
 
 ## The checking for OUTPUT_FILES_seismograms* is now done in check_and_submit.sh
-# from now on, we will store the seismograms always locally in OUTPUT_FILES
-# to prevent loosing the results on temporary file systems with watermark deletion 
-#test -d OUTPUT_FILES/seismograms_$CMTSOLUTION
-#if [ $? != 0 ]; then mkdir -p OUTPUT_FILES/seismograms_$CMTSOLUTION; fi
-#
-#ln -sf seismograms_$CMTSOLUTION OUTPUT_FILES/seismograms
 
 case $job_type in
         -b|--batch-job)
-        #NCHUNKS=(`grep NCHUNKS $I_DIR/Par_file`)
-        #np=(`grep NPROC_XI $I_DIR/Par_file`)
-        #nproc=$[${np[2]}*${np[2]}*${NCHUNKS[2]}]
-	# Now conform with calculation in create_batch_script.sh
-	#nproc=`awk '/^NCHUNKS/ || /^NPROC/ {print $3}' DATA/Par_file |
-	#	awk 'BEGIN {tmp=1}; {tmp=tmp*$1}; END {print tmp}'`
-	nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+	      nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
         $SEM_HOME/utils/SEMCM/create_batch_script.sh $jobfile $dir_name $nproc $job # NCMT>1 multiple source in one run
         ;;

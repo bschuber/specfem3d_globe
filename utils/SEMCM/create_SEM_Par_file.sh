@@ -38,7 +38,7 @@ echo "            *** CREATE SEM Par_file!  ***         "
 #         ;;
 #esac
 
-if [ $type == d ]
+if [ x$type == xd ]
 then
 
 echo ""
@@ -47,7 +47,7 @@ echo "*** Using default values ***"
 # do nothing -> defaults are taken
 
 
-elif [ $type == s ]
+elif [ x$type == xs ]
 then
 echo ""
 echo "*** Short version ***"
@@ -122,7 +122,7 @@ sed -i -f tmp.sed $Pfile
 rm tmp.sed
 
 
-if [ $type == e ]
+if [ x$type == xe ]
 then
 
   echo ""
