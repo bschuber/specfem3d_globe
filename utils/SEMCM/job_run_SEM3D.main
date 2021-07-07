@@ -53,7 +53,7 @@ source $SEMCM_SETUP/setup_ASDF.sh
 
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
-  $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> log-files/SEM_${jobname}_mesher.log
+  $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log
   MESHER_SUCCESS=$?
 
   if [ $MESHER_SUCCESS -ne 0 ]
@@ -93,7 +93,7 @@ then
 		        done
             fi
 
-		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> log-files/SEM_${jobname}_${EV_NAME}_solver.log
+		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> $STD_LOGDIR/SEM_${jobname}_${EV_NAME}_solver.log
 
 		if [ $? -eq 0 ]
 		then
