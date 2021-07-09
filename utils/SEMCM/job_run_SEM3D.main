@@ -1,6 +1,5 @@
 #!/bin/bash
 
-. /etc/profile 
 . /etc/profile.d/modules.sh
 
 #source ~/.bashrc
@@ -21,35 +20,6 @@ source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
 
 source $SEMCM_SETUP/setup_ASDF.sh
 
-
-#if [ $SEM_TASK == mesher ]
-#then
-#	if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" ; 
-#	then
-#		COMPILER_USED=INTEL
-#	else
-#		COMPILER_USED=IBM
-#	fi
-#elif [ $SEM_TASK == both ] || [ $SEM_TASK == solver ]
-#then
-#	if test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 
-#	then
-#		COMPILER_USED=INTEL
-#	else
-#		COMPILER_USED=IBM
-#	fi
-#fi
-#
-#if [ $MPI_VERSION != $COMPILER_USED ]
-#then
-#  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC #> /dev/stderr
-#  module list
-#  exit 70
-#  #make clean
-#  #make $SEM_MESHER $SEM_SOLVER
-##else
-##  echo "Compiler and MPI version used: $COMPILER_USED"
-#fi
 
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
@@ -77,19 +47,19 @@ then
 		cd DATA
 		rm -f CMTSOLUTION
 		ln -s `basename $i` CMTSOLUTION
-		cd -
+		cd - > /dev/null
 
         EV_NAME=`grep 'event name' $i | awk '{print $3}'`
 
             if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
             then
-		        rm -f OUTPUT_FILES/seismograms
-		        mkdir -p OUTPUT_FILES/seismograms_$EV_NAME
-		        ln -sv seismograms_$EV_NAME OUTPUT_FILES/seismograms
+		        rm -f $STD_ODIR/seismograms
+		        mkdir -p $STD_ODIR/seismograms_$EV_NAME
+		        ln -sv seismograms_$EV_NAME $STD_ODIR/seismograms
 
 		        for ((j=0;j<$NPROC;j++))
 		        do
-			        mkdir -p OUTPUT_FILES/seismograms_$EV_NAME/proc_`printf %06i $j`
+			        mkdir -p $STD_ODIR/seismograms_$EV_NAME/proc_`printf %06i $j`
 		        done
             fi
 
@@ -99,17 +69,20 @@ then
 		then
 			#mv $i DATA/finished_`basename $i`
 			ln -sf `basename $i` ${i}_finished_SEM3D
-			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_$EV_NAME
+			mv $STD_ODIR/output_solver.txt $STD_ODIR/output_solver.txt_$EV_NAME
             if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
-                mv OUTPUT_FILES/synthetic.h5 OUTPUT_FILES/synthetic.h5_$EV_NAME
+                mv $STD_ODIR/synthetic.h5 $STD_ODIR/synthetic.h5_$EV_NAME
             fi
-            rm OUTPUT_FILES/timestamp_forward*
+            rm $STD_ODIR/timestamp_forward*
 		else
-			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_`printf %02i $k`_crashed
+			mv $STD_ODIR/output_solver.txt $STD_ODIR/output_solver.txt_`printf %02i $k`_crashed
             if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
-                mv OUTPUT_FILES/synthetic.h5 OUTPUT_FILES/synthetic.h5_${EV_NAME}_crashed
+              if test -f $STD_ODIR/synthetic.h5
+              then
+                mv $STD_ODIR/synthetic.h5 $STD_ODIR/synthetic.h5_${EV_NAME}_crashed
+              fi
             fi
 		fi
 	done

@@ -144,10 +144,10 @@ then
     echo 'export NPROC=`grep -m 1 '"'SBATCH --ntasks'"' $0 | sed -s s/.*=// `'      >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
     
-    # Debugging
-    echo ''                                                                         >> $JOBFILE
-    echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
-    echo ''                                                                         >> $JOBFILE
+#    # Debugging
+#    echo ''                                                                         >> $JOBFILE
+#    echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
+#    echo ''                                                                         >> $JOBFILE
 
 # TETHYS-2G
 elif [ x$MACHINE == x$MACHINE_TETHYS_2G ]
