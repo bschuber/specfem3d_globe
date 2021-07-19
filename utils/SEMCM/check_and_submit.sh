@@ -309,7 +309,7 @@ then
     #if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL` == xMCM ]
     if [ x$MODEL == xMCM ]
     then
-        MCM_conf="--with-mcm MCM_LIBS=$MCMLIB MCM_FCFLAGS=-I$MCMINC"
+        MCM_conf="--with-mcm MCM_LIBS=$MCMLIB MCM_FCFLAGS=$MCMINC"
     else
         MCM_conf=""
     fi
