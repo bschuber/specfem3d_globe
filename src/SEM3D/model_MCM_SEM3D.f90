@@ -2,7 +2,7 @@
 subroutine set_model_MCM_params_SEM3D()
 
   use constants, only: & 
-    IMAIN, MAX_STRING_LEN, REFERENCE_MODEL_MCM, THREE_D_MODEL_MCM
+    IMAIN, MAX_STRING_LEN, GRAV, REFERENCE_MODEL_MCM, THREE_D_MODEL_MCM
 
   use shared_input_parameters, only: &
   !  SAVE_MESH_FILES
@@ -103,9 +103,9 @@ end subroutine set_model_MCM_params_SEM3D
 !-------------------------------------------------------------------------------------------------------
 subroutine model_MCM_mantle_SEM3D(MODEL_3D_MANTLE_PERTUBATIONS,r_used,x,y,z,vs,vp,rho,Qkappa,Qmu)
 
-  use constants
+  use constants, only: ZERO, PI, GRAV
 
-  use shared_compute_parameters, only: R_EARTH, RHOAV, GRAV
+  use shared_compute_parameters, only: R_EARTH, RHOAV
 
   implicit none
 
