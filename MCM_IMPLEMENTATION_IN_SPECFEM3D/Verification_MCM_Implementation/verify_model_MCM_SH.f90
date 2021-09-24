@@ -1,1 +1,0 @@
-verify_model_MCM_SH.f90_serial
