@@ -20,7 +20,7 @@ duration_default=48 # default
 
 BINDIR=./bin
 
-MAIL=$SEM_MAIL #bernhard.schuberth@geophysik.uni-muenchen.de
+MAIL=$SEM_MAIL
 
 if ! test -n $MAIL
 then
@@ -218,8 +218,15 @@ then
     echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
     echo ''    
 
-fi
 
+
+    echo ''                                                                         >> $JOBFILE
+    echo 'mkdir -p $SEM_RUNS/$jobname'                                              >> $JOBFILE
+    echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} \'         >> $JOBFILE
+    echo '"mkdir -p /DATA/${USER}/tmp_job && \'                                     >> $JOBFILE
+    echo 'mkdir -p /DATA/${USER}/tmp_job/OUTPUT_FILES "'                            >> $JOBFILE
+
+fi
 
 echo ''                                                                             >> $JOBFILE     
 echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                              >> $JOBFILE
@@ -228,6 +235,15 @@ echo 'if [ x$DO_ACTA == xy ] '                                                  
 echo 'then'                                                                         >> $JOBFILE
 echo "    source $ACTA_JF_LOCAL \$NPROC"                                            >> $JOBFILE
 echo 'fi'                                                                           >> $JOBFILE
+
+
+if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
+then
+   echo ''                                                                          >> $JOBFILE
+   echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} "cp -r \'   >> $JOBFILE
+   echo '/DATA/${USER}/tmp_job/OUTPUT_FILES/* $SEM_RUNS/$jobname/OUTPUT_FILES/ && \' >> $JOBFILE
+   echo 'rm -rf /DATA/${USER}/tmp_job "'                                            >> $JOBFILE
+fi
 
 
 echo ''

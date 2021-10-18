@@ -326,7 +326,14 @@ then
     fi
 
       echo ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf
+     
+ 
+    if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
+    then
+      ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf LOCAL_PATH_IS_ALSO_GLOBAL=false
+    else   
       ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf
+    fi   
 
 fi
 
