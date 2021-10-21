@@ -97,12 +97,16 @@ echo ""
   RECORD_LENGTH_IN_MINUTES=`printf $RECORD_LENGTH_IN_MINUTES'.d0'`
 
   #DEFAULT=$LOCAL_PATH
+  if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
+  then	
+      LOCAL_PATH=$SEM_LOCAL_PATH
+  fi
   #read -p " Use LOCAL_PATH=$LOCAL_PATH?                             [y] " flag
   flag=`ask_user_LOGICAL " Use LOCAL_PATH=$LOCAL_PATH? " true`
         if ! $flag
         then
             LOCAL_PATH=`ask_user_NUM-CHAR " Give LOCAL_PATH! " `
-        fi
+	fi
 
 fi
 
