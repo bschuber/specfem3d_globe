@@ -98,10 +98,12 @@ echo ""
 
   #DEFAULT=$LOCAL_PATH
   #read -p " Use LOCAL_PATH=$LOCAL_PATH?                             [y] " flag
-  flag=`ask_user_LOGICAL " Use LOCAL_PATH=$LOCAL_PATH? " true`
+  flag=`ask_user_LOGICAL " Use LOCAL_PATH=$SEM_LOCAL_PATH? " true`
         if ! $flag
         then
             LOCAL_PATH=`ask_user_NUM-CHAR " Give LOCAL_PATH! " `
+        else 
+            LOCAL_PATH=$SEM_LOCAL_PATH
         fi
 
 fi

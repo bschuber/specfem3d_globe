@@ -216,6 +216,7 @@ then
     # Debugging
     echo ''                                                                         >> $JOBFILE
     echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
+    echo ' echo "LOCAL_PATH = ${SEM_LOCAL_PATH}"'                                   >> $JOBFILE
     echo ''    
 
 
@@ -223,8 +224,8 @@ then
     echo ''                                                                         >> $JOBFILE
     echo 'mkdir -p $SEM_RUNS/$jobname'                                              >> $JOBFILE
     echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} \'         >> $JOBFILE
-    echo '"mkdir -p /DATA/${USER}/tmp_job && \'                                     >> $JOBFILE
-    echo 'mkdir -p /DATA/${USER}/tmp_job/OUTPUT_FILES "'                            >> $JOBFILE
+    echo '"mkdir -p ${SEM_LOCAL_PATH} && \'                                         >> $JOBFILE
+    echo 'mkdir -p ${SEM_LOCAL_PATH}/OUTPUT_FILES "'                                >> $JOBFILE
 
 fi
 
@@ -241,8 +242,8 @@ if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
    echo ''                                                                          >> $JOBFILE
    echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} "cp -r \'   >> $JOBFILE
-   echo '/DATA/${USER}/tmp_job/OUTPUT_FILES/* $SEM_RUNS/$jobname/OUTPUT_FILES/ && \' >> $JOBFILE
-   echo 'rm -rf /DATA/${USER}/tmp_job "'                                            >> $JOBFILE
+   echo '${SEM_LOCAL_PATH}/OUTPUT_FILES/* ./OUTPUT_FILES/ && \'                     >> $JOBFILE
+   echo 'rm -rf ${SEM_LOCAL_PATH} "'                                                >> $JOBFILE
 fi
 
 

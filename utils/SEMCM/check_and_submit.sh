@@ -103,18 +103,21 @@ export stat=0
 
 
 LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
-if ! [ $SEM_LOCAL_PATH ]
+
+if [ ! x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
-    export SEM_LOCAL_PATH=`ask_user_NUM-CHAR " Please specify the path where to store the files from the mesher! " $SEM_LOCAL_PATH`
+    if ! [ $SEM_LOCAL_PATH ]
+    then
+        export SEM_LOCAL_PATH=`ask_user_NUM-CHAR " Please specify the path where to store the files from the mesher! " $SEM_LOCAL_PATH`
+     fi
+
+     LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
+     echo " Files for the mesher saved at: LOCAL_PATH_LINK= $LOCAL_PATH_LINK "
+
+     mkdir -p $LOCAL_PATH_LINK
+     rm -f $LOCAL_PATH
+     ln -s $LOCAL_PATH_LINK $LOCAL_PATH
 fi
-
-LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
-echo " Files for the mesher saved at: LOCAL_PATH_LINK= $LOCAL_PATH_LINK "
-
-
-mkdir -p $LOCAL_PATH_LINK
-rm -f $LOCAL_PATH
-ln -s $LOCAL_PATH_LINK $LOCAL_PATH
 
 MODEL=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
 
@@ -353,11 +356,16 @@ if $do_compile
 then 
 
   # Test whether we need the MCM library and whether it exists. 
-  if [ x$MODEL == xMCM ] && ! test -s $MCMLIB
+  if [ x$MODEL == xMCM ]
   then
     cd $SEMCM_SRC
     echo ''
-    echo '# MCM library does not yet exist -> we need to compile it...'
+    if ! test -s $MCMLIB
+    then 
+        echo '# MCM library does not yet exist -> we need to compile it...' 
+    fi
+    echo "# Compile '$MCMLIB' ..."
+    make realclean 
     make shlib
     echo ''
     cd - > /dev/null
