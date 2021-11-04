@@ -453,7 +453,7 @@
 !!-----------------------------------------------------------
 
 ! keeps track of everything
-  logical, parameter :: ASDF_OUTPUT_PROVENANCE = .false.
+  logical, parameter :: ASDF_OUTPUT_PROVENANCE = .true.
 
 ! ASDF string lengths
   integer, parameter :: ASDF_MAX_STRING_LENGTH = 1024
