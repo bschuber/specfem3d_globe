@@ -188,8 +188,8 @@
 
   use asdf_data, only: asdf_container
 
-  use iso_c_binding, only: C_NULL_CHAR,c_ptr
-!  use iso_Fortran_env
+  use iso_c_binding, only: C_NULL_CHAR, c_ptr, c_f_pointer
+  use iso_Fortran_env
 
   use specfem_par, only: seismo_current,seismo_offset,DT,NSTEP,nrec_local, &
     event_name_SAC,OUTPUT_FILES,WRITE_SEISMOGRAMS_BY_MAIN
@@ -496,7 +496,7 @@
 
           ! allocates memory block for stationXML info
           !stationxml_length = 1423 + len(trim(station_names_gather(j,k))) + len(trim(network_names_gather(j,k))) ! BS BS old version
-          stationxml_length = len_trim(stationxml) + 1  ! plus one for the additional null character
+          stationxml_length = len_trim(stationxml)  ! "plus one for the additional null character" REMOVED; RFRF
           call ASDF_define_station_xml_f(station_grp, stationxml_length, stationxml_grp)
 
           ! writes stationXML
