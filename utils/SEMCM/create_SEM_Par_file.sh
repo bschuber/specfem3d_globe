@@ -108,6 +108,13 @@ echo ""
             LOCAL_PATH=`ask_user_NUM-CHAR " Give LOCAL_PATH! " `
 	fi
 
+  # for embarrassingly parallel runs in case of differnt source	
+  NUMBER_OF_SIMULTANEOUS_RUNS=`ask_user_NUM-CHAR " Number of simultaneous runs when using >1 earthquakes ()? " 1`
+  if [ "$NUMBER_OF_SIMULTANEOUS_RUNS" -gt 1  ]
+  then 
+	  BROADCAST_SAME_MESH_AND_MODEL=".true."
+  fi
+
 fi
 
 

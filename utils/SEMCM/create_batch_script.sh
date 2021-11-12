@@ -66,8 +66,9 @@ do_ACTA=`ask_user_NUM-CHAR " Do you wish to run ACTA-Py at the end of the simula
 ACTA_JF_LOCAL=$ACTA_JOBFILE
 
 
-nproc2=$nproc
-
+nproc2="$nproc"
+NUMBER_SIM_RUNS=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
+nproc=$(( "$nproc"*"$NUMBER_SIM_RUNS" ))
 
 if [ x$MACHINE == x$MACHINE_GEO ]
 then
@@ -230,11 +231,24 @@ then
 fi
 
 echo ''                                                                             >> $JOBFILE     
-echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                              >> $JOBFILE
+if [ "$NUMBER_SIM_RUNS" = 1 ]
+then 
+    echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                          >> $JOBFILE
+elif [ "$NUMBER_SIM_RUNS" -gt 1 ]
+then
+    echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D_simultaneous.main'             >> $JOBFILE	
+else
+    echo "NUMBER_OF_SIMULTANEOUS_RUNS not recognized"                              
+    exit 12 
+fi
 echo ''                                                                             >> $JOBFILE     
+
 echo 'if [ x$DO_ACTA == xy ] '                                                      >> $JOBFILE
 echo 'then'                                                                         >> $JOBFILE
-echo "    source $ACTA_JF_LOCAL \$NPROC"                                            >> $JOBFILE
+echo "    source "${SEMCM_UTILS}/shell_scripts/py37.sh impi""                       >> $JOBFILE
+echo "    PYTHONPATH="${ACTA_HOME}:${PYTHONPATH}""                                  >> $JOBFILE
+echo "    source "${ACTA_JF_LOCAL}" \$NPROC"                                        >> $JOBFILE
+echo "    source "${SEMCM_UTILS}/shell_scripts/py37_quit.sh""                       >> $JOBFILE
 echo 'fi'                                                                           >> $JOBFILE
 
 

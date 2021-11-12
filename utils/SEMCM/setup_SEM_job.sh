@@ -229,21 +229,45 @@ $SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir_name $create_Par_file_type $US
 
 if [ $? -ne 0 ]; then exit; fi
 
+
+# Now add CMTFILES to the DATA directory
 add_event=true #'y'
 NCMT=1
 
-while $add_event
-do
+NUMBER_SIM_RUNS=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS`
+if [ "$NUMBER_SIM_RUNS" -gt 1 ]
+then
+	echo "NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
+	USE_CATALOG=`ask_user_LOGICAL "Do you want to use a .toml-catalog to get CMT files" "true"`
+fi
+
+# for simultaneous runs, we need to take care of 
+if [ "$USE_CATALOG" = "true" ]
+then
+       NUM_CMT_PER_SIMRUN=`ask_user_NUM-CHAR "How many CMT files per simultaneous run" "1"`
+       NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} ))      
+       exit 23
+       "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_toml.sh" "$dir" "$NCMT" 
+
+else
+	while [ "$add_event" = "true" ]
+	do
 
 	#NCMT=$(($NCMT+1)) # now we check how many CMTSOLUTION files do already exist in DATA/
 	$SEM_HOME/utils/SEMCM/get_CMTSOLUTION.sh $dir $NCMT # multiple source in one run
-	NCMT=`ls DATA/CMTSOLUTION* | wc -l`
+	NCMT=$( ls DATA/CMTSOLUTION?* | wc -l )
 
-    TEXT=" Do you want to add another source? "
-    add_event=`ask_user_LOGICAL "$TEXT" true `
+        TEXT=" Do you want to add another source? "
+        add_event=`ask_user_LOGICAL "$TEXT" true `
 
-done
+        if [ $(( ${NCMT} % ${NUMBER_SIM_RUNS} )) != 0 ]
+	then
+		echo "NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS}, please add another CMT file" 
+		add_event=true
+        fi
+        done
 
+fi
 
 TEXT=" Do you want to set the half duration of all sources to 0.0? "
 set_hdur=`ask_user_LOGICAL "$TEXT" $set_hdur `
@@ -262,7 +286,7 @@ then
 
 fi
 
-$SEM_HOME/utils/SEMCM/get_STATIONS.sh $dir
+$SEM_HOME/utils/SEMCM/get_STATIONS.sh "$dir"
 
 CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
 
