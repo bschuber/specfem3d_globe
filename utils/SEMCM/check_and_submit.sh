@@ -101,8 +101,24 @@ fi
 
 export stat=0
 
+NUMBER_SIM_RUNS=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
 
-LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
+# create directories for simultaneous runs if necessary
+if [ "$NUMBER_SIM_RUNS" -gt 1 ] 
+then
+    #echo " Check for runXXXX directories for simultaneous runs..."
+    #echo ''
+    for i in $( seq -f "%04g" 1 ${NUMBER_SIM_RUNS} )
+    do
+        mkdir -p "run${i}"
+        #if [ "$i" == "0001" ]; then cp -av "DATABASES_MPI" "run0001/DATABASES_MPI"; fi
+        mkdir -p "run${i}/DATA"
+        mkdir -p "run${i}/OUTPUT_FILES" 
+    done
+    #echo " runXXXX directories created or exist already "
+fi
+
+LOCAL_PATH=$( grep "LOCAL_PATH" "DATA/Par_file" | sed 's/.*= //' )
 
 if [ ! x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
@@ -111,15 +127,15 @@ then
         export SEM_LOCAL_PATH=`ask_user_NUM-CHAR " Please specify the path where to store the files from the mesher! " $SEM_LOCAL_PATH`
      fi
 
-     LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
+     LOCAL_PATH_LINK="${SEM_LOCAL_PATH}/${jobname}"
      echo " Files for the mesher saved at: LOCAL_PATH_LINK= $LOCAL_PATH_LINK "
 
-     mkdir -p $LOCAL_PATH_LINK
-     rm -f $LOCAL_PATH
-     ln -s $LOCAL_PATH_LINK $LOCAL_PATH
+     mkdir -p "$LOCAL_PATH_LINK"
+     rm -f "$LOCAL_PATH"
+     ln -s "$LOCAL_PATH_LINK" "$LOCAL_PATH"
 fi
 
-MODEL=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
+MODEL=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh MODEL )
 
 if [ x${MODEL:0:3} == xMCM ]
 then
@@ -500,10 +516,10 @@ case $job_type in
           nproc_batch=(`grep -m 1 'SBATCH --ntasks' $jobfile | sed -s s/.*=// `)
           num_nodes=(`grep -m 1 'SBATCH --nodes' $jobfile | sed -s s/.*=// `)
   else
-    nproc_batch=(`grep $MPIRUN_NPROC $jobfile`)
+    nproc_batch=$( grep "$MPIRUN_NPROC" "$jobfile" )
   fi
 
-  if [ $nproc_batch -ne $nproc ]
+  if [ "$nproc_batch" -ne "$(( $nproc * $NUMBER_SIM_RUNS ))" ]
   then
     echo ''
     echo ' NPROC in Par_file and job_SEM_'$job' are not the same '

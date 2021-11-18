@@ -26,7 +26,7 @@ source $SEMCM_SETUP/setup_ASDF.sh
 
 # get 1D or 3D value in MCM.in
 #source "${STD_IDIR}/MCM.in"
-MCM_3D=$( grep "MCM_3D" MCM.in | cut -d "=" -f 2 )
+MCM_3D=$( grep "MCM_3D" "${STD_IDIR}/MCM.in" | cut -d "=" -f 2 )
 if [ "$MCM_3D" = "true" ]; then output_name="synthetic_3D"
 elif [ "$MCM_3D" = "false" ]; then output_name="synthetic_1D"
 else output_name="synthetic"

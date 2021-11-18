@@ -223,7 +223,7 @@ then
 
 
     echo ''                                                                         >> $JOBFILE
-    echo 'mkdir -p $SEM_RUNS/$jobname'                                              >> $JOBFILE
+    echo 'mkdir -p "${SEM_RUNS}/${jobname}"'                                        >> $JOBFILE
     echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} \'         >> $JOBFILE
     echo '"mkdir -p ${SEM_LOCAL_PATH} && \'                                         >> $JOBFILE
     echo 'mkdir -p ${SEM_LOCAL_PATH}/OUTPUT_FILES "'                                >> $JOBFILE

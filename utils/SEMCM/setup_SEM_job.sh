@@ -9,7 +9,7 @@ exit
 ;;
 esac
 
-dir=$1
+dir="$1"
 
 #############################################################################
 # Defaults
@@ -36,9 +36,37 @@ do_make_SEM3D=true
 #############################################################################
 # Setup the local directory containing the current run
 
-SETUP_DIR=$cur_dir 
+# first check if there exists a root directory that is also a SEM_RUN directory
+if [ -f "${cur_dir}/${STD_IDIR}/${STD_IFILE}" ] && [ -f "${cur_dir}/${STD_DDIR}/Par_file" ]
+then
+    echo " Current directory is already a SEM_RUN directory: "
+    SUB_RUN=`ask_user_LOGICAL " Inherit directory basename, \"${STD_IDIR}\" and \"${STD_DDIR}/Par_file\" from current directory?" true`
+else 
+    SUB_RUN=false
+fi
 
-if (! test -d $SETUP_DIR/$dir )
+
+# for computing large catalogs we can create new sub-directories 
+# atm limited to 20 jobs
+if ( "$SUB_RUN" )
+then 
+    var_id=( $( seq 1 1 20 ) )  # atm create a maximum of 20 jobs
+    tmp_job=$( basename "${cur_dir}" ) 
+for id in ${var_id[@]}
+do 
+    if ( ! test -d "${tmp_job}_tmp_job_${id}" )
+    then
+        #mkdir -p "${tmp_job}_tmp_job_${id}"
+        dir="${tmp_job}_tmp_job_${id}"
+        break
+    fi
+done
+fi
+
+
+SETUP_DIR="$cur_dir" 
+
+if ( ! test -d "${SETUP_DIR}/${dir}" )
 then
     #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src_COMMON/ $SEM_HOME/src/`
     if [ `cd $SEM_HOME/src; git status -s -uno . | wc -l` -ne 0 ] || [ `cd $SEMCM_SRC; git status -s -uno . | wc -l` -ne 0 ]
@@ -59,8 +87,8 @@ then
 
     fi
 
-  mkdir $SETUP_DIR/$dir
-  cp -RL $SEM_HOME/RUNS/RUN_TEMPLATE/* $SETUP_DIR/$dir/
+  mkdir -p "${SETUP_DIR}/${dir}"
+  cp -RL ${SEM_HOME}/RUNS/RUN_TEMPLATE/* "${SETUP_DIR}/${dir}/"
   
   echo `cd $SEMCM_HOME; git log | head -1; cd -` | grep commit | awk '{print $1,$2}' > $dir/src/commit_ID_of_local_src.txt
 
@@ -69,11 +97,12 @@ then
       echo ' with additional uncommitted modifications!' >> $dir/src/commit_ID_of_local_src.txt
   fi
 
+
   for li in $SEM_HOME/DATA/*
   do
-    if test -L $li
+    if test -L "$li"
     then
-      ln -s $li $SETUP_DIR/$dir/DATA/`basename $li`
+      ln -s "$li" "${SETUP_DIR}/${dir}/DATA/`basename $li`"
     fi
   done
 
@@ -111,7 +140,7 @@ else
             exit
 
         else
-            rm -R $dir/src
+            rm -R ${dir}/src
             cp -RL $SEM_HOME/RUNS/RUN_TEMPLATE/src $dir/
             echo `cd $SEMCM_HOME; git log | head -1; cd -` | grep commit | awk '{print $1,$2}' > $dir/src/commit_ID_of_local_src.txt
             if $USE_unclean_git
@@ -135,14 +164,39 @@ fi
 ln -sf `pwd $SETUP_DIR/$dir` $SEM_HOME/RUNS/
 
 #cd $SEM_HOME/RUNS/$dir
-cd $SETUP_DIR/$dir
+cd "${SETUP_DIR}/${dir}"
 
 dir_name=`basename $PWD`
 
 # Make sure that the input, output and visualization directories exist
-mkdir -p INPUT_FILES # for MCM.in, etc.
+# since we skip the MCM setup here, also create DATA
+# in DATA, create links to $SEMCM_DATA_PATH and the Par_file
+if ( $SUB_RUN )
+then
+    ln -s "${SETUP_DIR}/INPUT_FILES" "INPUT_FILES"
+    ln -s "${SETUP_DIR}/Visualization" "Visualization"
+    mkdir -p DATA
+    cd DATA/
+    for i in $SEMCM_DATA_PATH/*
+    do
+       if ! test -L $( basename "$i" )
+       then
+           ln -sf "$i" .
+       fi
+    done
+    ln -sf "${SETUP_DIR}/DATA/Par_file" "Par_file"
+    cd - > /dev/null
+    
+    # link src directory 
+    if test -d "src"; then rm -r "src"; fi
+    ln -sf "${SETUP_DIR}/src" "src"
+
+else
+    mkdir -p INPUT_FILES # for MCM.in, etc.
+    mkdir -p Visualization
+fi
+
 mkdir -p OUTPUT_FILES
-mkdir -p Visualization
 
 #cp Makefile_$MACHINE Makefile
 
@@ -163,18 +217,25 @@ echo ' '
 echo '*********************************************************************************'
 
 
-# First get information on the model to decide wheter we need to call setup_MCM.sh
+# First get information on the model to decide whether we need to call setup_MCM.sh
+# skip creating MCM.in for SUBRUNS
 
 TEXT=" Do you want to run SEM3D for a mantle convection model (MCM)?          "
 USE_MCM=`ask_user_LOGICAL "$TEXT" $USE_MCM `
 
 if $USE_MCM
 then
+    TEXT=" Do you want to calculate both 3D and 1D wavefields in this job?        "
+    RUN_3D1D=`ask_user_LOGICAL "$TEXT" false `    
+
     # old version
     #$SEM_HOME/utils/SEMCM/create_MCM_Par_file.sh `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
-    # new version
-    called_from_script=true
-    $SEMCM_UTILS/shell_scripts/setup_MCM.sh $called_from_script
+    if ( ! "$SUB_RUN" )
+    then
+        # new version
+        called_from_script=true
+        $SEMCM_UTILS/shell_scripts/setup_MCM.sh $called_from_script
+    fi
 fi
 
 # Now get general information on the run
@@ -213,7 +274,8 @@ case $job in
 esac
 
 
-
+if ( ! "$SUB_RUN" ) 
+then
 TEXT=" Please specify the create_Par_file_type ('d'=default / 'e'=extended / 's'=short) "
 create_Par_file_type=`ask_user_NUM-CHAR "$TEXT" $create_Par_file_type `
 
@@ -223,34 +285,49 @@ then
    exit
 fi
 
+
 # Now start script to create the SEM3D Par_file
 $SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir_name $create_Par_file_type $USE_MCM
 
 
 if [ $? -ne 0 ]; then exit; fi
 
+fi # if ( ! "$SUB_RUN" )
 
+
+ 
 # Now add CMTFILES to the DATA directory
 add_event=true #'y'
 NCMT=1
 
-NUMBER_SIM_RUNS=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS`
-if [ "$NUMBER_SIM_RUNS" -gt 1 ]
+NUMBER_SIM_RUNS=$( "${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh" NUMBER_OF_SIMULTANEOUS_RUNS )
+echo ''
+echo " NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
+
+# for 3D1D runs check that NUMBER_SIM_RUNS is mod 2 = 0
+if ( "$RUN_3D1D" ) && [ ! $(( $NUMBER_SIM_RUNS % 2 )) == 0 ]  
 then
-	echo "NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
-	USE_CATALOG=`ask_user_LOGICAL "Do you want to use a .toml-catalog to get CMT files" "true"`
+    echo "    *** NUMBER_OF_SIMULTANEOUS_RUNS is an odd number, 3D1D run is not possible ***"
+    exit 
 fi
 
-# for simultaneous runs, we need to take care of 
-if [ "$USE_CATALOG" = "true" ]
+# ask about using a catalog to facilitate computing larger event sets
+if [ "$NUMBER_SIM_RUNS" -gt 1 ]
+then
+    USE_CATALOG=`ask_user_LOGICAL " Do you want to use a .toml-catalog to get CMT files" true`
+else
+    USE_CATALOG=false 
+fi
+ 
+if ( "$USE_CATALOG" )
 then
        NUM_CMT_PER_SIMRUN=`ask_user_NUM-CHAR "How many CMT files per simultaneous run" "1"`
        NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} ))      
-       exit 23
+       
        "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_toml.sh" "$dir" "$NCMT" 
 
 else
-	while [ "$add_event" = "true" ]
+	while ( "$add_event" )
 	do
 
 	#NCMT=$(($NCMT+1)) # now we check how many CMTSOLUTION files do already exist in DATA/
@@ -323,4 +400,4 @@ $SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do
 #
 #fi
 
-cd $cur_dir
+cd "$cur_dir"
