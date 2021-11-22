@@ -315,16 +315,39 @@ fi
 if [ "$NUMBER_SIM_RUNS" -gt 1 ]
 then
     USE_CATALOG=`ask_user_LOGICAL " Do you want to use a .toml-catalog to get CMT files" true`
+    
+    # check that .toml catalog exists and is unique in path ${SETUP_DIR}
+    shopt -s nullglob  # this allows globbing in next line to yield also empty arrays
+    toml_files=( *.toml ) 
+    if [ ${#toml_files[@]} -eq 0 ]
+    then
+        echo " Error! No .toml-catalog in ${SETUP_DIR}"
+        exit 66
+    elif [ ${#toml_files[@]} -gt 1 ]
+        echo " Error! More than one .toml-catalog or file in ${SETUP_DIR}"
+        exit 67
+    else 
+        echo " Use .toml-catalog: ${SETUP_DIR}/${toml_files[@]} "
+    fi
 else
     USE_CATALOG=false 
 fi
  
 if ( "$USE_CATALOG" )
 then
-       NUM_CMT_PER_SIMRUN=`ask_user_NUM-CHAR "How many CMT files per simultaneous run" "1"`
-       NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} ))      
+       NUM_CMT_PER_SIMRUN=`ask_user_NUM-CHAR "How many CMT files per solver run" "1"`
+
+       if ( "$RUN_3D1D" )
+       then
+       NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} / 2 ))            
+       elif ( ! "$RUN_3D1D" ) 
+       then 
+       NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} ))
+       fi        
        
-       "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_toml.sh" "$dir" "$NCMT" 
+       echo " Simulate ${NCMT} earthquakes in this job" 
+       
+      "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_toml.sh" "${SETUP_DIR}" "$NCMT" 
 
 else
 	while ( "$add_event" )
