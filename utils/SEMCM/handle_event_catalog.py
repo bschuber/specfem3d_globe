@@ -7,7 +7,12 @@ Date:   22.11.2021
 #----------------------------------------------------------------------------
 
 from pathlib import Path
-import tomlkit
+
+try:
+    import configparser
+except:
+    import ConfigParser as configparser
+
 import json
 import os
 import sys
@@ -29,7 +34,7 @@ Hint input CMT in shell, example:
 
 def main(argv):
    
-    #print(argv) 
+    print(argv) 
     # check number of arguments
     if len(argv) < 2:
        sys.exit("Not enough input parameters for %s, exit" % sys.argv[0]) 
@@ -44,7 +49,7 @@ def main(argv):
         if opt in ("-h", "--help"):
             sys.exit()
         elif opt in ("-f", "--file"):
-            toml_file = Path(str(arg)) # path to toml_file
+            catalog = Path(str(arg)) # path to toml_file
         elif opt in ("-u", "--usage"):
             usage = str(arg) # command to apply 
         elif opt in ("-n", "--number"):
@@ -56,24 +61,41 @@ def main(argv):
         elif opt in ("-v", "--verbose"):
             verbose = True
 
-    # load toml file to dictionary
-    if toml_file.is_file(): 
-       toml_dic = tomlkit.loads(toml_file.read_text())
-    else:
-       sys.exit(".toml-catalog \"%s\" does not exist" % toml_file)      
+    # load configparser
+    config = configparser.ConfigParser(inline_comment_prefixes="#")
+    config.optionxform = lambda option: option  # preserve case for letters
 
-    if usage   == "get_CMTSOLUTIONS_4_SEM_job":
+    # load config file to dictionary
+    if catalog.is_file(): 
+       config.read(catalog)
+    else:
+       sys.exit(".ini-Catalog \"%s\" does not exist" % catalog)      
+
+    # create a usable dictionary from config
+    #config_dic = {s:dict(config.items(s)) for s in config.sections()}
+    config_dic = dict(config)
+
+    if usage == "get_CMTSOLUTIONS_2_submit":
+       out_str = get_next_CMTSOLUTIONS_catalog(config_dic, number, "submitted", status)
+       out_str = convert_py_list_2_bash_array(out_str)
+    elif usage  == "get_CMTSOLUTIONS_finished":
        None
     elif usage == "update_catalog_submitted":
-       None
+       update_catalog(config, cmts, "submitted", status)
+       out_str = write_catalog(config, "test.ini")
     elif usage == "update_catalog_finished":
        None
+    elif usage == "update_catalog_ACTA_run":
+       None
     elif usage == "print_catalog_meta":
-       meta = print_catalog_meta(toml_dic)      
-       print(meta)
+       out_str = print_catalog_meta(config)      
     else:
-         sys.exit("Usage \"%s\" not known in %s" % (usage, sys.argv[0]))  
+       sys.exit("Usage \"%s\" not known in %s" % (usage, sys.argv[0]))  
     
+    # print to stdout   
+    print(out_str)
+    
+ 
     """
     toml_dic["CMTSOLUTION_010100B"]["submitted_1D"]
     toml_dic["CMTSOLUTION_010100B"]["submitted_1D"]=True
@@ -117,7 +139,53 @@ def get_next_CMTSOLUTIONS_catalog(dic, number, field, status):
     return found_CMTs 
 
 #-----------------------------------------------------------------------------
-def print_catalog_meta(dic):
+def update_catalog(config, cmts, field, status):
+
+    for CMT in cmts:
+
+         cur_stat = config[str(CMT)][field]
+         print(cur_stat)
+         
+         if ( (cur_stat == "1D" and status == "3D") or
+            (cur_stat == "3D" and status == "1D") ): 
+            
+            update_stat = "3D1D"   
+
+         else:
+            update_stat = status
+             
+
+         try: 
+             config.set(str(CMT), str(field), str(update_stat))
+         except:
+             sys.exit("Couldn't find catalog entry [%s],%s" % (CMT,field))      
+
+    return
+
+#-----------------------------------------------------------------------------
+def print_catalog_meta(config):
+
+    try:
+        meta = dict(config['META'])
+    except:
+        meta = "Key value \"META\" does not exist in catalog, error"
+
+    return str(meta)
+
+#-----------------------------------------------------------------------------
+def write_catalog(config, catalog):
+
+    try:
+        with open(catalog, 'w') as configfile:
+             config.write(configfile)
+        stat = "Successfully updated config files"
+    except:
+        stat = "Writing to \"%s\" failed" % catalog
+
+    return stat
+
+#-----------------------------------------------------------------------------
+def print_additional_variables(dic):
     
     tmp_dic = dict()
     
