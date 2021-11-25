@@ -228,13 +228,11 @@ then
     TEXT=" Do you want to calculate both 3D and 1D wavefields in this job?        "
     RUN_3D1D=`ask_user_LOGICAL "$TEXT" false `    
 
-    # old version
-    #$SEM_HOME/utils/SEMCM/create_MCM_Par_file.sh `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
     if ( ! "$SUB_RUN" )
     then
         # new version
         called_from_script=true
-        $SEMCM_UTILS/shell_scripts/setup_MCM.sh $called_from_script
+        ${SEMCM_UTILS}/shell_scripts/setup_MCM.sh "${called_from_script}"
     fi
 fi
 
@@ -295,6 +293,8 @@ if [ $? -ne 0 ]; then exit; fi
 fi # if ( ! "$SUB_RUN" )
 
 
+
+
  
 # Now add CMTFILES to the DATA directory
 add_event=true #'y'
@@ -314,20 +314,26 @@ fi
 # ask about using a catalog to facilitate computing larger event sets
 if [ "$NUMBER_SIM_RUNS" -gt 1 ]
 then
-    USE_CATALOG=`ask_user_LOGICAL " Do you want to use a .toml-catalog to get CMT files" true`
-    
-    # check that .toml catalog exists and is unique in path ${SETUP_DIR}
+    USE_CATALOG=`ask_user_LOGICAL " Do you want to use a .ini-catalog to get CMT files" true`
+    echo''   
+ 
+    # check that .ini catalog exists and is unique in path ${SETUP_DIR}
     shopt -s nullglob  # this allows globbing in next line to yield also empty arrays
-    toml_files=( *.toml ) 
-    if [ ${#toml_files[@]} -eq 0 ]
+    ini_files=( ${SETUP_DIR}/*.ini )
+    if [ ${#ini_files[@]} -eq 0 ]
     then
-        echo " Error! No .toml-catalog in ${SETUP_DIR}"
+        echo " Error! No .ini-catalog in ${SETUP_DIR}"
         exit 66
-    elif [ ${#toml_files[@]} -gt 1 ]
-        echo " Error! More than one .toml-catalog or file in ${SETUP_DIR}"
+    elif [ ${#ini_files[@]} -gt 1 ]
+    then
+        echo " Error! More than one .ini-catalog or file in ${SETUP_DIR}"
         exit 67
+    elif [ "$(awk 'NR==1 {print; exit}' ${ini_files})" != "[META]" ]
+    then 
+        echo " First line and section in .ini-catalog must be \"[META]\""
+        exit 68 
     else 
-        echo " Use .toml-catalog: ${SETUP_DIR}/${toml_files[@]} "
+        echo " Use .ini-catalog: ${ini_files[@]} "
     fi
 else
     USE_CATALOG=false 
@@ -339,15 +345,32 @@ then
 
        if ( "$RUN_3D1D" )
        then
-       NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} / 2 ))            
+           NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} / 2 ))
+           run_type="3D1D"            
        elif ( ! "$RUN_3D1D" ) 
        then 
-       NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} ))
+           NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} ))
+           if [ "$USE_MCM" = true ] && 
+           [ "$( grep "MCM_3D" "./${STD_IDIR}/${STD_IFILE}" | awk '{print $3}' )" = "false" ] 
+           then
+               run_type="1D"
+           else 
+               run_type="3D"
+           fi
        fi        
        
        echo " Simulate ${NCMT} earthquakes in this job" 
-       
-      "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_toml.sh" "${SETUP_DIR}" "$NCMT" 
+ 
+       "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_catalog.sh" "${SETUP_DIR}" "${NCMT}" \
+                                                                 "${ini_files[@]}" "${run_type}" 
+
+       if [ $? -eq 0 ]
+       then 
+           echo " CMTSOLUTIONS RETRIEVED FROM CATALOG"
+       else
+           echo "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_catalog.sh failed for some reason"
+           exit
+       fi 
 
 else
 	while ( "$add_event" )

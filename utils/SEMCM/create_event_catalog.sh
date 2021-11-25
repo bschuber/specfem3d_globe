@@ -62,12 +62,11 @@ for f in ${files[@]}
 do
     echo "[${f}]"                                                 >> "$CMT_FILE"
     echo "status = idle"                                          >> "$CMT_FILE"
+    echo "time_status = ${date}"                                  >> "$CMT_FILE"
     echo "submitted = None"                                       >> "$CMT_FILE"
-    echo "time_submitted_1D = ${date}"                            >> "$CMT_FILE"  
-    echo "time_submitted_3D = ${date}"                            >> "$CMT_FILE"  
+    echo "time_submitted = ${date}"                               >> "$CMT_FILE"  
     echo "finished = None"                                        >> "$CMT_FILE"
-    echo "time_finished_1D = ${date}"                             >> "$CMT_FILE"  
-    echo "time_finished_3D = ${date}"                             >> "$CMT_FILE"  
+    echo "time_finished = ${date}"                                >> "$CMT_FILE"  
     echo "ACTA_run = false"                                       >> "$CMT_FILE"  
     echo ""                                                       >> "$CMT_FILE"  
 
