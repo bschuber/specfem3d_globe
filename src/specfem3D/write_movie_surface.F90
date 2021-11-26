@@ -183,6 +183,20 @@
         ipoin = ipoin + 1
         iglob = ibool_crust_mantle(i,j,k,ispec)
 
+#ifdef USE_MCM
+        ! wavefield values
+        if (MOVIE_VOLUME_TYPE == 5) then
+          ! stores displacement
+          store_val_ux(ipoin) = displ_crust_mantle(1,1,iglob)*scale_displ
+          store_val_uy(ipoin) = displ_crust_mantle(2,1,iglob)*scale_displ
+          store_val_uz(ipoin) = displ_crust_mantle(3,1,iglob)*scale_displ
+        else
+          ! stores velocity
+          store_val_ux(ipoin) = veloc_crust_mantle(1,1,iglob)*scale_veloc
+          store_val_uy(ipoin) = veloc_crust_mantle(2,1,iglob)*scale_veloc
+          store_val_uz(ipoin) = veloc_crust_mantle(3,1,iglob)*scale_veloc
+        endif
+#else
         ! wavefield values
         if (MOVIE_VOLUME_TYPE == 5) then
           ! stores displacement
@@ -195,6 +209,7 @@
           store_val_uy(ipoin) = veloc_crust_mantle(2,iglob)*scale_veloc
           store_val_uz(ipoin) = veloc_crust_mantle(3,iglob)*scale_veloc
         endif
+#endif
 
       enddo
     enddo

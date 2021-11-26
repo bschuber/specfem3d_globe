@@ -402,6 +402,16 @@
     if (ier /= 0) stop 'Error in allocate 22'
     rmassz(:) = 0.0_CUSTOM_REAL
 
+#ifdef USE_MCM
+    ! Allocate second mass matrix in case of MCM and SEM3D_1D_PLUS_3D
+    if (iregion_code == IREGION_CRUST_MANTLE .and. SEM3D_1D_PLUS_3D) then
+      deallocate(rmassy)
+      allocate(rmassy(nglob),stat=ier)
+      if (ier /= 0) stop 'Error in allocate 22_2'
+      rmassy(:) = 0.0_CUSTOM_REAL
+    endif
+#endif
+
     ! allocates ocean load mass matrix as well if oceans
     if (OCEANS .and. iregion_code == IREGION_CRUST_MANTLE) then
       nglob_oceans = nglob

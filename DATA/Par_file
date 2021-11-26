@@ -21,12 +21,12 @@ GAMMA_ROTATION_AZIMUTH          = 0.d0
 
 # number of elements at the surface along the two sides of the first chunk
 # (must be multiple of 16 and 8 * multiple of NPROC below)
-NEX_XI                          = 864
-NEX_ETA                         = 864
+NEX_XI                          = 96
+NEX_ETA                         = 96
 
 # number of MPI processors along the two sides of the first chunk
-NPROC_XI                        = 36
-NPROC_ETA                       = 36
+NPROC_XI                        = 4
+NPROC_ETA                       = 4
 
 #-----------------------------------------------------------
 #
@@ -87,7 +87,7 @@ SPONGE_LONGITUDE_IN_DEGREES     = 25.d0
 SPONGE_RADIUS_IN_DEGREES        = 25.d0
 
 # record length in minutes
-RECORD_LENGTH_IN_MINUTES        = 1.d0
+RECORD_LENGTH_IN_MINUTES        = 35.d0
 
 # to undo attenuation for sensitivity kernel calculations or forward runs with SAVE_FORWARD
 # use one (and only one) of the two flags below. UNDO_ATTENUATION is much better (it is exact)
@@ -241,7 +241,7 @@ OUTPUT_SEISMOS_ASDF             = .true.
 ROTATE_SEISMOGRAMS_RT           = .true.
 
 # decide if main process writes all the seismograms or if all processes do it in parallel
-WRITE_SEISMOGRAMS_BY_MAIN       = .false.
+WRITE_SEISMOGRAMS_BY_MAIN       = .true.
 
 # save all seismograms in one large combined file instead of one file per seismogram
 # to avoid overloading shared non-local file systems such as LUSTRE or GPFS for instance
@@ -359,12 +359,12 @@ GPU_DEVICE                      = Tesla
 
 # set to true to use the ADIOS library for I/Os
 ADIOS_ENABLED                   = .false.
-ADIOS_FOR_FORWARD_ARRAYS        = .true.
-ADIOS_FOR_MPI_ARRAYS            = .true.
-ADIOS_FOR_ARRAYS_SOLVER         = .true.
-ADIOS_FOR_SOLVER_MESHFILES      = .true.
-ADIOS_FOR_AVS_DX                = .true.
-ADIOS_FOR_KERNELS               = .true.
-ADIOS_FOR_MODELS                = .true.
-ADIOS_FOR_UNDO_ATTENUATION      = .true.
+ADIOS_FOR_FORWARD_ARRAYS        = .false.
+ADIOS_FOR_MPI_ARRAYS            = .false.
+ADIOS_FOR_ARRAYS_SOLVER         = .false.
+ADIOS_FOR_SOLVER_MESHFILES      = .false.
+ADIOS_FOR_AVS_DX                = .false.
+ADIOS_FOR_KERNELS               = .false.
+ADIOS_FOR_MODELS                = .false.
+ADIOS_FOR_UNDO_ATTENUATION      = .false.
 

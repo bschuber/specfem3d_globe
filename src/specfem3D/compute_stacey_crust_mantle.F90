@@ -76,6 +76,7 @@
   ! checks
   if (SIMULATION_TYPE == 3) return
 
+#ifndef USE_MCM
   ! crust & mantle
   if (.not. GPU_MODE) then
     ! on CPU
@@ -316,6 +317,7 @@
     ! ymax
     if (nspec2D_ymax_crust_mantle > 0) call write_abs(3,absorb_ymax_crust_mantle,reclen_ymax_crust_mantle,it)
   endif
+#endif
 
 
   end subroutine compute_stacey_cm_forward
@@ -366,6 +368,7 @@
   ! checks
   if (SIMULATION_TYPE /= 3) return
 
+#ifndef USE_MCM
   ! crust & mantle
 
   !   xmin
@@ -522,6 +525,7 @@
                                                                                  absorb_ymax_crust_mantle, &
                                                                                  3) ! <= ymax
   endif
+#endif
 
   end subroutine compute_stacey_cm_backward
 
@@ -571,6 +575,7 @@
 
   ! checks
   if (SIMULATION_TYPE /= 3) return
+#ifndef USE_MCM
   if (SAVE_FORWARD) return
   if (.not. UNDO_ATTENUATION) stop 'Error invalid UNDO_ATTENUATION flag for compute_stacey_cm_backward_undoatt()'
 
@@ -763,6 +768,7 @@
     ! on GPU
     if (nspec2D_ymax_crust_mantle > 0 ) call compute_stacey_elastic_undoatt_gpu(Mesh_pointer,3) ! <= ymax
   endif
+#endif
 
   end subroutine compute_stacey_cm_backward_undoatt
 

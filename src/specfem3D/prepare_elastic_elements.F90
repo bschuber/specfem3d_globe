@@ -102,6 +102,7 @@
 
   ! crust/mantle
   ! pre-computes c11.. factors
+#ifndef USE_MCM
   if (ANISOTROPIC_3D_MANTLE_VAL) then
     ! user output
     if (myrank == 0) then
@@ -740,6 +741,7 @@
 !$OMP ENDDO
 !$OMP END PARALLEL
   endif ! ATTENUATION
+#endif
 
   ! synchronizes processes
   call synchronize_all()

@@ -34,6 +34,7 @@ SEM3D_TARGETS = \
 ifeq ($(MCM),yes)
 SEM3D_OBJECTS = \
   $O/model_MCM_SEM3D.SEM3D.o \
+  $O/assemble_MPI_SEM3D_1D3D.SEM3D.o \
   $O/check_input.SEM3D.o \
   $(EMPTY_MACRO)
 

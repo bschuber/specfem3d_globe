@@ -664,6 +664,7 @@
   ! checks if anything to do (only 1 slice will contain main station)
   if (nsources_local_noise < 1) return
 
+#ifndef USE_MCM
   ! adds noise source (only if this proc carries the noise)
   if (.not. GPU_MODE) then
     ! on CPU
@@ -681,6 +682,7 @@
     ! on GPU
     call noise_add_source_main_rec_gpu(Mesh_pointer,it,irec_main_noise,islice_selected_rec)
   endif
+#endif
 
   end subroutine noise_add_source_main_rec
 
@@ -714,6 +716,7 @@
   ! i/o buffer
   integer :: it_write_index,it_buffer
 
+#ifndef USE_MCM
   ! get coordinates of surface mesh and surface displacement
   if (.not. GPU_MODE) then
     ! on CPU
@@ -792,6 +795,7 @@
     ! resets counter
     icounter_noise_buffer = 0
   endif
+#endif
 
   end subroutine noise_save_surface_movie
 
@@ -1024,6 +1028,7 @@
   ! noise source strength kernel
   ! to keep similar structure to other kernels, the source strength kernel is saved as a volumetric kernel
   ! but only updated at the surface, because the noise is generated there
+#ifndef USE_MCM
   if (.not. GPU_MODE) then
     ! on CPU
     ipoin = 0
@@ -1063,6 +1068,7 @@
     ! on GPU
     call compute_kernels_strength_noise_gpu(Mesh_pointer,noise_surface_movie,deltat)
   endif
+#endif
 
   end subroutine compute_kernels_strength_noise
 

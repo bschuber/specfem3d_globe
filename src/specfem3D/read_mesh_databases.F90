@@ -156,13 +156,26 @@
 
   use specfem_par
   use specfem_par_crustmantle
-  implicit none
+
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D, NF => SEM3D_NF ! BS BS MCM
+#endif
+
+ implicit none
 
   ! local parameters
   integer :: nspec_iso,nspec_tiso,nspec_ani
   ! dummy array that does not need to be actually read
   integer, dimension(:),allocatable :: dummy_idoubling
   integer :: ier
+
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:), allocatable :: &
+    rho_dummy,kappav_dummy,muv_dummy
+
+  real(kind=CUSTOM_REAL),dimension(:), allocatable :: &
+      rmassz_dummy, rmassy_dummy,b_rmassx_dummy,b_rmassy_dummy
+#endif
 
   ! crust and mantle
   nspec_iso = NSPEC_CRUST_MANTLE
@@ -195,6 +208,37 @@
   ! if absorbing_conditions are not set or if NCHUNKS=6, only one mass matrix is needed
   ! for the sake of performance, only "rmassz" array will be filled and "rmassx" & "rmassy" will be obsolete
 
+#ifdef USE_MCM
+  ! Allocate double the size of the matrix in case of MCM and SEM3D_1D_PLUS_3D
+  allocate(rmassz_crust_mantle(NF,NGLOB_CRUST_MANTLE),stat=ier)
+  if (ier /= 0) stop 'Error allocating rmassz (MCM) in crust_mantle'
+  rmassz_crust_mantle(:,:) = 0.0_CUSTOM_REAL
+
+  allocate(rmassz_dummy(NGLOB_CRUST_MANTLE),rmassy_dummy(NGLOB_CRUST_MANTLE),stat=ier)
+  if (ier /= 0) stop 'Error allocating rmassz_dummy, rmassy_dummy in crust_mantle'
+  rmassz_dummy(:) = 0.0_CUSTOM_REAL
+  rmassy_dummy(:) = 0.0_CUSTOM_REAL
+
+  ! allocates mass matrices
+  allocate(rmassx_crust_mantle(NF,NGLOB_XY_CM), &
+           rmassy_crust_mantle(NF,NGLOB_XY_CM),stat=ier)
+  if (ier /= 0) stop 'Error allocating rmassx, rmassy in crust_mantle'
+  rmassx_crust_mantle(:,:) = 0.0_CUSTOM_REAL
+  rmassy_crust_mantle(:,:) = 0.0_CUSTOM_REAL
+
+  ! b_rmassx and b_rmassy will be different to rmassx and rmassy
+  ! needs new arrays
+  allocate(b_rmassx_crust_mantle(NF,NGLOB_XY_CM), &
+           b_rmassy_crust_mantle(NF,NGLOB_XY_CM),stat=ier)
+  if (ier /= 0) stop 'Error allocating b_rmassx, b_rmassy in crust_mantle'
+  b_rmassx_crust_mantle(:,:) = 0.0_CUSTOM_REAL
+  b_rmassy_crust_mantle(:,:) = 0.0_CUSTOM_REAL
+  allocate(b_rmassx_dummy(NGLOB_XY_CM), &
+           b_rmassy_dummy(NGLOB_XY_CM),stat=ier)
+  if (ier /= 0) stop 'Error allocating b_rmassx, b_rmassy in dummy'
+  b_rmassx_dummy(:) = 0.0_CUSTOM_REAL
+  b_rmassy_dummy(:) = 0.0_CUSTOM_REAL
+#else
   allocate(rmassz_crust_mantle(NGLOB_CRUST_MANTLE),stat=ier)
   if (ier /= 0) stop 'Error allocating rmassz in crust_mantle'
   rmassz_crust_mantle(:) = 0.0_CUSTOM_REAL
@@ -213,6 +257,7 @@
   if (ier /= 0) stop 'Error allocating b_rmassx, b_rmassy in crust_mantle'
   b_rmassx_crust_mantle(:) = 0.0_CUSTOM_REAL
   b_rmassy_crust_mantle(:) = 0.0_CUSTOM_REAL
+#endif
 
   ! x/y/z locations
   allocate(xstore_crust_mantle(NGLOB_CRUST_MANTLE), &
@@ -249,6 +294,32 @@
   gammay_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
   gammaz_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
 
+#ifdef USE_MCM
+  ! Allocate double the size of the matrix in case of MCM and SEM3D_1D_PLUS_3D
+  allocate(rhostore_crust_mantle(NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           kappavstore_crust_mantle(NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           muvstore_crust_mantle(NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
+  if (ier /= 0) stop 'Error allocating arrays rhostore_crust_mantle,..'
+  rhostore_crust_mantle(:,:,:,:,:) = 0.0_CUSTOM_REAL
+  kappavstore_crust_mantle(:,:,:,:,:) = 0.0_CUSTOM_REAL
+  muvstore_crust_mantle(:,:,:,:,:) = 0.0_CUSTOM_REAL
+
+  allocate(rho_dummy(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           kappav_dummy(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           muv_dummy(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
+  if (ier /= 0) stop 'Error allocating arrays rho_dummy,..'
+  rho_dummy(:,:,:,:) = 0.0_CUSTOM_REAL
+  kappav_dummy(:,:,:,:) = 0.0_CUSTOM_REAL
+  muv_dummy(:,:,:,:) = 0.0_CUSTOM_REAL
+
+  allocate(kappahstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           muhstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           eta_anisostore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
+  if (ier /= 0) stop 'Error allocating arrays kappahstore_crust_mantle,..'
+  kappahstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
+  muhstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
+  eta_anisostore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
+#else
   allocate(rhostore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
            kappavstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
            muvstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
@@ -264,6 +335,7 @@
   kappahstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
   muhstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
   eta_anisostore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
+#endif
 
   if (.not. ANISOTROPIC_3D_MANTLE_VAL) then
     ! allocates c11stores,.. for tiso elements
@@ -367,6 +439,43 @@
                                     NGLOB_CRUST_MANTLE_OCEANS,rmass_ocean_load, &
                                     b_rmassx_crust_mantle,b_rmassy_crust_mantle)
     else
+#ifdef USE_MCM
+      call read_arrays_solver(IREGION_CRUST_MANTLE, &
+                              NSPEC_CRUST_MANTLE,NGLOB_CRUST_MANTLE,NGLOB_XY_CM, &
+                              nspec_iso,nspec_tiso,nspec_ani, &
+                              rho_vp_crust_mantle,rho_vs_crust_mantle, &
+                              xstore_crust_mantle,ystore_crust_mantle,zstore_crust_mantle, &
+                              xix_crust_mantle,xiy_crust_mantle,xiz_crust_mantle, &
+                              etax_crust_mantle,etay_crust_mantle,etaz_crust_mantle, &
+                              gammax_crust_mantle,gammay_crust_mantle,gammaz_crust_mantle, &
+                              rho_dummy,kappav_dummy,muv_dummy, &
+                              kappahstore_crust_mantle,muhstore_crust_mantle,eta_anisostore_crust_mantle, &
+                              c11store_crust_mantle,c12store_crust_mantle,c13store_crust_mantle, &
+                              c14store_crust_mantle,c15store_crust_mantle,c16store_crust_mantle, &
+                              c22store_crust_mantle,c23store_crust_mantle,c24store_crust_mantle, &
+                              c25store_crust_mantle,c26store_crust_mantle,c33store_crust_mantle, &
+                              c34store_crust_mantle,c35store_crust_mantle,c36store_crust_mantle, &
+                              c44store_crust_mantle,c45store_crust_mantle,c46store_crust_mantle, &
+                              c55store_crust_mantle,c56store_crust_mantle,c66store_crust_mantle, &
+                              mu0store_crust_mantle, &
+                              ibool_crust_mantle,dummy_idoubling,ispec_is_tiso_crust_mantle, &
+                              rmassx_crust_mantle,rmassy_dummy,rmassz_dummy, &
+                              NGLOB_CRUST_MANTLE_OCEANS,rmass_ocean_load, &
+                              b_rmassx_dummy,b_rmassy_dummy)
+
+      ! For the 3-D wavefield
+      rhostore_crust_mantle(1,:,:,:,:)    = rho_dummy(:,:,:,:)
+      kappavstore_crust_mantle(1,:,:,:,:) = kappav_dummy(:,:,:,:)
+      muvstore_crust_mantle(1,:,:,:,:)    = muv_dummy(:,:,:,:)
+      rmassz_crust_mantle(1,:) = rmassz_dummy
+      ! For the 1-D wavefield in case we need it
+      if (SEM3D_1D_PLUS_3D) then
+        rhostore_crust_mantle(2,:,:,:,:)    = eta_anisostore_crust_mantle(:,:,:,:)
+        kappavstore_crust_mantle(2,:,:,:,:) = kappahstore_crust_mantle(:,:,:,:)
+        muvstore_crust_mantle(2,:,:,:,:)    = muhstore_crust_mantle(:,:,:,:)
+        rmassz_crust_mantle(2,:) = rmassy_dummy
+      endif
+#else
       call read_arrays_solver(IREGION_CRUST_MANTLE, &
                               NSPEC_CRUST_MANTLE,NGLOB_CRUST_MANTLE,NGLOB_XY_CM, &
                               nspec_iso,nspec_tiso,nspec_ani, &
@@ -389,6 +498,7 @@
                               rmassx_crust_mantle,rmassy_crust_mantle,rmassz_crust_mantle, &
                               NGLOB_CRUST_MANTLE_OCEANS,rmass_ocean_load, &
                               b_rmassx_crust_mantle,b_rmassy_crust_mantle)
+#endif
     endif
   endif
   call bcast_mesh_databases_CM()
@@ -418,8 +528,13 @@
     ! frees pointer memory
     deallocate(rmassx_crust_mantle,rmassy_crust_mantle)
     ! re-associates with corresponding rmassz
+#ifdef USE_MCM
+    rmassx_crust_mantle => rmassz_crust_mantle(:,:)
+    rmassy_crust_mantle => rmassz_crust_mantle(:,:)
+#else
     rmassx_crust_mantle => rmassz_crust_mantle(:)
     rmassy_crust_mantle => rmassz_crust_mantle(:)
+#endif
   endif
 
   ! kernel simulations
@@ -436,8 +551,13 @@
       ! frees pointer memory
       deallocate(b_rmassx_crust_mantle,b_rmassy_crust_mantle)
       ! re-associates with corresponding rmassx,rmassy
+#ifdef USE_MCM
+      b_rmassx_crust_mantle => rmassx_crust_mantle(:,:)
+      b_rmassy_crust_mantle => rmassy_crust_mantle(:,:)
+#else
       b_rmassx_crust_mantle => rmassx_crust_mantle(:)
       b_rmassy_crust_mantle => rmassy_crust_mantle(:)
+#endif
     endif
   else
     ! b_rmassx,b_rmassy not used anymore
@@ -1218,6 +1338,11 @@
   use specfem_par_crustmantle
   use specfem_par_innercore
   use specfem_par_outercore
+
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
@@ -1273,6 +1398,16 @@
     endif
   enddo
 
+#ifdef USE_MCM
+  allocate(buffer_send_vector_crust_mantle(NDIM,NF,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
+           buffer_recv_vector_crust_mantle(NDIM,NF,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
+           request_send_vector_cm(num_interfaces_crust_mantle), &
+           request_recv_vector_cm(num_interfaces_crust_mantle), &
+           stat=ier)
+  if (ier /= 0 ) call exit_mpi(myrank,'Error allocating array buffer_send_vector_crust_mantle etc.')
+  buffer_send_vector_crust_mantle(:,:,:,:) = 0.0; buffer_recv_vector_crust_mantle(:,:,:,:) = 0.0
+  request_send_vector_cm(:) = 0; request_recv_vector_cm(:) = 0
+#else
   allocate(buffer_send_vector_crust_mantle(NDIM,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
            buffer_recv_vector_crust_mantle(NDIM,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
            request_send_vector_cm(num_interfaces_crust_mantle), &
@@ -1281,6 +1416,7 @@
   if (ier /= 0 ) call exit_mpi(myrank,'Error allocating array buffer_send_vector_crust_mantle etc.')
   buffer_send_vector_crust_mantle(:,:,:) = 0.0; buffer_recv_vector_crust_mantle(:,:,:) = 0.0
   request_send_vector_cm(:) = 0; request_recv_vector_cm(:) = 0
+#endif
 
   if (SIMULATION_TYPE == 3) then
     allocate(b_buffer_send_vector_cm(NDIM,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
@@ -1338,6 +1474,16 @@
     endif
   enddo
 
+#ifdef USE_MCM
+  allocate(buffer_send_scalar_outer_core(NF,max_nibool_interfaces_oc,num_interfaces_outer_core), &
+           buffer_recv_scalar_outer_core(NF,max_nibool_interfaces_oc,num_interfaces_outer_core), &
+           request_send_scalar_oc(num_interfaces_outer_core), &
+           request_recv_scalar_oc(num_interfaces_outer_core), &
+           stat=ier)
+  if (ier /= 0 ) call exit_mpi(myrank,'Error allocating array buffer_send_vector_outer_core etc.')
+  buffer_send_scalar_outer_core(:,:,:) = 0.0; buffer_recv_scalar_outer_core(:,:,:) = 0.0
+  request_send_scalar_oc(:) = 0; request_recv_scalar_oc(:) = 0
+#else
   allocate(buffer_send_scalar_outer_core(max_nibool_interfaces_oc,num_interfaces_outer_core), &
            buffer_recv_scalar_outer_core(max_nibool_interfaces_oc,num_interfaces_outer_core), &
            request_send_scalar_oc(num_interfaces_outer_core), &
@@ -1346,6 +1492,7 @@
   if (ier /= 0 ) call exit_mpi(myrank,'Error allocating array buffer_send_vector_outer_core etc.')
   buffer_send_scalar_outer_core(:,:) = 0.0; buffer_recv_scalar_outer_core(:,:) = 0.0
   request_send_scalar_oc(:) = 0; request_recv_scalar_oc(:) = 0
+#endif
 
   if (SIMULATION_TYPE == 3) then
     allocate(b_buffer_send_scalar_outer_core(max_nibool_interfaces_oc,num_interfaces_outer_core), &
@@ -1403,6 +1550,16 @@
     endif
   enddo
 
+#ifdef USE_MCM
+  allocate(buffer_send_vector_inner_core(NDIM,NF,max_nibool_interfaces_ic,num_interfaces_inner_core), &
+           buffer_recv_vector_inner_core(NDIM,NF,max_nibool_interfaces_ic,num_interfaces_inner_core), &
+           request_send_vector_ic(num_interfaces_inner_core), &
+           request_recv_vector_ic(num_interfaces_inner_core), &
+           stat=ier)
+  if (ier /= 0 ) call exit_mpi(myrank,'Error allocating array buffer_send_vector_inner_core etc.')
+  buffer_send_vector_inner_core(:,:,:,:) = 0.0; buffer_recv_vector_inner_core(:,:,:,:) = 0.0
+  request_send_vector_ic(:) = 0; request_recv_vector_ic(:) = 0
+#else
   allocate(buffer_send_vector_inner_core(NDIM,max_nibool_interfaces_ic,num_interfaces_inner_core), &
            buffer_recv_vector_inner_core(NDIM,max_nibool_interfaces_ic,num_interfaces_inner_core), &
            request_send_vector_ic(num_interfaces_inner_core), &
@@ -1411,6 +1568,7 @@
   if (ier /= 0 ) call exit_mpi(myrank,'Error allocating array buffer_send_vector_inner_core etc.')
   buffer_send_vector_inner_core(:,:,:) = 0.0; buffer_recv_vector_inner_core(:,:,:) = 0.0
   request_send_vector_ic(:) = 0; request_recv_vector_ic(:) = 0
+#endif
 
   if (SIMULATION_TYPE == 3) then
     allocate(b_buffer_send_vector_inner_core(NDIM,max_nibool_interfaces_ic,num_interfaces_inner_core), &
@@ -1938,9 +2096,15 @@
   call bcast_all_cr_for_database(gammax_crust_mantle(1,1,1,1), size(gammax_crust_mantle,kind=4))
   call bcast_all_cr_for_database(gammay_crust_mantle(1,1,1,1), size(gammay_crust_mantle,kind=4))
   call bcast_all_cr_for_database(gammaz_crust_mantle(1,1,1,1), size(gammaz_crust_mantle,kind=4))
+#ifdef USE_MCM
+  call bcast_all_cr_for_database(rhostore_crust_mantle(1,1,1,1,1), size(rhostore_crust_mantle,kind=4))
+  call bcast_all_cr_for_database(kappavstore_crust_mantle(1,1,1,1,1), size(kappavstore_crust_mantle,kind=4))
+  call bcast_all_cr_for_database(muvstore_crust_mantle(1,1,1,1,1), size(muvstore_crust_mantle,kind=4))
+#else
   call bcast_all_cr_for_database(rhostore_crust_mantle(1,1,1,1), size(rhostore_crust_mantle,kind=4))
   call bcast_all_cr_for_database(kappavstore_crust_mantle(1,1,1,1), size(kappavstore_crust_mantle,kind=4))
   call bcast_all_cr_for_database(muvstore_crust_mantle(1,1,1,1), size(muvstore_crust_mantle,kind=4))
+#endif
   call bcast_all_cr_for_database(kappahstore_crust_mantle(1,1,1,1), size(kappahstore_crust_mantle,kind=4))
   call bcast_all_cr_for_database(muhstore_crust_mantle(1,1,1,1), size(muhstore_crust_mantle,kind=4))
   call bcast_all_cr_for_database(eta_anisostore_crust_mantle(1,1,1,1), size(eta_anisostore_crust_mantle,kind=4))
@@ -1970,6 +2134,15 @@
 
   call bcast_all_i_for_database(ibool_crust_mantle(1,1,1,1), size(ibool_crust_mantle,kind=4))
   call bcast_all_l_for_database(ispec_is_tiso_crust_mantle(1), size(ispec_is_tiso_crust_mantle,kind=4))
+#ifdef USE_MCM
+  call bcast_all_cr_for_database(rmassx_crust_mantle(1,1), size(rmassx_crust_mantle,kind=4))
+  call bcast_all_cr_for_database(rmassy_crust_mantle(1,1), size(rmassy_crust_mantle,kind=4))
+  call bcast_all_cr_for_database(rmassz_crust_mantle(1,1), size(rmassz_crust_mantle,kind=4))
+  !call bcast_all_i_for_database(NGLOB_CRUST_MANTLE_OCEANS, 1)
+  call bcast_all_cr_for_database(rmass_ocean_load(1), size(rmass_ocean_load,kind=4))
+  call bcast_all_cr_for_database(b_rmassx_crust_mantle(1,1), size(b_rmassx_crust_mantle,kind=4))
+  call bcast_all_cr_for_database(b_rmassy_crust_mantle(1,1), size(b_rmassy_crust_mantle,kind=4))
+#else
   call bcast_all_cr_for_database(rmassx_crust_mantle(1), size(rmassx_crust_mantle,kind=4))
   call bcast_all_cr_for_database(rmassy_crust_mantle(1), size(rmassy_crust_mantle,kind=4))
   call bcast_all_cr_for_database(rmassz_crust_mantle(1), size(rmassz_crust_mantle,kind=4))
@@ -1977,6 +2150,7 @@
   call bcast_all_cr_for_database(rmass_ocean_load(1), size(rmass_ocean_load,kind=4))
   call bcast_all_cr_for_database(b_rmassx_crust_mantle(1), size(b_rmassx_crust_mantle,kind=4))
   call bcast_all_cr_for_database(b_rmassy_crust_mantle(1), size(b_rmassy_crust_mantle,kind=4))
+#endif
 
   end subroutine bcast_mesh_databases_CM
 

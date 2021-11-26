@@ -336,7 +336,11 @@ module specfem_par
 
   ! seismograms
   integer :: it_begin,it_end
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: seismograms
+#else
   real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: seismograms
+#endif
   integer :: seismo_offset, seismo_current
 
   ! strain seismograms
@@ -390,8 +394,13 @@ module specfem_par
   integer, dimension(:), allocatable :: my_neighbors_crust_mantle,nibool_interfaces_crust_mantle
   integer, dimension(:,:), allocatable :: ibool_interfaces_crust_mantle
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_cm,b_buffer_recv_vector_cm
+#else
   real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle
   real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_cm,b_buffer_recv_vector_cm
+#endif
 
   integer, dimension(:), allocatable :: request_send_vector_cm,request_recv_vector_cm
   integer, dimension(:), allocatable :: b_request_send_vector_cm,b_request_recv_vector_cm
@@ -402,8 +411,13 @@ module specfem_par
   integer, dimension(:), allocatable :: my_neighbors_inner_core,nibool_interfaces_inner_core
   integer, dimension(:,:), allocatable :: ibool_interfaces_inner_core
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: buffer_send_vector_inner_core,buffer_recv_vector_inner_core
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core
+#else
   real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: buffer_send_vector_inner_core,buffer_recv_vector_inner_core
   real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core
+#endif
 
   integer, dimension(:), allocatable :: request_send_vector_ic,request_recv_vector_ic
   integer, dimension(:), allocatable :: b_request_send_vector_ic,b_request_recv_vector_ic
@@ -414,8 +428,13 @@ module specfem_par
   integer, dimension(:), allocatable :: my_neighbors_outer_core,nibool_interfaces_outer_core
   integer, dimension(:,:), allocatable :: ibool_interfaces_outer_core
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: buffer_send_scalar_outer_core,buffer_recv_scalar_outer_core
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: b_buffer_send_scalar_outer_core,b_buffer_recv_scalar_outer_core
+#else
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: buffer_send_scalar_outer_core,buffer_recv_scalar_outer_core
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: b_buffer_send_scalar_outer_core,b_buffer_recv_scalar_outer_core
+#endif
 
   integer, dimension(:), allocatable :: request_send_scalar_oc,request_recv_scalar_oc
   integer, dimension(:), allocatable :: b_request_send_scalar_oc,b_request_recv_scalar_oc
@@ -549,7 +568,11 @@ module specfem_par_crustmantle
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
     deriv_mapping_crust_mantle
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:,:), allocatable :: sum_terms_crust_mantle
+#else
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: sum_terms_crust_mantle
+#endif
 
   real(kind=CUSTOM_REAL), dimension(:), allocatable :: &
     xstore_crust_mantle,ystore_crust_mantle,zstore_crust_mantle
@@ -557,8 +580,13 @@ module specfem_par_crustmantle
   real(kind=CUSTOM_REAL), dimension(:,:),allocatable :: rstore_crust_mantle
 
   ! arrays for isotropic elements stored only where needed to save space
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
+    rhostore_crust_mantle,kappavstore_crust_mantle,muvstore_crust_mantle
+#else
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
     rhostore_crust_mantle,kappavstore_crust_mantle,muvstore_crust_mantle
+#endif
 
   ! arrays for anisotropic elements stored only where needed to save space
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
@@ -585,6 +613,18 @@ module specfem_par_crustmantle
   ! on Stacey edges for the crust_mantle and outer_core regions but not for the inner_core region
   ! thus the mass matrix must be replaced by three mass matrices including the "C" damping matrix
   !
+#ifdef USE_MCM
+  ! if absorbing_conditions are not set or if NCHUNKS=6, only one mass matrix is needed
+  ! for the sake of performance, only "rmassz" array will be filled and "rmassx" & "rmassy" will be obsolete
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable, target :: rmassz_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: b_rmassz_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: rmassx_crust_mantle,rmassy_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: b_rmassx_crust_mantle,b_rmassy_crust_mantle
+
+  ! displacement, velocity, acceleration
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: &
+     displ_crust_mantle,veloc_crust_mantle,accel_crust_mantle
+#else
   ! if absorbing_conditions are not set or if NCHUNKS=6, only one mass matrix is needed
   ! for the sake of performance, only "rmassz" array will be filled and "rmassx" & "rmassy" will be obsolete
   real(kind=CUSTOM_REAL), dimension(:), allocatable, target :: rmassz_crust_mantle
@@ -595,6 +635,7 @@ module specfem_par_crustmantle
   ! displacement, velocity, acceleration
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
      displ_crust_mantle,veloc_crust_mantle,accel_crust_mantle
+#endif
 
   ! ADJOINT
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
@@ -763,7 +804,11 @@ module specfem_par_innercore
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
     deriv_mapping_inner_core
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:,:), allocatable :: sum_terms_inner_core
+#else
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: sum_terms_inner_core
+#endif
 
   ! material parameters
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
@@ -789,8 +834,13 @@ module specfem_par_innercore
   real(kind=CUSTOM_REAL), dimension(:), pointer :: b_rmassx_inner_core,b_rmassy_inner_core
 
   ! displacement, velocity, acceleration
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: &
+    displ_inner_core,veloc_inner_core,accel_inner_core
+#else
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
     displ_inner_core,veloc_inner_core,accel_inner_core
+#endif
   ! ADJOINT
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
     b_displ_inner_core,b_veloc_inner_core,b_accel_inner_core
@@ -887,7 +937,11 @@ module specfem_par_outercore
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
     deriv_mapping_outer_core
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: sum_terms_outer_core
+#else
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: sum_terms_outer_core
+#endif
 
   real(kind=CUSTOM_REAL), dimension(:), allocatable :: &
     xstore_outer_core,ystore_outer_core,zstore_outer_core
@@ -901,8 +955,13 @@ module specfem_par_outercore
   real(kind=CUSTOM_REAL), dimension(:), pointer :: b_rmass_outer_core
 
   ! velocity potential
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
+    displ_outer_core,veloc_outer_core,accel_outer_core
+#else
   real(kind=CUSTOM_REAL), dimension(:), allocatable :: &
     displ_outer_core,veloc_outer_core,accel_outer_core
+#endif
 
   ! ADJOINT
   real(kind=CUSTOM_REAL), dimension(:), allocatable :: &

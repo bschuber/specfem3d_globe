@@ -62,6 +62,10 @@
     tau_s_store,tau_e_store,Qmu_store, &
     prname
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+#endif
+
   implicit none
 
   ! doubling mesh flag
@@ -169,6 +173,16 @@
     write(IOUT) muvstore ! note: muvstore needed for kernel/movies/etc.
   endif
 
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore contain
+    ! the 1-D kappa, mu and rho values
+    write(IOUT) eta_anisostore
+    write(IOUT) kappahstore
+    write(IOUT) muhstore
+  endif
+#endif
+
   ! other terms needed in the solid regions only
   select case(iregion_code)
   case (IREGION_CRUST_MANTLE)
@@ -244,6 +258,13 @@
   endif
 
   write(IOUT) rmassz
+
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, rmassy contains the mass matrix for the 1-D model
+    write(IOUT) rmassy
+  endif
+#endif
 
   ! mass matrices for backward simulation when ROTATION is .true.
   if (ROTATION .and. EXACT_MASS_MATRIX_FOR_ROTATION) then

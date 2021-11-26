@@ -45,12 +45,21 @@
 
   if (.not. GPU_MODE) then
     ! on CPU
+#ifdef USE_MCM
+    ! mantle
+    accel_crust_mantle(:,:,:) = 0._CUSTOM_REAL
+    ! outer core
+    accel_outer_core(:,:) = 0._CUSTOM_REAL
+    ! inner core
+    accel_inner_core(:,:,:) = 0._CUSTOM_REAL
+#else
     ! mantle
     accel_crust_mantle(:,:) = 0._CUSTOM_REAL
     ! outer core
     accel_outer_core(:) = 0._CUSTOM_REAL
     ! inner core
     accel_inner_core(:,:) = 0._CUSTOM_REAL
+#endif
   else
     ! on GPU
     call update_displ_lddrk_gpu(Mesh_pointer,1) ! FORWARD_OR_ADJOINT == 1

@@ -34,6 +34,10 @@
   use specfem_par_innercore
   use specfem_par_movie
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
 ! note: instead of using size(factor_common_crust_mantle,5), we use the ATT4_VAL/ATT5_VAL in the function calls;
@@ -201,6 +205,23 @@
           ! on CPU
           ! sends accel values to corresponding MPI interface neighbors
           ! crust mantle
+#ifdef USE_MCM
+          call assemble_MPI_vector_s_1D3D(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
+                        accel_crust_mantle, &
+                        buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle, &
+                        num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
+                        nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
+                        my_neighbors_crust_mantle, &
+                        request_send_vector_cm,request_recv_vector_cm)
+          ! inner core
+          call assemble_MPI_vector_s_1D3D(NPROCTOT_VAL,NGLOB_INNER_CORE, &
+                        accel_inner_core, &
+                        buffer_send_vector_inner_core,buffer_recv_vector_inner_core, &
+                        num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                        nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
+                        my_neighbors_inner_core, &
+                        request_send_vector_ic,request_recv_vector_ic)
+#else
           call assemble_MPI_vector_s(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                         accel_crust_mantle, &
                         buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle, &
@@ -216,6 +237,7 @@
                         nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                         my_neighbors_inner_core, &
                         request_send_vector_ic,request_recv_vector_ic)
+#endif
         else
           ! on GPU
           ! sends accel values to corresponding MPI interface neighbors
@@ -256,6 +278,24 @@
       if (NPROCTOT_VAL > 1) then
         if (.not. GPU_MODE) then
           ! on CPU
+#ifdef USE_MCM
+          ! crust mantle
+          call assemble_MPI_vector_w_1D3D(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
+                                accel_crust_mantle, &
+                                buffer_recv_vector_crust_mantle,num_interfaces_crust_mantle, &
+                                max_nibool_interfaces_cm, &
+                                nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
+                                my_neighbors_crust_mantle, &
+                                request_send_vector_cm,request_recv_vector_cm)
+          ! inner core
+          call assemble_MPI_vector_w_1D3D(NPROCTOT_VAL,NGLOB_INNER_CORE, &
+                                accel_inner_core, &
+                                buffer_recv_vector_inner_core,num_interfaces_inner_core, &
+                                max_nibool_interfaces_ic, &
+                                nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
+                                my_neighbors_inner_core, &
+                                request_send_vector_ic,request_recv_vector_ic)
+#else
           ! crust mantle
           call assemble_MPI_vector_w(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                                 accel_crust_mantle, &
@@ -272,6 +312,7 @@
                                 nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                                 my_neighbors_inner_core, &
                                 request_send_vector_ic,request_recv_vector_ic)
+#endif
         else
           ! on GPU
           if (GPU_ASYNC_COPY) then
