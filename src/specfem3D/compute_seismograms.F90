@@ -37,24 +37,44 @@
 
   use specfem_par_crustmantle, only: ibool_crust_mantle
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: nglob
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,nglob),intent(in) :: displ
+#else
   real(kind=CUSTOM_REAL), dimension(NDIM,nglob),intent(in) :: displ
+#endif
 
   integer,intent(in) :: seismo_current
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NCMP,NF,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(out) :: &
+    seismograms
+
+  ! local parameters
+  double precision :: uxd(NF),uyd(NF),uzd(NF),hlagrange
+
+  double precision :: uxr(NF),uyr(NF),uzr(NF)
+
+#else
   real(kind=CUSTOM_REAL), dimension(NCMP,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(out) :: &
     seismograms
 
   ! local parameters
   double precision :: uxd,uyd,uzd,hlagrange
-  integer :: ispec,iglob,irec_local,irec
-  integer :: i,j,k
-
   double precision :: uxr,uyr,uzr
 
+#endif
+
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ) :: rotations_elem ! BS BS ROT
+
+  integer :: ispec,iglob,irec_local,irec
+  integer :: i,j,k
 
   do irec_local = 1,nrec_local
 
@@ -75,9 +95,17 @@
 
           hlagrange = hxir_store(i,irec_local) * hetar_store(j,irec_local) * hgammar_store(k,irec_local)
 
+#ifdef USE_MCM
+         do iwf = 1,NF
+          uxd(iwf) = uxd(iwf) + dble(displ(1,iwf,iglob))*hlagrange
+          uyd(iwf) = uyd(iwf) + dble(displ(2,iwf,iglob))*hlagrange
+          uzd(iwf) = uzd(iwf) + dble(displ(3,iwf,iglob))*hlagrange
+         enddo
+#else
           uxd = uxd + dble(displ(1,iglob))*hlagrange
           uyd = uyd + dble(displ(2,iglob))*hlagrange
           uzd = uzd + dble(displ(3,iglob))*hlagrange
+#endif
 
         enddo
       enddo
@@ -85,13 +113,54 @@
 
     ! store North, East and Vertical components
     ! distinguish between single and double precision for reals
+#ifdef USE_MCM
+   do iwf = 1,NF
+    seismograms(1:NDIM,iwf,irec_local,seismo_current) = real(scale_displ*(nu_rec(1:NDIM,1,irec)*uxd(iwf) + & ! BS BS ROT
+                                                                      nu_rec(1:NDIM,2,irec)*uyd(iwf) + &
+                                                                      nu_rec(1:NDIM,3,irec)*uzd(iwf)), &
+                                                    kind=CUSTOM_REAL)
+   enddo
+#else
     seismograms(1:NDIM,irec_local,seismo_current) = real(scale_displ*(nu_rec(1:NDIM,1,irec)*uxd + & ! BS BS ROT
                                                                       nu_rec(1:NDIM,2,irec)*uyd + &
                                                                       nu_rec(1:NDIM,3,irec)*uzd), &
                                                     kind=CUSTOM_REAL)
+#endif
 ! BS BS begin rotational seismograms
     if (NCMP==NDIM*2) then
 
+#ifdef USE_MCM
+   do iwf = 1,NF
+       rotations_elem=ZERO
+       call compute_curl(rotations_elem,ispec,reshape(displ(:,iwf,:),(/NDIM,nglob/)),ibool_crust_mantle)
+
+      ! perform the general interpolation using Lagrange polynomials
+      uxr = ZERO
+      uyr = ZERO
+      uzr = ZERO
+
+      do k = 1,NGLLZ
+        do j = 1,NGLLY
+          do i = 1,NGLLX
+
+            hlagrange = hxir_store(irec_local,i)*hetar_store(irec_local,j)*hgammar_store(irec_local,k)
+
+            uxr = uxr + dble(rotations_elem(1,i,j,k))*hlagrange
+            uyr = uyr + dble(rotations_elem(2,i,j,k))*hlagrange
+            uzr = uzr + dble(rotations_elem(3,i,j,k))*hlagrange
+
+          enddo
+        enddo
+      enddo
+
+    ! store North, East and Vertical components
+    ! distinguish between single and double precision for reals
+      seismograms(NDIM+1:NDIM*2,iwf,irec_local,seismo_current) = real((nu_rec(1:NDIM,1,irec)*uxr + &
+                                                                   nu_rec(1:NDIM,2,irec)*uyr + &
+                                                                   nu_rec(1:NDIM,3,irec)*uzr), &
+                                                             kind=CUSTOM_REAL)
+   enddo
+#else
        rotations_elem=ZERO
        call compute_curl(rotations_elem,ispec,displ,ibool_crust_mantle)
 
@@ -120,6 +189,7 @@
                                                                    nu_rec(1:NDIM,2,irec)*uyr + &
                                                                    nu_rec(1:NDIM,3,irec)*uzr), &
                                                              kind=CUSTOM_REAL)
+#endif
     endif ! NCMP==NDIM*2
 
   enddo

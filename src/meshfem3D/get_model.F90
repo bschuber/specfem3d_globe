@@ -59,6 +59,10 @@
     mu0store,Gc_prime_store,Gs_prime_store, &
     rho_vp,rho_vs
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+#endif
+
   implicit none
 
   integer :: iregion_code,ispec,nspec,idoubling
@@ -229,6 +233,16 @@
         muvstore(i,j,k,ispec) = real(rho*vsv*vsv, kind=CUSTOM_REAL)
         muhstore(i,j,k,ispec) = real(rho*vsh*vsh, kind=CUSTOM_REAL)
         eta_anisostore(i,j,k,ispec) = real(eta_aniso, kind=CUSTOM_REAL)
+
+#ifdef USE_MCM
+    ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore shall contain
+    ! the 1-D kappa, mu and rho values. vph and vsh hold the 1-D seismic velocities and 
+    ! eta_aniso is set to 1-D rho values in meshfem3D_models_get1Dmntle_val()
+    if (SEM3D_1D_PLUS_3D) then
+        kappahstore(i,j,k,ispec) = real(eta_aniso*(vph*vph - 4.d0/3.d0*vsh*vsh), kind=CUSTOM_REAL)
+        muhstore(i,j,k,ispec) = real(eta_aniso*vsh*vsh, kind=CUSTOM_REAL)
+    endif
+#endif
 
         if (ABSORBING_CONDITIONS) then
           if (iregion_code == IREGION_OUTER_CORE) then

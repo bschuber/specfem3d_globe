@@ -47,6 +47,10 @@
     ABSORBING_CONDITIONS, &
     LOCAL_PATH,ABSORBING_CONDITIONS
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+#endif
+
   implicit none
 
   integer :: iregion_code
@@ -82,11 +86,20 @@
   integer, dimension(nspec) :: idoubling
   logical, dimension(nspec) :: ispec_is_tiso
 
+#ifdef USE_MCM
+  ! mass matrices and additional ocean load mass matrix
+  real(kind=CUSTOM_REAL), dimension(nglob_xy) :: rmassx
+  real(kind=CUSTOM_REAL), dimension(nglob_xy) :: b_rmassx,b_rmassy
+
+  real(kind=CUSTOM_REAL), dimension(nglob)    :: rmassy
+  real(kind=CUSTOM_REAL), dimension(nglob)    :: rmassz
+#else
   ! mass matrices and additional ocean load mass matrix
   real(kind=CUSTOM_REAL), dimension(nglob_xy) :: rmassx,rmassy
   real(kind=CUSTOM_REAL), dimension(nglob_xy) :: b_rmassx,b_rmassy
 
   real(kind=CUSTOM_REAL), dimension(nglob)    :: rmassz
+#endif
 
   integer :: nglob_oceans
   real(kind=CUSTOM_REAL), dimension(nglob_oceans) :: rmass_ocean_load
@@ -148,6 +161,16 @@
   if (iregion_code /= IREGION_OUTER_CORE) then
     read(IIN) muvstore
   endif
+
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore contain
+    ! the 1-D kappa, mu and rho values
+    read(IIN) eta_anisostore
+    read(IIN) kappahstore
+    read(IIN) muhstore
+  endif
+#endif
 
   ! solid regions
   select case(iregion_code)
@@ -223,6 +246,13 @@
   endif
 
   read(IIN) rmassz
+
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, rmassy contains the mass matrix for the 1-D model
+    read(IIN) rmassy
+  endif
+#endif
 
   if (((ROTATION_VAL .and. EXACT_MASS_MATRIX_FOR_ROTATION_VAL) .and. iregion_code == IREGION_CRUST_MANTLE) .or. &
       ((ROTATION_VAL .and. EXACT_MASS_MATRIX_FOR_ROTATION_VAL) .and. iregion_code == IREGION_INNER_CORE)) then

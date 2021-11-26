@@ -1679,6 +1679,11 @@
   subroutine setup_receivers_precompute_intp()
 
   use specfem_par
+
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
@@ -1738,6 +1743,9 @@
 
     ! allocates seismogram array
     if (SIMULATION_TYPE == 1 .or. SIMULATION_TYPE == 3) then
+#ifdef USE_MCM
+      allocate(seismograms(NCMP,NF,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
+#else
       allocate(seismograms(NCMP,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
       if (ier /= 0) stop 'Error while allocating seismograms'
     else
@@ -1756,16 +1764,25 @@
       sloc_der(:,:) = 0._CUSTOM_REAL
       stshift_der(:) = 0._CUSTOM_REAL
       shdur_der(:) = 0._CUSTOM_REAL
+#endif
     endif
     ! initializes seismograms
+#ifdef USE_MCM
+    seismograms(:,:,:,:) = 0._CUSTOM_REAL
+#else
     seismograms(:,:,:) = 0._CUSTOM_REAL
+#endif
     ! adjoint seismograms
     it_adj_written = 0
   else
     ! dummy arrays
     ! allocates dummy array since we need it to pass as argument e.g. in write_seismograms() routine
     ! note: nrec_local is zero, Fortran 90/95 should allow zero-sized array allocation...
+#ifdef USE_MCM
+    allocate(seismograms(NCMP,NF,0,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
+#else
     allocate(seismograms(NCMP,0,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
+#endif
     if (ier /= 0) stop 'Error while allocating zero seismograms'
     ! dummy allocation
     allocate(hxir_store(1,1), &

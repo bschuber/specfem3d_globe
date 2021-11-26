@@ -424,9 +424,16 @@
       if (vtkmask(iglob) .eqv. .true.) then
         inum = inum + 1
         ! stores norm of velocity vector
+#ifdef USE_MCM
+        ! We only output the 3-D wavefield in case of SEM3D_1D_PLUS_3D, thus index "1" in second dimension
+        vtkdata(inum) = sqrt(veloc_crust_mantle(1,1,iglob)**2 &
+                           + veloc_crust_mantle(2,1,iglob)**2 &
+                           + veloc_crust_mantle(3,1,iglob)**2)
+#else
         vtkdata(inum) = sqrt(veloc_crust_mantle(1,iglob)**2 &
                            + veloc_crust_mantle(2,iglob)**2 &
                            + veloc_crust_mantle(3,iglob)**2)
+#endif
       endif
     enddo
 

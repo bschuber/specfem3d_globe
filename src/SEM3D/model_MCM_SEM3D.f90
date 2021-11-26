@@ -2,7 +2,7 @@
 subroutine set_model_MCM_params_SEM3D()
 
   use constants, only: & 
-    IMAIN, MAX_STRING_LEN, GRAV, REFERENCE_MODEL_MCM, THREE_D_MODEL_MCM
+    IMAIN, MAX_STRING_LEN, GRAV, REFERENCE_MODEL_MCM, THREE_D_MODEL_MCM, NDIM
 
   use shared_input_parameters, only: &
   !  SAVE_MESH_FILES
@@ -12,7 +12,8 @@ subroutine set_model_MCM_params_SEM3D()
     HONOR_1D_SPHERICAL_MOHO,CRUSTAL,ONE_CRUST,CASE_3D,TRANSVERSE_ISOTROPY, &
     MODEL_3D_MANTLE_PERTUBATIONS,ANISOTROPIC_3D_MANTLE, &
     ATTENUATION_3D, &
-    ANISOTROPIC_INNER_CORE
+    ANISOTROPIC_INNER_CORE, &
+    NCHUNKS
 
   use model_MCM_params
 
@@ -28,6 +29,16 @@ subroutine set_model_MCM_params_SEM3D()
   ! We are running in SPECFEM3D_GLOBE
   MCM_V%SEM3D = .true.
 
+  ! By default, we are running both 1-D and 3-D wavefields in a single simulation
+  SEM3D_1D_PLUS_3D = .true.
+
+  if (SEM3D_1D_PLUS_3D) SEM3D_NF = 2
+
+  if (SEM3D_1D_PLUS_3D .and. NCHUNKS < 6) then
+    write(*,*) ' ERROR in set_model_MCM_params_SEM3D:   Parameters SEM3D_1D_PLUS_3D and NCHUNKS are inconsistent!'
+    write(*,*) ' !!!!!!!!!!!!!!!!!!!!!!!! !!!!!!!!!!!   NCHUNKS must be 6 in case of SEM3D_1D_PLUS_3D = .true.  !'
+    stop 30
+  endif
 
   !call chop_model_MCM(MODEL)
   call read_model_MCM_params()
@@ -42,7 +53,7 @@ subroutine set_model_MCM_params_SEM3D()
 
     !MCM_V%READ_LOCAL_CHUNK = .true. ! only read local part of MCM temperature and composition to reduce memory requirements
 
-    USE_MCM = .true.
+    !USE_MCM = .true. ! Not used any more
 
     MCM_V%verbose = .true. 
     MCM_V%IMAIN = IMAIN ! make sure that we output to the same file in case of running within SEM3D

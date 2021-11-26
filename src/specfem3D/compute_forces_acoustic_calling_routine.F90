@@ -32,6 +32,11 @@
   use specfem_par
   use specfem_par_outercore
   use specfem_par_movie, only: div_displ_outer_core
+
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
@@ -118,6 +123,15 @@
         ! sends out MPI interface data (non-blocking)
         if (.not. GPU_MODE) then
           ! on CPU
+#ifdef USE_MCM
+          call assemble_MPI_scalar_s_1D3D(NPROCTOT_VAL,NGLOB_OUTER_CORE, &
+                                     accel_outer_core, &
+                                     buffer_send_scalar_outer_core,buffer_recv_scalar_outer_core, &
+                                     num_interfaces_outer_core,max_nibool_interfaces_oc, &
+                                     nibool_interfaces_outer_core,ibool_interfaces_outer_core, &
+                                     my_neighbors_outer_core, &
+                                     request_send_scalar_oc,request_recv_scalar_oc)
+#else
           call assemble_MPI_scalar_s(NPROCTOT_VAL,NGLOB_OUTER_CORE, &
                                      accel_outer_core, &
                                      buffer_send_scalar_outer_core,buffer_recv_scalar_outer_core, &
@@ -125,6 +139,7 @@
                                      nibool_interfaces_outer_core,ibool_interfaces_outer_core, &
                                      my_neighbors_outer_core, &
                                      request_send_scalar_oc,request_recv_scalar_oc)
+#endif
         else
           ! on GPU
           ! sends accel values to corresponding MPI interface neighbors
@@ -152,6 +167,15 @@
         ! waits for send/receive requests to be completed and assembles values
         if (.not. GPU_MODE) then
           ! on CPU
+#ifdef USE_MCM
+          call assemble_MPI_scalar_w_1D3D(NPROCTOT_VAL,NGLOB_OUTER_CORE, &
+                                     accel_outer_core, &
+                                     buffer_recv_scalar_outer_core,num_interfaces_outer_core, &
+                                     max_nibool_interfaces_oc, &
+                                     nibool_interfaces_outer_core,ibool_interfaces_outer_core, &
+                                     my_neighbors_outer_core, &
+                                     request_send_scalar_oc,request_recv_scalar_oc)
+#else
           call assemble_MPI_scalar_w(NPROCTOT_VAL,NGLOB_OUTER_CORE, &
                                      accel_outer_core, &
                                      buffer_recv_scalar_outer_core,num_interfaces_outer_core, &
@@ -159,6 +183,7 @@
                                      nibool_interfaces_outer_core,ibool_interfaces_outer_core, &
                                      my_neighbors_outer_core, &
                                      request_send_scalar_oc,request_recv_scalar_oc)
+#endif
         else
           ! on GPU
           if (GPU_ASYNC_COPY) then
@@ -449,6 +474,10 @@
 
   use specfem_par_outercore, only: sum_terms_outer_core
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: NSPEC_ROT,NGLOB
@@ -462,8 +491,13 @@
     A_array_rotation_lddrk,B_array_rotation_lddrk
 
   ! displacement and acceleration
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLOB),intent(in) :: displfluid
+  real(kind=CUSTOM_REAL), dimension(NF,NGLOB),intent(inout) :: accelfluid
+#else
   real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: displfluid
   real(kind=CUSTOM_REAL), dimension(NGLOB),intent(inout) :: accelfluid
+#endif
 
   ! divergence of displacement
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE_3DMOVIE),intent(out) :: div_displfluid

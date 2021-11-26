@@ -213,10 +213,18 @@
           OUTPUT_FILES, &
           WRITE_SEISMOGRAMS_BY_MAIN
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: one_seismogram
+#else
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: one_seismogram
+#endif
 
   integer :: iproc,sender,irec_local,irec,ier,receiver
   integer :: nrec_local_received
@@ -224,7 +232,11 @@
   character(len=MAX_STRING_LEN) :: sisname
 
   ! allocates single station seismogram
+#ifdef USE_MCM
+  allocate(one_seismogram(NCMP,NF,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
+#else
   allocate(one_seismogram(NCMP,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
+#endif
   if (ier /= 0) call exit_mpi(myrank,'Error while allocating one temporary seismogram')
 
     !! initializes the ASDF data structure by allocating arrays
@@ -238,7 +250,11 @@
       ! get global number of that receiver
       irec = number_receiver_global(irec_local)
 
+#ifdef USE_MCM
+      one_seismogram(:,1:NF,:) = seismograms(:,1:NF,irec_local,:)
+#else
       one_seismogram(:,:) = seismograms(:,irec_local,:)
+#endif
 
       ! write this seismogram
       ! note: ASDF data structure is given in module
@@ -255,6 +271,7 @@
     call close_asdf_data()
   endif
 
+#ifndef USE_MCM
   ! ASCII / SAC format
   if (OUTPUT_SEISMOS_ASCII_TEXT .or. OUTPUT_SEISMOS_SAC_ALPHANUM .or. OUTPUT_SEISMOS_SAC_BINARY) then
 
@@ -414,6 +431,9 @@
 
   endif ! ASCII / SAC format
 
+! Closing statement for #ifndef USE_MCM
+#endif
+
   deallocate(one_seismogram)
 
   end subroutine write_seismograms_to_file
@@ -440,14 +460,25 @@
 
   use constants, only: NCMP ! BS BS ROT
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: irec,irec_local
   logical,intent(in) :: is_for_asdf
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NCMP,NF,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(in) :: one_seismogram
+
+  ! local parameters
+  real(kind=CUSTOM_REAL), dimension(5,NF,NTSTEP_BETWEEN_OUTPUT_SEISMOS) :: seismogram_tmp
+#else
   real(kind=CUSTOM_REAL), dimension(NCMP,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(in) :: one_seismogram
 
   ! local parameters
   real(kind=CUSTOM_REAL), dimension(5,NTSTEP_BETWEEN_OUTPUT_SEISMOS) :: seismogram_tmp
+#endif
   integer :: iorientation,length_station_name,length_network_name
 
   character(len=4) :: chn
@@ -465,7 +496,11 @@
   integer icmp,cmp_offset ! BS BS ROT for rotational seismograms
 
   ! initializes
+#ifdef USE_MCM
+  seismogram_tmp(:,:,:) = 0.0_CUSTOM_REAL
+#else
   seismogram_tmp(:,:) = 0.0_CUSTOM_REAL
+#endif
 
   ! get band code
   call band_instrument_code(DT,bic)
@@ -534,21 +569,43 @@
       ! new variable seismogram_tmp
       if (iorientation == 4) then ! radial component
          do isample = 1,seismo_current
+#ifdef USE_MCM
+          do iwf = 1,NF
+            seismogram_tmp(iorientation,iwf,isample) = &
+               cphi * one_seismogram(cmp_offset+1,iwf,isample) + &
+               sphi * one_seismogram(cmp_offset+2,iwf,isample) ! BS BS ROT: for rotational seismograms
+          enddo
+#else
             seismogram_tmp(iorientation,isample) = &
                cphi * one_seismogram(cmp_offset+1,isample) + &
                sphi * one_seismogram(cmp_offset+2,isample) ! BS BS ROT: for rotational seismograms
+#endif
          enddo
       else if (iorientation == 5) then ! transverse component
          do isample = 1,seismo_current
+#ifdef USE_MCM
+          do iwf = 1,NF
+            seismogram_tmp(iorientation,iwf,isample) = &
+            -1*sphi * one_seismogram(cmp_offset+1,iwf,isample) + &
+            cphi * one_seismogram(cmp_offset+2,iwf,isample) ! BS BS ROT: for rotational seismograms
+          enddo
+#else
             seismogram_tmp(iorientation,isample) = &
             -1*sphi * one_seismogram(cmp_offset+1,isample) + &
             cphi * one_seismogram(cmp_offset+2,isample) ! BS BS ROT: for rotational seismograms
+#endif
          enddo
       endif
 
     else ! keep NEZ components
       do isample = 1,seismo_current
+#ifdef USE_MCM
+       do iwf = 1,NF
+        seismogram_tmp(iorientation,iwf,isample) = one_seismogram(cmp_offset+iorientation,iwf,isample) ! BS BS ROT: for rotational seismograms
+       enddo
+#else
         seismogram_tmp(iorientation,isample) = one_seismogram(cmp_offset+iorientation,isample) ! BS BS ROT: for rotational seismograms
+#endif
       enddo
 
     endif
@@ -626,6 +683,7 @@
 
   ! for adjoint simulations, source locations become the "receivers" for storing seismograms
 
+#ifndef USE_MCM
   ! safety check
   if (WRITE_SEISMOGRAMS_BY_MAIN) &
     call exit_MPI(myrank,'Error write_adj_seismograms() needs WRITE_SEISMOGRAMS_BY_MAIN turned off')
@@ -696,6 +754,7 @@
       close(IOUT)
     enddo
   enddo
+#endif
 
   end subroutine write_adj_seismograms
 
@@ -725,6 +784,7 @@
   character(len=3) :: chn
   character(len=MAX_STRING_LEN) :: sisname
 
+#ifndef USE_MCM
   ! safety check
   if (WRITE_SEISMOGRAMS_BY_MAIN) &
     call exit_MPI(myrank,'Error write_seismograms_strain() needs WRITE_SEISMOGRAMS_BY_MAIN turned off')
@@ -798,6 +858,9 @@
 
     enddo
   enddo
+
+! Closing statement for #ifndef USE_MCM
+#endif
 
   end subroutine write_seismograms_strain
 

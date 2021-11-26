@@ -33,6 +33,10 @@
 
   use asdf_data, only: asdf_container
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+#endif
+
   implicit none
   ! Parameters
   integer,intent(in) :: nrec_local
@@ -60,6 +64,10 @@
   if (ier /= 0) call exit_MPI (myrank, 'Allocate failed.')
   allocate (asdf_container%records(total_seismos_local), STAT=ier)
   if (ier /= 0) call exit_MPI (myrank, 'Allocate failed.')
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D) &
+  allocate (asdf_container%records_1D(total_seismos_local), STAT=ier)
+#endif
 
   ! initializes
   asdf_container%receiver_name_array(:) = ""
@@ -95,12 +103,20 @@
 
   use asdf_data, only: asdf_container
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D, NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   ! Parameters
   character(len=4),intent(in) :: chn
   integer,intent(in) :: irec_local, irec, iorientation
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL),dimension(5,NF,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(in) :: seismogram_tmp
+#else
   real(kind=CUSTOM_REAL),dimension(5,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(in) :: seismogram_tmp
+#endif
 
   ! local Variables
   integer :: length_station_name, length_network_name
@@ -140,8 +156,26 @@
   ! initializes
   asdf_container%records(i)%record(:) = 0.0
 
+#ifdef USE_MCM
+  ! seismogram as real data
+  asdf_container%records(i)%record(1:seismo_current) = real(seismogram_tmp(iorientation, 1,1:seismo_current),kind=4)
+
+  if (SEM3D_1D_PLUS_3D) then
+    allocate (asdf_container%records_1D(i)%record(seismo_current), STAT=ier)
+    if (ier /= 0) call exit_MPI (myrank, 'Allocating ASDF container failed.')
+  
+    ! initializes
+    asdf_container%records_1D(i)%record(:) = 0.0
+  
+    ! seismogram as real data
+    asdf_container%records_1D(i)%record(1:seismo_current) = real(seismogram_tmp(iorientation, NF, 1:seismo_current),kind=4)
+  endif
+#else
+
   ! seismogram as real data
   asdf_container%records(i)%record(1:seismo_current) = real(seismogram_tmp(iorientation, 1:seismo_current),kind=4)
+
+#endif
 
   end subroutine store_asdf_data
 
@@ -156,6 +190,10 @@
 
   use asdf_data, only: asdf_container
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+#endif
+
   implicit none
 
   ! local Variables
@@ -164,6 +202,14 @@
   do i = 1, asdf_container%nrec_local*NCMP ! BS BS ROT
     deallocate(asdf_container%records(i)%record)
   enddo
+
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D) then
+   do i = 1, asdf_container%nrec_local*NCMP ! BS BS ROT
+    deallocate(asdf_container%records_1D(i)%record)
+   enddo
+  endif
+#endif
 
   deallocate (asdf_container%receiver_name_array)
   deallocate (asdf_container%network_array)
@@ -193,6 +239,10 @@
 
   use specfem_par, only: seismo_current,seismo_offset,DT,NSTEP,nrec_local, &
     event_name_SAC,OUTPUT_FILES,WRITE_SEISMOGRAMS_BY_MAIN
+
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D, NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
 
   implicit none
 
@@ -261,6 +311,11 @@
   ! Time variables
   character(len=ASDF_MAX_TIME_STRING_LENGTH) :: start_time_string, end_time_string, &
                                                 cmt_start_time_string, pde_start_time_string
+
+#ifdef USE_MCM
+  ! Output file name for easier handling in case of SEM3D_1D_PLUS_3D
+  character(len=ASDF_MAX_TIME_STRING_LENGTH) :: soutfile
+#endif
 
   ! alias MPI communicator
   call world_duplicate(comm)
@@ -427,11 +482,20 @@
   ! write ASDF
   !--------------------------------------------------------
 
+  soutfile = "synthetic.h5"
+
+#ifdef USE_MCM
+  do iwf = 1,NF
+    if (SEM3D_1D_PLUS_3D .and. iwf == 2) soutfile = "synthetic_1D.h5"
+#endif
+
   ! we only want to do these steps one time
   if (seismo_offset == 0) then
     if (myrank == 0) then
+
       ! user output
-      write(IMAIN,*) 'creating ASDF file: ',trim(OUTPUT_FILES) // "synthetic.h5"
+      !write(IMAIN,*) 'creating ASDF file: ',trim(OUTPUT_FILES) // "synthetic.h5"
+      write(IMAIN,*) 'creating ASDF file: ',trim(OUTPUT_FILES) // trim(soutfile)
       call flush_IMAIN()
 
       ! initialize HDF5
@@ -439,11 +503,12 @@
       if (ier /= 0) call exit_MPI(myrank,'Error ASDF initialize hdf5 failed')
 
       ! creates file for synthetics
-      call ASDF_create_new_file_serial_f(trim(OUTPUT_FILES) // "synthetic.h5" // C_NULL_CHAR, file_id)
+      !call ASDF_create_new_file_serial_f(trim(OUTPUT_FILES) // "synthetic.h5" // C_NULL_CHAR, file_id)
+      call ASDF_create_new_file_serial_f(trim(OUTPUT_FILES) // trim(soutfile) // C_NULL_CHAR, file_id)
 
       ! checks file identifier
       if (file_id == 0) then
-        print *,'Error: ASDF failed to create new file',trim(OUTPUT_FILES) // "synthetic.h5"
+        print *,'Error: ASDF failed to create new file',trim(OUTPUT_FILES) // trim(soutfile)
         print *,'Please check if your installation supports asdf-library calls... exiting'
         call exit_MPI(myrank,'Error creating ASDF file for synthetics')
       endif
@@ -496,7 +561,8 @@
 
           ! allocates memory block for stationXML info
           !stationxml_length = 1423 + len(trim(station_names_gather(j,k))) + len(trim(network_names_gather(j,k))) ! BS BS old version
-          stationxml_length = len_trim(stationxml) + 1  ! plus one for the additional null character
+          !stationxml_length = len_trim(stationxml) + 1  ! plus one for the additional null character
+          stationxml_length = len_trim(stationxml)  ! "plus one for the additional null character" REMOVED; RFRF
           call ASDF_define_station_xml_f(station_grp, stationxml_length, stationxml_grp)
 
           ! writes stationXML
@@ -560,10 +626,11 @@
       call ASDF_initialize_hdf5_f(ier);
       if (ier /= 0) call exit_MPI(myrank,'Error ASDF initialize hdf5 seismogram failed')
 
-      call ASDF_open_serial_f(trim(OUTPUT_FILES) // "synthetic.h5" // C_NULL_CHAR, file_id)
+      !call ASDF_open_serial_f(trim(OUTPUT_FILES) // "synthetic.h5" // C_NULL_CHAR, file_id)
+      call ASDF_open_serial_f(trim(OUTPUT_FILES) // trim(soutfile) // C_NULL_CHAR, file_id)
       ! checks file identifier
       if (file_id == 0) then
-        print *,'Error: ASDF failed to open file',trim(OUTPUT_FILES) // "synthetic.h5"
+        print *,'Error: ASDF failed to open file',trim(OUTPUT_FILES) // trim(soutfile)
         call exit_MPI(myrank,'Error opening ASDF file for synthetics')
       endif
 
@@ -588,6 +655,10 @@
             do i = 1, NCMP
               !write(*,*) j, l, l+i, size(asdf_container%records)
               one_seismogram(i,:) = asdf_container%records(l+i)%record(1:seismo_current)
+#ifdef USE_MCM
+            if (SEM3D_1D_PLUS_3D .and. iwf == 2) &
+              one_seismogram(i,:) = asdf_container%records_1D(l+i)%record(1:seismo_current)
+#endif
             enddo
           endif
 
@@ -597,6 +668,10 @@
             !one_seismogram(:,:) = seismograms(:,j,:)
             do i = 1, NCMP
               one_seismogram(i,:) = asdf_container%records(l+i)%record(1:seismo_current)
+#ifdef USE_MCM
+            if (SEM3D_1D_PLUS_3D .and. iwf == 2) &
+              one_seismogram(i,:) = asdf_container%records_1D(l+i)%record(1:seismo_current)
+#endif
             enddo
             ! send (real) data
             call send_r(one_seismogram,NCMP*seismo_current,receiver,itag)
@@ -671,10 +746,11 @@
     call ASDF_initialize_hdf5_f(ier);
     if (ier /= 0) call exit_MPI(myrank,'Error ASDF parallel initialize hdf5 failed')
 
-    call ASDF_open_f(trim(OUTPUT_FILES) // "synthetic.h5" // C_NULL_CHAR, comm, file_id)
+    !call ASDF_open_f(trim(OUTPUT_FILES) // "synthetic.h5" // C_NULL_CHAR, comm, file_id)
+    call ASDF_open_f(trim(OUTPUT_FILES) // trim(soutfile) // C_NULL_CHAR, comm, file_id)
     ! checks file identifier
     if (file_id == 0) then
-      print *,'Error rank ',myrank,': ASDF failed to open file',trim(OUTPUT_FILES) // "synthetic.h5"
+      print *,'Error rank ',myrank,': ASDF failed to open file',trim(OUTPUT_FILES) // trim(soutfile)
       call exit_MPI(myrank,'Error opening ASDF file for synthetics')
     endif
 
@@ -705,6 +781,10 @@
 
           if (k == myrank+1) then
             one_seismogram(i,:) = asdf_container%records(l+i)%record(1:seismo_current)
+#ifdef USE_MCM
+          if (SEM3D_1D_PLUS_3D .and. iwf == 2) &
+            one_seismogram(i,:) = asdf_container%records_1D(l+i)%record(1:seismo_current)
+#endif
 
             ! writes (float) data
             call ASDF_write_partial_waveform_f(data_ids(i), &
@@ -737,6 +817,10 @@
     if (ier /= 0) call exit_MPI(myrank,'Error ASDF parallel finalize hdf5 failed')
 
   endif ! WRITE_SEISMOGRAMS_BY_MAIN
+
+#ifdef USE_MCM
+  enddo ! iwf
+#endif
 
   !--------------------------------------------------------
   ! Clean up

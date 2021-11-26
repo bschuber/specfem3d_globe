@@ -33,6 +33,11 @@
   use specfem_par_crustmantle
   use specfem_par_innercore
   use specfem_par_outercore
+
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
@@ -126,6 +131,19 @@
               tempx1l = 0._CUSTOM_REAL
               tempx2l = 0._CUSTOM_REAL
               tempx3l = 0._CUSTOM_REAL
+#ifdef USE_MCM
+             do iwf = 1,NF
+              do l = 1,NGLLX
+                tempx1l = tempx1l + accel_outer_core(iwf,ibool_outer_core(l,j,k,ispec)) * hprime_xx(i,l)
+              enddo
+              do l = 1,NGLLY
+                tempx2l = tempx2l + accel_outer_core(iwf,ibool_outer_core(i,l,k,ispec)) * hprime_yy(j,l)
+              enddo
+              do l = 1,NGLLZ
+                tempx3l = tempx3l + accel_outer_core(iwf,ibool_outer_core(i,j,l,ispec)) * hprime_zz(k,l)
+              enddo
+             enddo
+#else
               do l = 1,NGLLX
                 tempx1l = tempx1l + accel_outer_core(ibool_outer_core(l,j,k,ispec)) * hprime_xx(i,l)
               enddo
@@ -135,6 +153,7 @@
               do l = 1,NGLLZ
                 tempx3l = tempx3l + accel_outer_core(ibool_outer_core(i,j,l,ispec)) * hprime_zz(k,l)
               enddo
+#endif
               gradx = xixl*tempx1l + etaxl*tempx2l + gammaxl*tempx3l
               grady = xiyl*tempx1l + etayl*tempx2l + gammayl*tempx3l
               gradz = xizl*tempx1l + etazl*tempx2l + gammazl*tempx3l
@@ -147,6 +166,19 @@
               tempx1l = 0._CUSTOM_REAL
               tempx2l = 0._CUSTOM_REAL
               tempx3l = 0._CUSTOM_REAL
+#ifdef USE_MCM
+             do iwf = 1,NF
+              do l = 1,NGLLX
+                tempx1l = tempx1l + displ_outer_core(iwf,ibool_outer_core(l,j,k,ispec)) * hprime_xx(i,l)
+              enddo
+              do l = 1,NGLLY
+                tempx2l = tempx2l + displ_outer_core(iwf,ibool_outer_core(i,l,k,ispec)) * hprime_yy(j,l)
+              enddo
+              do l = 1,NGLLZ
+                tempx3l = tempx3l + displ_outer_core(iwf,ibool_outer_core(i,j,l,ispec)) * hprime_zz(k,l)
+              enddo
+             enddo
+#else
               do l = 1,NGLLX
                 tempx1l = tempx1l + displ_outer_core(ibool_outer_core(l,j,k,ispec)) * hprime_xx(i,l)
               enddo
@@ -156,6 +188,7 @@
               do l = 1,NGLLZ
                 tempx3l = tempx3l + displ_outer_core(ibool_outer_core(i,j,l,ispec)) * hprime_zz(k,l)
               enddo
+#endif
               gradx = xixl*tempx1l + etaxl*tempx2l + gammaxl*tempx3l
               grady = xiyl*tempx1l + etayl*tempx2l + gammayl*tempx3l
               gradz = xizl*tempx1l + etazl*tempx2l + gammazl*tempx3l

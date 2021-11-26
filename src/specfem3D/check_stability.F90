@@ -37,6 +37,10 @@
   use specfem_par_innercore
   use specfem_par_outercore
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
 ! if one wants to detect slow nodes compared to a reference time on normal nodes on a given cluster
@@ -96,10 +100,18 @@
   ! compute maximum of norm of displacement in each slice
   if (.not. GPU_MODE) then
     ! on CPU
+#ifdef USE_MCM
+    ! We only check for the 3-D wavefield in case of SEM3D_1D_PLUS_3D (implicitly by just using index "1" in second dimension
+    norm_cm = maxval(sqrt(displ_crust_mantle(1,1,:)**2 + displ_crust_mantle(2,1,:)**2 + displ_crust_mantle(3,1,:)**2))
+    norm_ic = maxval(sqrt(displ_inner_core(1,1,:)**2 + displ_inner_core(2,1,:)**2 + displ_inner_core(3,1,:)**2))
+    Usolidnorm = max(norm_cm,norm_ic)
+    Ufluidnorm = maxval(abs(displ_outer_core(1,:)))
+#else
     norm_cm = maxval(sqrt(displ_crust_mantle(1,:)**2 + displ_crust_mantle(2,:)**2 + displ_crust_mantle(3,:)**2))
     norm_ic = maxval(sqrt(displ_inner_core(1,:)**2 + displ_inner_core(2,:)**2 + displ_inner_core(3,:)**2))
     Usolidnorm = max(norm_cm,norm_ic)
     Ufluidnorm = maxval(abs(displ_outer_core))
+#endif
   else
     ! on GPU
     ! way 2: just get maximum of fields from GPU
@@ -108,6 +120,10 @@
 
   !debug
   if (DEBUG) then
+#ifdef USE_MCM
+  if (myrank == 0) &
+  print *,'Debug not enabled for MCM yet '
+#else
     ! in case the simulations becomes unstable, this will provide some more infos to find out where.
     ! also, in the Par_file one could set:
     !    ..
@@ -135,6 +151,7 @@
             r*R_PLANET_KM,(PI/2.0-theta)*180.0/PI,phi*180.0/PI
     !flush(101) ! stdout on cray
     call synchronize_all()
+#endif
   endif
 
   ! check stability of the code, exit if unstable

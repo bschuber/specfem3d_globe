@@ -30,6 +30,10 @@
   use specfem_par
   use specfem_par_crustmantle, only: accel_crust_mantle,ibool_crust_mantle
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
@@ -85,12 +89,23 @@
           do j = 1,NGLLY
             do i = 1,NGLLX
               iglob = ibool_crust_mantle(i,j,k,ispec)
+#ifdef USE_MCM
+             do iwf = 1,NF
+!$OMP ATOMIC
+              accel_crust_mantle(1,iwf,iglob) = accel_crust_mantle(1,iwf,iglob) + sourcearrays(1,i,j,k,isource)*stf_used
+!$OMP ATOMIC
+              accel_crust_mantle(2,iwf,iglob) = accel_crust_mantle(2,iwf,iglob) + sourcearrays(2,i,j,k,isource)*stf_used
+!$OMP ATOMIC
+              accel_crust_mantle(3,iwf,iglob) = accel_crust_mantle(3,iwf,iglob) + sourcearrays(3,i,j,k,isource)*stf_used
+             enddo
+#else
 !$OMP ATOMIC
               accel_crust_mantle(1,iglob) = accel_crust_mantle(1,iglob) + sourcearrays(1,i,j,k,isource)*stf_used
 !$OMP ATOMIC
               accel_crust_mantle(2,iglob) = accel_crust_mantle(2,iglob) + sourcearrays(2,i,j,k,isource)*stf_used
 !$OMP ATOMIC
               accel_crust_mantle(3,iglob) = accel_crust_mantle(3,iglob) + sourcearrays(3,i,j,k,isource)*stf_used
+#endif
             enddo
           enddo
         enddo
@@ -124,7 +139,6 @@
 !
 !-------------------------------------------------------------------------------------------------
 !
-
   subroutine compute_add_sources_adjoint()
 
   use constants, only: CUSTOM_REAL,NGLLX,NGLLY,NGLLZ,NDIM
@@ -150,6 +164,7 @@
   ! note: we check if nadj_rec_local > 0 before calling this routine, but better be safe...
   if (nadj_rec_local == 0) return
 
+#ifndef USE_MCM
   ! figure out if we need to read in a chunk of the adjoint source at this timestep
   ibool_read_adj_arrays = ( (it == it_begin) .or. (mod(it-1,NTSTEP_BETWEEN_READ_ADJSRC) == 0) )
 
@@ -340,6 +355,8 @@
     endif
 
   endif
+! Closing statement for #ifndef USE_MCM
+#endif 
 
   end subroutine compute_add_sources_adjoint
 
@@ -367,6 +384,7 @@
   ! checks if anything to do for noise simulation
   if (NOISE_TOMOGRAPHY /= 0) return
 
+#ifndef USE_MCM
   ! iteration step
   if (UNDO_ATTENUATION) then
     ! example: NSTEP is a multiple of NT_DUMP_ATTENUATION
@@ -474,8 +492,10 @@
     call compute_add_sources_backward_gpu(Mesh_pointer,NSOURCES,stf_pre_compute)
   endif
 
-  end subroutine compute_add_sources_backward
+! Closing statement for #ifndef USE_MCM
+#endif 
 
+  end subroutine compute_add_sources_backward
 
 !
 !-------------------------------------------------------------------------------------------------

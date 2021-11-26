@@ -50,10 +50,31 @@
 
   use constants_solver, only: CUSTOM_REAL,NDIM,ROTATION_VAL
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   real(kind=CUSTOM_REAL),intent(in) :: two_omega_earth
 
+#ifdef USE_MCM
+  ! crust/mantle
+  integer,intent(in) :: NGLOB_CM
+  ! velocity & acceleration
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM),intent(in) :: veloc_cm
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM),intent(inout) :: accel_cm
+  ! mass matrices
+  real(kind=CUSTOM_REAL), dimension(NF,NGLOB_CM),intent(in) :: rmassx_cm,rmassy_cm,rmassz_cm
+
+  ! inner core
+  integer,intent(in) :: NGLOB_IC
+  ! velocity & acceleration
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC),intent(in) :: veloc_ic
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC),intent(inout) :: accel_ic
+  ! mass matrices
+  real(kind=CUSTOM_REAL), dimension(NGLOB_IC),intent(in) :: rmassx_ic,rmassy_ic,rmassz_ic
+#else
   ! crust/mantle
   integer,intent(in) :: NGLOB_CM
   ! velocity & acceleration
@@ -69,6 +90,7 @@
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC),intent(inout) :: accel_ic
   ! mass matrices
   real(kind=CUSTOM_REAL), dimension(NGLOB_IC),intent(in) :: rmassx_ic,rmassy_ic,rmassz_ic
+#endif
 
   ! local parameters
   integer :: i
@@ -88,6 +110,7 @@
 
   ! divides by mass matrix
   ! (rmassx holds inverted mass matrix; numerically multiplication is faster than division)
+#ifndef USE_MCM
   if (ROTATION_VAL) then
     ! adds contributions due to rotation
 
@@ -119,6 +142,7 @@
 !$OMP END PARALLEL
 
   else
+#endif
     ! no rotation
 !$OMP PARALLEL &
 !$OMP DEFAULT(NONE) &
@@ -127,6 +151,31 @@
 !$OMP NGLOB_IC, accel_ic, veloc_ic, rmassx_ic, rmassy_ic, rmassz_ic) &
 !$OMP PRIVATE(i)
 
+#ifdef USE_MCM
+    ! crust/mantle
+!$OMP DO
+    do i = 1,NGLOB_CM
+     do iwf = 1,NF
+      accel_cm(1,iwf,i) = accel_cm(1,iwf,i)*rmassx_cm(iwf,i)
+      accel_cm(2,iwf,i) = accel_cm(2,iwf,i)*rmassy_cm(iwf,i)
+      accel_cm(3,iwf,i) = accel_cm(3,iwf,i)*rmassz_cm(iwf,i)
+     enddo
+    enddo
+!$OMP ENDDO NOWAIT
+
+    ! inner core
+!$OMP DO
+    ! Note that structure in the core is the same for the 1-D and 3-D MCM.
+    ! Therefore, we can use the same mass matrix for both wavefields
+    do i = 1,NGLOB_IC
+     do iwf = 1,NF
+      accel_ic(1,iwf,i) = accel_ic(1,iwf,i)*rmassx_ic(i)
+      accel_ic(2,iwf,i) = accel_ic(2,iwf,i)*rmassy_ic(i)
+      accel_ic(3,iwf,i) = accel_ic(3,iwf,i)*rmassz_ic(i)
+     enddo
+    enddo
+!$OMP ENDDO
+#else
     ! crust/mantle
 !$OMP DO
     do i = 1,NGLOB_CM
@@ -144,9 +193,12 @@
       accel_ic(3,i) = accel_ic(3,i)*rmassz_ic(i)
     enddo
 !$OMP ENDDO
+#endif
 !$OMP END PARALLEL
 
+#ifndef USE_MCM
   endif
+#endif
 
   end subroutine multiply_accel_elastic
 
@@ -165,13 +217,22 @@
 
   use constants_solver, only: CUSTOM_REAL
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer :: NGLOB
 
   ! velocity & acceleration
+#ifdef USE_MCM
+  ! crust/mantle region
+  real(kind=CUSTOM_REAL), dimension(NF,NGLOB) :: accel
+#else
   ! crust/mantle region
   real(kind=CUSTOM_REAL), dimension(NGLOB) :: accel
+#endif
 
   ! mass matrices
   real(kind=CUSTOM_REAL), dimension(NGLOB) :: rmass
@@ -189,7 +250,15 @@
 !$OMP PRIVATE(i)
 !$OMP DO
   do i = 1,NGLOB
+#ifdef USE_MCM
+   do iwf = 1,NF
+    ! Note that structure in the core is the same for the 1-D and 3-D MCM.
+    ! Therefore, we can use the same mass matrix for both wavefields
+    accel(iwf,i) = accel(iwf,i)*rmass(i)
+   enddo
+#else
     accel(i) = accel(i)*rmass(i)
+#endif
   enddo
 !$OMP ENDDO
 !$OMP END PARALLEL

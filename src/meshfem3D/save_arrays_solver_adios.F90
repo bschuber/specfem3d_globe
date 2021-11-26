@@ -86,6 +86,10 @@
   use adios_helpers_mod
   use manager_adios
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+#endif
+
   implicit none
 
   ! doubling mesh flag
@@ -187,6 +191,15 @@
   if (iregion_code /= IREGION_OUTER_CORE) then
     call define_adios_global_array1D(myadios_group, group_size_inc, local_dim, region_name, STRINGIFY_VAR(muvstore))
   endif
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore contain
+    ! the 1-D kappa, mu and rho values
+        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(eta_anisostore))
+        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(kappahstore))
+        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(muhstore))
+  endif
+#endif
 
   ! solid regions
   select case(iregion_code)
@@ -260,6 +273,13 @@
   endif
   local_dim = nglob
   call define_adios_global_array1D(myadios_group, group_size_inc, local_dim, region_name, STRINGIFY_VAR(rmassz))
+
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, rmassy contains the mass matrix for the 1-D model
+    call define_adios_global_array1D(myadios_group, group_size_inc, local_dim, region_name, STRINGIFY_VAR(rmassy))
+  endif
+#endif
 
  ! mass matrices for backward simulation when ROTATION is .true.
   if (ROTATION .and. EXACT_MASS_MATRIX_FOR_ROTATION) then
@@ -409,6 +429,21 @@
     call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
                                      trim(region_name) // STRINGIFY_VAR(muvstore))
   endif
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore contain
+    ! the 1-D kappa, mu and rho values
+        call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
+                                    trim(region_name) // STRINGIFY_VAR(eta_anisostore))
+        call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
+                                    trim(region_name) // STRINGIFY_VAR(kappahstore))
+        call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
+                                    trim(region_name) // STRINGIFY_VAR(muhstore))
+  endif
+#endif
+
+  ! solid regions
+  select case(iregion_code)
 
   ! solid regions
   select case(iregion_code)
@@ -518,6 +553,14 @@
   local_dim = nglob
   call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
                                    trim(region_name) // STRINGIFY_VAR(rmassz))
+
+#ifdef USE_MCM
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, rmassy contains the mass matrix for the 1-D model
+    call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
+                                   trim(region_name) // STRINGIFY_VAR(rmassy))
+  endif
+#endif
 
   ! mass matrices for backward simulation when ROTATION is .true.
   if (ROTATION .and. EXACT_MASS_MATRIX_FOR_ROTATION) then

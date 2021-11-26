@@ -56,6 +56,9 @@ module asdf_data
 
     !seismograms
     type (asdf_record), pointer :: records(:)
+#ifdef USE_MCM
+    type (asdf_record), pointer :: records_1D(:)
+#endif
   end type asdf_event
 
   ! ASDF
