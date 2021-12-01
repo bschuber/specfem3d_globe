@@ -12,6 +12,13 @@ job=$4
 
 #do_ACTA=$5
 
+USE_CATALOG="$5"
+
+SUB_RUN="$6"
+
+RUN_3D1D="$7"
+#
+
 projectID=${5:-pr48ca}
 
 do_ACTA_default=n
@@ -65,6 +72,15 @@ do_ACTA=`ask_user_NUM-CHAR " Do you wish to run ACTA-Py at the end of the simula
 #fi
 ACTA_JF_LOCAL=$ACTA_JOBFILE
 
+if [ ! "$USE_CATALOG" = "true" ]
+then 
+    USE_CATALOG="false"
+fi
+
+if [ ! "$SUB_RUN" = "true" ]
+then 
+    SUB_RUN="false"
+fi
 
 nproc2="$nproc"
 NUMBER_SIM_RUNS=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
@@ -140,6 +156,10 @@ then
     echo "export SEM_TASK=$job"                                                     >> $JOBFILE
     echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
+    echo "export USE_CATALOG=${USE_CATALOG}"                                        >> $JOBFILE
+    echo "export SUB_RUN=${SUB_RUN}"                                                >> $JOBFILE
+    echo "export RUN_3D1D=${RUN_3D1D}"                                              >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
     #echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
     echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
     echo 'export NPROC=`grep -m 1 '"'SBATCH --ntasks'"' $0 | sed -s s/.*=// `'      >> $JOBFILE
@@ -209,6 +229,10 @@ then
     echo "export SEM_TASK=$job"                                                     >> $JOBFILE
     echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
+    echo "export USE_CATALOG=${USE_CATALOG}"                                        >> $JOBFILE
+    echo "export SUB_RUN=${SUB_RUN}"                                                >> $JOBFILE
+    echo "export RUN_3D1D=${RUN_3D1D}"                                              >> $JOBFILE
+    echo ''                                                                         >> $JOBFILE
     #echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
     echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
     echo 'export NPROC=`grep -m 1 '"'SBATCH --ntasks'"' $0 | sed -s s/.*=// `'      >> $JOBFILE
@@ -217,7 +241,9 @@ then
     # Debugging
     echo ''                                                                         >> $JOBFILE
     echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
-    echo ' echo "LOCAL_PATH = ${SEM_LOCAL_PATH}"'                                   >> $JOBFILE
+    echo ' sed -i"_tmp" "s/^LOCAL_PATH.*$/&_${SLURM_JOB_ID}/g" DATA/Par_file'       >> $JOBFILE
+    echo ' export LOCAL_PATH=$( grep "LOCAL_PATH" "DATA/Par_file" | sed "s/.*= //" ) ' >> $JOBFILE
+    echo ' echo "LOCAL_PATH = ${LOCAL_PATH}" '                                      >> $JOBFILE
     echo ''    
 
 
@@ -225,8 +251,8 @@ then
     echo ''                                                                         >> $JOBFILE
     echo 'mkdir -p "${SEM_RUNS}/${jobname}"'                                        >> $JOBFILE
     echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} \'         >> $JOBFILE
-    echo '"mkdir -p ${SEM_LOCAL_PATH} && \'                                         >> $JOBFILE
-    echo 'mkdir -p ${SEM_LOCAL_PATH}/OUTPUT_FILES "'                                >> $JOBFILE
+    echo '"mkdir -p ${LOCAL_PATH} && \'                                             >> $JOBFILE
+    echo 'mkdir -p ${LOCAL_PATH}/OUTPUT_FILES "'                                    >> $JOBFILE
 
 fi
 
@@ -255,9 +281,9 @@ echo 'fi'                                                                       
 if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
    echo ''                                                                          >> $JOBFILE
-   echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} "cp -r \'   >> $JOBFILE
-   echo '${SEM_LOCAL_PATH}/OUTPUT_FILES/* ./OUTPUT_FILES/ && \'                     >> $JOBFILE
-   echo 'rm -rf ${SEM_LOCAL_PATH} "'                                                >> $JOBFILE
+   echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} "\'         >> $JOBFILE
+   echo 'rm -rf ${LOCAL_PATH} "'                                                    >> $JOBFILE
+   echo 'mv DATA/Par_file_tmp DATA/Par_file'                                        >> $JOBFILE
 fi
 
 

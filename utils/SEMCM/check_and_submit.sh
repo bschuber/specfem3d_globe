@@ -3,11 +3,11 @@
 #source ~/.bashrc
 source $SEMCM_SETUP/bash_calculator
 
-job=$1
-job_type=$2
-tmp=$3
-tmp2=$4
-tmp3=$5
+job="$1"
+job_type="$2"
+tmp="$3"
+tmp2="$4"
+tmp3="$5"
 #src_version=$3
 
 do_config=${tmp:=true}
@@ -17,13 +17,15 @@ do_compile=${tmp2:=true}
 
 jobfile=${tmp3:='job_run_SEM3D'}
 
-BINDIR=./$STD_BDIR
+BINDIR=./${STD_BDIR}
 
-CHECK_INPUT_LOG=$STD_LOGDIR/check_input.log
+CHECK_INPUT_LOG=${STD_LOGDIR}/check_input.log
 
-NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+NPROC=$( $SEM_HOME/utils/SEMCM/get_SEM_nproc.sh )
 
 MACHINE_FILE=
+
+cur_dir=$( pwd -P )
 
 # Make sure standard directories exist
 mkdir -p $STD_ODIR
@@ -108,12 +110,26 @@ if [ "$NUMBER_SIM_RUNS" -gt 1 ]
 then
     #echo " Check for runXXXX directories for simultaneous runs..."
     #echo ''
-    for i in $( seq -f "%04g" 1 ${NUMBER_SIM_RUNS} )
+    dist_runs=( $( seq -f "%04g" 1 ${NUMBER_SIM_RUNS} ) )
+    for i in "${dist_runs[@]}"
     do
         mkdir -p "run${i}"
         #if [ "$i" == "0001" ]; then cp -av "DATABASES_MPI" "run0001/DATABASES_MPI"; fi
         mkdir -p "run${i}/DATA"
         mkdir -p "run${i}/OUTPUT_FILES" 
+        
+        # copy STATIONS file to run dirs
+        if [ ! -f "run${i}/DATA/STATIONS" ]
+        then 
+            cp DATA/STATIONS "run${i}/DATA/STATIONS"   
+        
+        # check also that STATIONS is consistent
+        elif [[ -f "run${i}/DATA/STATIONS" ]] && \
+             [[ $( cmp -s DATA/STATIONS "run${i}/DATA/STATIONS" ) ]]
+        then
+            echo "STATIONS file is not consistent between directory and runXXXX dirs "
+            exit  
+        fi
     done
     #echo " runXXXX directories created or exist already "
 fi
@@ -159,12 +175,14 @@ then
     fi
 fi
 
-
+# make sure that CMTSOLUTION files are correct
 NCMT=0
+# count for simultaneous run directories 
+i=0
 for CMTs in DATA/CMTSOLUTION_*
 do
-  NCMT=$(($NCMT+1))
-  CMTSOLUTION=`basename $CMTs`
+  NCMT=$(( $NCMT+1 ))
+  CMTSOLUTION=$( basename "$CMTs" )
 
   #hdur=`sed -n 4p DATA/$CMTSOLUTION | awk '{print $3}'`
 
@@ -233,7 +251,7 @@ do
   fi
 
 
-  EV_NAME=`grep 'event name' $CMTs | awk '{print $3}'`
+  EV_NAME=$( grep 'event name' $CMTs | awk '{print $3}' )
 
   if [ x`$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == x.true. ]
   then
@@ -251,7 +269,7 @@ do
   then
     cd DATA
     rm -f CMTSOLUTION
-    ln -s $CMTSOLUTION CMTSOLUTION 
+    ln -s "${CMTSOLUTION}" CMTSOLUTION 
     cd - > /dev/null
   
     if [ x`$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == x.true. ]
@@ -259,6 +277,16 @@ do
       rm -f OUTPUT_FILES/seismograms
       ln -sv seismograms_$EV_NAME OUTPUT_FILES/seismograms
     fi
+  fi
+
+  if [ "$NUMBER_SIM_RUNS" -gt 1 ]
+  then 
+      if [ ! "$RUN_3D1D" == "true" ]
+      then 
+          echo "'ln -sf "${cur_dir}/DATA/${CMTSOLUTION}" "run${dist_runs[${i}]}/DATA/CMTSOLUTION"'" 
+          ln -sf "${cur_dir}/DATA/${CMTSOLUTION}" "run${dist_runs[${i}]}/DATA/CMTSOLUTION"
+          i+=1; if [[ "$i" -gt "$NUMBER_SIM_RUNS" ]]; then i=0; fi
+      fi
   fi
 
 done # NCMT

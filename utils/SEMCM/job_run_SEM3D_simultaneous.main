@@ -2,7 +2,7 @@
 ####
 # this script calls the mesher and solver of SPECFEM3D_GLOBE
 # it is used for jobs with the variable NUMBER_OF_SIMULTANEOUS_RUNS > 1 
-# therefore it makes sure that CMTSOLUTOIN files are correctly distributed among "runxxxx" directories
+# therefore it makes sure that CMTSOLUTION files are correctly distributed among "runXXXX" directories
 ####
 set -e 
 
@@ -41,6 +41,7 @@ fi
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
   ### start mesher
+  echo "$MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log"
   $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log
   MESHER_SUCCESS=$?
 
@@ -56,22 +57,41 @@ then
 	RUN_SOLVER=true
 fi
 
+
+# how many solver runs?
+CMTS=( DATA/CMTSOLUTION_* )
+NUM_SOLVER_RUNS=$(( ${#CMTS[@]} / ${NUMBER_SIM_RUNS} )) 
+dist_runs=( $( seq -f "%04g" 1 ${NUMBER_SIM_RUNS} ) )
+CMT_ARC="DATA/FINISHED_CMTS"
+mkdir -p "$CMT_ARC"
+
+if [[  $(( ${NUM_SOLVER_RUNS}*${NUMBER_SIM_RUNS} )) -ne ${#CMTS[@]} ]]
+then
+    echo "#CMTS / number of simultaneous runs is not an integer, solver can not use this"
+    exit 80
+fi
+
 if [ $RUN_SOLVER == true ] 
 then
     k=0
-    ### only loop over NON-finished (grep -v) CMTSOLUTIONs
-    for i in `ls DATA/CMTSOLUTION_* | grep -v finished`
-	do
+    ### loop over CMTSOLUTIONs
+    for i in "$( seq 1 ${NUM_SOLVER_RUNS} )" 
+    do
 		k="$(($k+1))"
-		cd DATA
-		rm -f CMTSOLUTION
-		ln -s "$( basename ${i} )" "CMTSOLUTION"
-		cd - > /dev/null
+                for l in "${dist_runs[@]}" 
+                do  
+		    cd "run${l}/DATA"
+                    echo "$( pwd )_run${l}"
+		    rm -f CMTSOLUTION
+                    run_cmt="$( basename ${CMTS[ $(( (${l}-1)+${NUM_SOLVER_RUNS}*(${i}-1) )) ]} )"
+		    ln -sf "../../${STD_DDIR}/${run_cmt}" "CMTSOLUTION"
+                    EV_NAME=$( grep 'event name' "CMTSOLUTION" | awk '{print $3}' )
+		    cd - > /dev/null
+                
+                done
 
-                EV_NAME=$( grep 'event name' "$i" | awk '{print $3}' )
-
-                if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
-                then
+                    if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+                    then
 		        rm -f "${STD_ODIR}/seismograms"
 		        mkdir -p "${STD_ODIR}/seismograms_${EV_NAME}"
 		        ln -sv "seismograms_${EV_NAME}" "${STD_ODIR}/seismograms"
@@ -80,35 +100,108 @@ then
 		        do
 			        mkdir -p "${STD_ODIR}/seismograms_${EV_NAME}/proc_`printf %06i $j`"
 		        done
-                fi
+                    fi
+                
+
+
 
                 ### start solver
-		"$MPIRUN_NPROC" "${SEM_BINDIR}/${SEM_SOLVER}" &> "${STD_LOGDIR}/SEM_${jobname}_${EV_NAME}_solver.log"
+		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> $STD_LOGDIR/SEM_${jobname}_${EV_NAME}_solver.log
+
+
 
             ### organize output
 	    if [ $? -eq 0 ]
 	    then
-		#mv $i DATA/finished_`basename $i`
-		ln -sf "$( basename ${i} )" "${i}_finished_SEM3D"
-		mv "${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_${EV_NAME}"
+                for l in "${dist_runs[@]}" 
+                do  
+                run_dir="run${l}"
+                run_cmt=$( basename ${CMTS[ $(( (${l}-1)+${NUM_SOLVER_RUNS}*(${i}-1) )) ]} )
+                EV_NAME=$( grep 'event name' "${STD_DDIR}/${run_cmt}" | awk '{print $3}' )	
+	
+                cp "${STD_DDIR}/${run_cmt}" "${CMT_ARC}/${run_cmt}"
+                ln -sf "${CMT_ARC}/${run_cmt}" "${CMT_ARC}/${run_cmt}_finished_SEM3D"
+		mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_${EV_NAME}"
             
                 if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
                 then
-                    mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
+                    mv "${run_dir}/${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
                 fi
 
-                rm "${STD_ODIR}/timestamp_forward*"
-	   
+                rm ${run_dir}/${STD_ODIR}/timestamp_forward*
+	        done
+ 
             else
-		mv "${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_`printf %02i $k`_crashed"
+                for l in "${dist_runs[@]}"
+                do
+		mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_`printf %02i $k`_crashed"
 
-            if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
-            then
-              if test -f "${STD_ODIR}/synthetic.h5"
-              then
-                mv "${STD_ODIR}/${output_name}.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
-              fi
+                if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+                then
+                if test -f "${run_dir}/${STD_ODIR}/synthetic.h5"
+                then
+                    mv "${run_dir}/${STD_ODIR}/${output_name}.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
+                fi
+                fi
+                done
             fi
-		fi
 	done
 fi
+
+
+#if [ $RUN_SOLVER == true ] 
+#then
+#    k=0
+#    ### only loop over NON-finished (grep -v) CMTSOLUTIONs
+#    for i in `ls DATA/CMTSOLUTION_* | grep -v finished`
+#	do
+#		k="$(($k+1))"
+#		cd DATA
+#		rm -f CMTSOLUTION
+#		ln -s "$( basename ${i} )" "CMTSOLUTION"
+#		cd - > /dev/null
+#
+#                EV_NAME=$( grep 'event name' "$i" | awk '{print $3}' )
+#
+#                if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+#                then
+#		        rm -f "${STD_ODIR}/seismograms"
+#		        mkdir -p "${STD_ODIR}/seismograms_${EV_NAME}"
+#		        ln -sv "seismograms_${EV_NAME}" "${STD_ODIR}/seismograms"
+#
+#		        for ((j=0;j<$NPROC;j++))
+#		        do
+#			        mkdir -p "${STD_ODIR}/seismograms_${EV_NAME}/proc_`printf %06i $j`"
+#		        done
+#                fi
+#
+#                ### start solver
+#		"$MPIRUN_NPROC" "${SEM_BINDIR}/${SEM_SOLVER}" &> "${STD_LOGDIR}/SEM_${jobname}_${EV_NAME}_solver.log"
+#
+#            ### organize output
+#	    if [ $? -eq 0 ]
+#	    then
+#		#mv $i DATA/finished_`basename $i`
+#		ln -sf "$( basename ${i} )" "${i}_finished_SEM3D"
+#		mv "${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_${EV_NAME}"
+#            
+#                if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+#                then
+#                    mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
+#                fi
+#
+#                rm "${STD_ODIR}/timestamp_forward*"
+#	   
+#            else
+#		mv "${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_`printf %02i $k`_crashed"
+#
+#            if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+#            then
+#              if test -f "${STD_ODIR}/synthetic.h5"
+#              then
+#                mv "${STD_ODIR}/${output_name}.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
+#              fi
+#            fi
+#		fi
+#	done
+#fi

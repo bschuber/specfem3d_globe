@@ -48,7 +48,7 @@ fi
 
 # for computing large catalogs we can create new sub-directories 
 # atm limited to 20 jobs
-if ( "$SUB_RUN" )
+if [ "$SUB_RUN" = "true" ]
 then 
     var_id=( $( seq 1 1 20 ) )  # atm create a maximum of 20 jobs
     tmp_job=$( basename "${cur_dir}" ) 
@@ -171,12 +171,13 @@ dir_name=`basename $PWD`
 # Make sure that the input, output and visualization directories exist
 # since we skip the MCM setup here, also create DATA
 # in DATA, create links to $SEMCM_DATA_PATH and the Par_file
-if ( $SUB_RUN )
+if [ "$SUB_RUN" = "true" ]
 then
     ln -s "${SETUP_DIR}/INPUT_FILES" "INPUT_FILES"
     ln -s "${SETUP_DIR}/Visualization" "Visualization"
     mkdir -p DATA
     cd DATA/
+    mkdir -p FINISHED_CMTS
     for i in $SEMCM_DATA_PATH/*
     do
        if ! test -L $( basename "$i" )
@@ -223,9 +224,10 @@ echo '**************************************************************************
 TEXT=" Do you want to run SEM3D for a mantle convection model (MCM)?          "
 USE_MCM=`ask_user_LOGICAL "$TEXT" $USE_MCM `
 
+RUN_3D1D=false
 if $USE_MCM
 then
-    TEXT=" Do you want to calculate both 3D and 1D wavefields in this job?        "
+    TEXT=" Do you want to calculate both 3D- and 1D-MCM wave fields in this job?        "
     RUN_3D1D=`ask_user_LOGICAL "$TEXT" false `    
 
     if ( ! "$SUB_RUN" )
@@ -234,6 +236,8 @@ then
         called_from_script=true
         ${SEMCM_UTILS}/shell_scripts/setup_MCM.sh "${called_from_script}"
     fi
+else 
+    RUN_3D1D=false
 fi
 
 # Now get general information on the run
@@ -305,45 +309,41 @@ echo ''
 echo " NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
 
 # for 3D1D runs check that NUMBER_SIM_RUNS is mod 2 = 0
-if ( "$RUN_3D1D" ) && [ ! $(( $NUMBER_SIM_RUNS % 2 )) == 0 ]  
+if [ "$RUN_3D1D" = "true" ] && [ ! $(( $NUMBER_SIM_RUNS % 2 )) == 0 ]  
 then
     echo "    *** NUMBER_OF_SIMULTANEOUS_RUNS is an odd number, 3D1D run is not possible ***"
+    echo ''
     exit 
 fi
 
 # ask about using a catalog to facilitate computing larger event sets
-if [ "$NUMBER_SIM_RUNS" -gt 1 ]
-then
-    USE_CATALOG=`ask_user_LOGICAL " Do you want to use a .ini-catalog to get CMT files" true`
+USE_CATALOG=`ask_user_LOGICAL " Do you want to use a .ini-catalog to get CMT files" true`
     echo''   
  
-    # check that .ini catalog exists and is unique in path ${SETUP_DIR}
-    shopt -s nullglob  # this allows globbing in next line to yield also empty arrays
-    ini_files=( ${SETUP_DIR}/*.ini )
-    if [ ${#ini_files[@]} -eq 0 ]
-    then
-        echo " Error! No .ini-catalog in ${SETUP_DIR}"
-        exit 66
-    elif [ ${#ini_files[@]} -gt 1 ]
-    then
-        echo " Error! More than one .ini-catalog or file in ${SETUP_DIR}"
-        exit 67
-    elif [ "$(awk 'NR==1 {print; exit}' ${ini_files})" != "[META]" ]
-    then 
-        echo " First line and section in .ini-catalog must be \"[META]\""
-        exit 68 
-    else 
-        echo " Use .ini-catalog: ${ini_files[@]} "
-    fi
-else
-    USE_CATALOG=false 
-fi
- 
-if ( "$USE_CATALOG" )
+if [ "$USE_CATALOG" = "true" ]
 then
-       NUM_CMT_PER_SIMRUN=`ask_user_NUM-CHAR "How many CMT files per solver run" "1"`
+       # check that .ini catalog exists and is unique in path ${SETUP_DIR}
+       shopt -s nullglob  # this allows globbing in next line to yield also empty arrays
+       ini_files=( ${SETUP_DIR}/*.ini )
+       if [ ${#ini_files[@]} -eq 0 ]
+       then
+           echo " Error! No .ini-catalog in ${SETUP_DIR}"
+           exit 66
+       elif [ ${#ini_files[@]} -gt 1 ]
+       then
+           echo " Error! More than one .ini-catalog or file in ${SETUP_DIR}"
+           exit 67
+       elif [ "$(awk 'NR==1 {print; exit}' ${ini_files})" != "[META]" ]
+       then 
+           echo " First line and section in .ini-catalog must be \"[META]\""
+           exit 68 
+       else
+           echo " Use .ini-catalog: ${ini_files[@]} "
+       fi
 
-       if ( "$RUN_3D1D" )
+       NUM_CMT_PER_SIMRUN=$( ask_user_NUM-CHAR " How many CMT files per solver run" "1" )
+
+       if [ "$RUN_3D1D" = "true" ]
        then
            NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} / 2 ))
            run_type="3D1D"            
@@ -421,11 +421,12 @@ case $job_type in
         -b|--batch-job)
 	      nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
-        $SEM_HOME/utils/SEMCM/create_batch_script.sh $jobfile $dir_name $nproc $job # NCMT>1 multiple source in one run
+        $SEM_HOME/utils/SEMCM/create_batch_script.sh $jobfile $dir_name $nproc $job \
+                                                     $USE_CATALOG $SUB_RUN $RUN_3D1D # NCMT>1 multiple source in one run
         ;;
 esac
 
-$SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile #$src_version
+$SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile  #$src_version
 
 #make -j 15 $executable
 #make $executable
