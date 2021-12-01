@@ -19,12 +19,12 @@ INDIR=$BASEDIR_IN/$NAME_IN
 COPYDIR=$BASEDIR_COPY/$NAME_COPY
 
 
-mkdir $COPYDIR
+mkdir -p $COPYDIR
 
 #cp -RLv $SEM_HOME/RUNS/RUN_TEMPLATE $COPYDIR
 #rsync -rcptuLv --exclude=\.svn --exclude=DATA --exclude=DATA $SEM_HOME/RUNS/RUN_TEMPLATE/* $COPYDIR
 
-rsync -rcptuLv --exclude=\.svn --exclude=DATA --exclude=DATA --exclude=OUTPUT_FILES $INDIR/* $COPYDIR
+rsync -rcptuLv --exclude=\.git --exclude=DATA --exclude=DATA --exclude=DATABASES_MPI/ --exclude=OUTPUT_FILES $INDIR/* $COPYDIR
 
 rm -Rf $COPYDIR/DATA
 
@@ -42,7 +42,7 @@ then
 	cd $COPYDIR
 
 	ln -s $SEM_HOME/DATA .
-	mkdir OUTPUT_FILES
+	mkdir -p OUTPUT_FILES
 	rm -f log-files/*
 
 	cdir=`pwd`
