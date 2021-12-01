@@ -217,7 +217,7 @@ then
     # Debugging
     echo ''                                                                         >> $JOBFILE
     echo ' echo $jobname $NPROC'                                                    >> $JOBFILE
-    echo ' LOCAL_PATH=$( grep "LOCAL_PATH" "DATA/Par_file" | sed 's/.*= //' )'      >> $JOBFILE
+    echo ' LOCAL_PATH=$( grep "LOCAL_PATH" "DATA/Par_file" | sed "s/.*= //" )'      >> $JOBFILE
     echo ' echo "LOCAL_PATH = ${LOCAL_PATH}"'                                       >> $JOBFILE
     echo ''    
 
