@@ -188,8 +188,8 @@
 
   use asdf_data, only: asdf_container
 
-  use iso_c_binding, only: C_NULL_CHAR,c_ptr
-!  use iso_Fortran_env
+  use iso_c_binding, only: C_NULL_CHAR, c_ptr, c_f_pointer
+  use iso_Fortran_env
 
   use specfem_par, only: seismo_current,seismo_offset,DT,NSTEP,nrec_local, &
     event_name_SAC,OUTPUT_FILES,WRITE_SEISMOGRAMS_BY_MAIN
@@ -342,13 +342,13 @@
   enddo
 
   call all_gather_all_ch(stations_names, &
-                        num_stations * MAX_LENGTH_STATION_NAME, &
-                        station_names_gather, &
-                        rcounts, &
-                        displs, &
-                        max_num_stations_gather, &
-                        MAX_LENGTH_STATION_NAME, &
-                        mysize)
+                         num_stations * MAX_LENGTH_STATION_NAME, &
+                         station_names_gather, &
+                         rcounts, &
+                         displs, &
+                         max_num_stations_gather, &
+                         MAX_LENGTH_STATION_NAME, &
+                         mysize)
 
   do i = 1, mysize
     displs(i) = (i-1) * max_num_stations_gather * MAX_LENGTH_NETWORK_NAME
@@ -496,7 +496,7 @@
 
           ! allocates memory block for stationXML info
           !stationxml_length = 1423 + len(trim(station_names_gather(j,k))) + len(trim(network_names_gather(j,k))) ! BS BS old version
-          stationxml_length = len_trim(stationxml) + 1  ! plus one for the additional null character
+          stationxml_length = len_trim(stationxml)  ! "plus one for the additional null character" REMOVED; RFRF
           call ASDF_define_station_xml_f(station_grp, stationxml_length, stationxml_grp)
 
           ! writes stationXML
@@ -599,11 +599,11 @@
               one_seismogram(i,:) = asdf_container%records(l+i)%record(1:seismo_current)
             enddo
             ! send (real) data
-            call send_cr(one_seismogram,NCMP*seismo_current,receiver,itag)
+            call send_r(one_seismogram,NCMP*seismo_current,receiver,itag)
 
           else if (myrank == 0) then
             ! receive (real) data
-            call recv_cr(one_seismogram,NCMP*seismo_current,sender,itag)
+            call recv_r(one_seismogram,NCMP*seismo_current,sender,itag)
 
           endif
         endif
@@ -920,7 +920,7 @@
     '  </mag>'//&
     '  <type>mb</type>'//&
     '</magnitude>'//&
-    '  <magnitude publicID="smi:local/'//trim(event_name_SAC)//'/magnitude#MS">'//&
+    '<magnitude publicID="smi:local/'//trim(event_name_SAC)//'/magnitude#MS">'//&
     '  <mag>'//&
     '    <value>'//trim(ms_str)//'</value>'//&
     '  </mag>'//&
@@ -962,7 +962,7 @@
   character(len=2) :: mo, da, hr, minute
   character(len=15) :: str_second
   real :: real_sec
-  integer :: stime,iyr,imo,ida,ihr,imin,isec
+  integer :: stime,iyr,imo,ida,ihr,imin,isec,imillisec
 
   ! extract msec
   fraction_sec = time - int(time)
@@ -993,9 +993,14 @@
   write(minute, "(I2.2)") iatime(2)
 
   real_sec = iatime(1) + fraction_sec
-  write(str_second, "(I2.2, F0.4)") int(real_sec), real_sec-int(real_sec)
+  imillisec = int(real_sec * 10**3 - int(real_sec) * 10**3)
 
-  ! format example: 2018-01-31T16:40:02.8900
+  ! avoid zero-length specifier, leads to problems with different compilers
+  !!write(str_second, "(I2.2,F0.4)") int(real_sec), real_sec-int(real_sec)
+  ! for example: 2.891455 -> string 02.891
+  write(str_second, "(I2.2,'.',I3.3)") int(real_sec), imillisec
+
+  ! format example: 2018-01-31T16:40:02.89  - since ASDF_MAX_TIME_STRING_LENGTH is 22 characters
   time_string = trim(yr)//"-"//trim(mo)//"-"//trim(da)//"T"//&
                   trim(hr)//':'//trim(minute)//':'//trim(str_second)
 

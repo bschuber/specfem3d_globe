@@ -47,7 +47,7 @@ copy=y
 STATIONS_NR=`ask_user_NUM-CHAR " Choose one of the files by corresponding number, otherwise hit return! " `
       case $STATIONS_NR in '') copy=n; esac
 
-if [ $copy == y ]
+if [ x$copy == xy ]
 then
 cp $STATIONS_dir${afiles[ $STATIONS_NR ]} DATA
 cp DATA/${afiles[ $STATIONS_NR ]} DATA/STATIONS

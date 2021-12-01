@@ -27,13 +27,6 @@ source Par_file_defaults_tmp.sh
 rm Par_file_defaults_tmp.sh
 
 
-if $USE_MCM
-then
-    source $STD_IDIR/MCM.in
-    MODEL='MCM'
-    ATTENUATION='.'$MCM_ATTENUATION'.'
-fi
-
 #LOCAL_PATH=$SEM_LOCAL_PATH/${name}_LOCAL_PATH/
 
 
@@ -45,7 +38,7 @@ echo "            *** CREATE SEM Par_file!  ***         "
 #         ;;
 #esac
 
-if [ $type == d ]
+if [ x$type == xd ]
 then
 
 echo ""
@@ -54,7 +47,7 @@ echo "*** Using default values ***"
 # do nothing -> defaults are taken
 
 
-elif [ $type == s ]
+elif [ x$type == xs ]
 then
 echo ""
 echo "*** Short version ***"
@@ -83,23 +76,44 @@ echo ""
 
   if [ $ATTENUATION == '.false.' ]; then DEFAULT=false; else DEFAULT=true; fi
   #read -p "Use attenuation?                                               [$DEFAULT] " flag
-  flag=`ask_user_LOGICAL " Use attenuation? " $DEFAULT`
-          case $flag in y) ATTENUATION=.true.; ;; esac
-          case $flag in n) ATTENUATION=.false.; ;; esac
+  #        case $flag in y) ATTENUATION=.true.; ;; esac
+  #        case $flag in n) ATTENUATION=.false.; ;; esac
+  ATTENUATION=`ask_user_LOGICAL " Use attenuation? " $DEFAULT`
 
-  #DEFAULT=$RECORD_LENGTH_IN_MINUTES
+  if $USE_MCM
+  then
+    source $STD_IDIR/MCM.in
+    MODEL='MCM'
+    ATTENUATION=$MCM_ATTENUATION
+  fi
+
+  ATTENUATION='.'$ATTENUATION'.'
+
+ #DEFAULT=$RECORD_LENGTH_IN_MINUTES
   #read -p "Give record length of seismograms in minutes ?                 [$DEFAULT] " RECORD_LENGTH_IN_MINUTES
   #        case $RECORD_LENGTH_IN_MINUTES in '') RECORD_LENGTH_IN_MINUTES=$DEFAULT;esac
+  RECORD_LENGTH_IN_MINUTES=${RECORD_LENGTH_IN_MINUTES%.d0}
   RECORD_LENGTH_IN_MINUTES=`ask_user_NUM-CHAR " Give record length of seismograms in minutes ? " $RECORD_LENGTH_IN_MINUTES`
   RECORD_LENGTH_IN_MINUTES=`printf $RECORD_LENGTH_IN_MINUTES'.d0'`
 
   #DEFAULT=$LOCAL_PATH
+  if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
+  then	
+      LOCAL_PATH=$SEM_LOCAL_PATH
+  fi
   #read -p " Use LOCAL_PATH=$LOCAL_PATH?                             [y] " flag
   flag=`ask_user_LOGICAL " Use LOCAL_PATH=$LOCAL_PATH? " true`
         if ! $flag
         then
             LOCAL_PATH=`ask_user_NUM-CHAR " Give LOCAL_PATH! " `
-        fi
+	fi
+
+  # for embarrassingly parallel runs in case of differnt source	
+  NUMBER_OF_SIMULTANEOUS_RUNS=`ask_user_NUM-CHAR " Number of simultaneous runs when using >1 earthquakes ()? " 1`
+  if [ "$NUMBER_OF_SIMULTANEOUS_RUNS" -gt 1  ]
+  then 
+	  BROADCAST_SAME_MESH_AND_MODEL=".true."
+  fi
 
 fi
 
@@ -119,7 +133,7 @@ sed -i -f tmp.sed $Pfile
 rm tmp.sed
 
 
-if [ $type == e ]
+if [ x$type == xe ]
 then
 
   echo ""

@@ -28,7 +28,7 @@ do
       overwrite=y
 
     fi
-    if [ $overwrite == y ]
+    if [ x$overwrite == xy ]
     then
       #tar -c -f $cmp.tar `find . -name "*$cmp.sem.sac"`
       tar --transform="s/\.\/proc_[0-9]*\///" -c -f $cmp.tar `find . -name "*$cmp.sem.sac"`

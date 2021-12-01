@@ -17,6 +17,21 @@ do_compile=${tmp2:=true}
 
 jobfile=${tmp3:='job_run_SEM3D'}
 
+BINDIR=./$STD_BDIR
+
+CHECK_INPUT_LOG=$STD_LOGDIR/check_input.log
+
+NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+
+MACHINE_FILE=
+
+# Make sure standard directories exist
+mkdir -p $STD_ODIR
+mkdir -p $STD_LOGDIR
+
+case $job_type in --inter-active) job_type=-i;esac
+case $job_type in --batch-job) job_type=-b;esac
+
 if [ x$job_type == x-b ]
 then
     if ! test -s $jobfile
@@ -28,13 +43,21 @@ then
     do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
     ACTA_INPUT_EX=$ACTA_HOME/$STD_IDIR/run_ACTA-Py.in.default
     ACTA_INPUT=$STD_IDIR/run_ACTA-Py.in
+
+elif [ x$job_type == x-i ]
+then
+    if [ x$MACHINE == x$MACHINE_SUPERMUC ] && [ x$MACHINE == x$MACHINE_TETHYS_2G ]
+    then
+        echo " ERROR: Cannot run interactive jobs on $MACHINE "
+        echo ''
+        echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+        echo ''
+        exit
+    else
+        MACHINE_FILE=`ask_user_NUM-CHAR " Please give the machine-file specifying the hosts to be used for the run " $MACHINE_FILE`
+    fi
 fi
 
-BINDIR=./bin
-
-CHECK_INPUT_LOG=log-files/check_input.log
-
-NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
 if [ x$MACHINE == x$MACHINE_SUPERMUC ] || [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
@@ -49,13 +72,6 @@ then
 #    fi
 else
     jobname=$(basename `pwd`)
-fi
-
-MACHINE_FILE=
-if [ $MACHINE != $MACHINE_SUPERMUC ]
-then
-    #read -p " Please give the machine-file specifying the hosts to be used for the run [] " MACHINE_FILE
-    MACHINE_FILE=`ask_user_NUM-CHAR " Please give the machine-file specifying the hosts to be used for the run " `
 fi
 
 source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
@@ -85,22 +101,43 @@ fi
 
 export stat=0
 
+NUMBER_SIM_RUNS=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
 
-LOCAL_PATH=`grep LOCAL_PATH DATA/Par_file | sed 's/.*= //'`
-if ! [ $SEM_LOCAL_PATH ]
+# create directories for simultaneous runs if necessary
+if [ "$NUMBER_SIM_RUNS" -gt 1 ] 
 then
-    export SEM_LOCAL_PATH=`ask_user_NUM-CHAR " Please specify the path where to store the files from the mesher! " $SEM_LOCAL_PATH`
+    #echo " Check for runXXXX directories for simultaneous runs..."
+    #echo ''
+    for i in $( seq -f "%04g" 1 ${NUMBER_SIM_RUNS} )
+    do
+        mkdir -p "run${i}"
+        #if [ "$i" == "0001" ]; then cp -av "DATABASES_MPI" "run0001/DATABASES_MPI"; fi
+        mkdir -p "run${i}/DATA"
+        mkdir -p "run${i}/OUTPUT_FILES" 
+    done
+    #echo " runXXXX directories created or exist already "
 fi
 
-LOCAL_PATH_LINK=$SEM_LOCAL_PATH/$jobname
+LOCAL_PATH=$( grep "LOCAL_PATH" "DATA/Par_file" | sed 's/.*= //' )
 
-mkdir -p $LOCAL_PATH_LINK
-rm -f $LOCAL_PATH
-ln -s $LOCAL_PATH_LINK $LOCAL_PATH
+if [ ! x$MACHINE == x$MACHINE_TETHYS_2G ]
+then
+    if ! [ $SEM_LOCAL_PATH ]
+    then
+        export SEM_LOCAL_PATH=`ask_user_NUM-CHAR " Please specify the path where to store the files from the mesher! " $SEM_LOCAL_PATH`
+     fi
 
-MODEL=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL`
+     LOCAL_PATH_LINK="${SEM_LOCAL_PATH}/${jobname}"
+     echo " Files for the mesher saved at: LOCAL_PATH_LINK= $LOCAL_PATH_LINK "
 
-if [ ${MODEL:0:3} == 'MCM' ]
+     mkdir -p "$LOCAL_PATH_LINK"
+     rm -f "$LOCAL_PATH"
+     ln -s "$LOCAL_PATH_LINK" "$LOCAL_PATH"
+fi
+
+MODEL=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh MODEL )
+
+if [ x${MODEL:0:3} == xMCM ]
 then
     if ! test -d INPUT_FILES
     then
@@ -121,10 +158,6 @@ then
         exit
     fi
 fi
-
-mkdir -p OUTPUT_FILES
-
-mkdir -p log-files
 
 
 NCMT=0
@@ -160,7 +193,7 @@ do
       MOVIE_S=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_SURFACE`
       MOVIE_V=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_VOLUME`
   
-      if [ $MOVIE_S == .false. ] && [ $MOVIE_V == .false. ]
+      if [ x$MOVIE_S == x.false. ] && [ x$MOVIE_V == x.false. ]
       then
   
         echo ""
@@ -202,7 +235,7 @@ do
 
   EV_NAME=`grep 'event name' $CMTs | awk '{print $3}'`
 
-  if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+  if [ x`$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == x.true. ]
   then
     mkdir -p OUTPUT_FILES/seismograms_$EV_NAME
     for ((j=0;j<$NPROC;j++))
@@ -219,9 +252,9 @@ do
     cd DATA
     rm -f CMTSOLUTION
     ln -s $CMTSOLUTION CMTSOLUTION 
-    cd -
+    cd - > /dev/null
   
-    if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+    if [ x`$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == x.true. ]
     then
       rm -f OUTPUT_FILES/seismograms
       ln -sv seismograms_$EV_NAME OUTPUT_FILES/seismograms
@@ -271,7 +304,7 @@ then
   #echo "*** Please edit the file $ACTA_INPUT!     ***"
   #read -p "*** Please enter the editor command to use! " edit_cmd
   #echo ""
-  if ! [ ${edit_cmd}x = x ]
+  if ! [ x${edit_cmd} = x ]
   then
       $edit_cmd $ACTA_INPUT
       if [ $? -ne 0 ]
@@ -288,37 +321,47 @@ echo ' *** JOB HAS NOT BEEN SUBMITTED! *** '
 exit
 fi
 
-case $job_type in --inter-active) job_type=-i;esac
-case $job_type in --batch-job) job_type=-b;esac
-
 
 
 if $do_config
 then
-    if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL` == xMCM ]
+    #if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL` == xMCM ]
+    if [ x$MODEL == xMCM ]
     then
-        MCM_conf="--with-mcm MCM_LIBS=$MCMLIB MCM_FCFLAGS=-I$MCMINC"
+        MCM_conf="--with-mcm MCM_LIBS=$MCMLIB MCM_FCFLAGS=$MCMINC"
     else
         MCM_conf=""
     fi
 
     if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == x.true. ]
     then
-      ASDF_conf="--with-asdf ASDF_LIBS="$ASDF_LIBS $HDF5_LDFLAGS" FCFLAGS=$HDF5_FCFLAGS"
+      #ASDF_conf="--with-asdf ASDF_LIBS='$ASDF_LIBS $HDF5_LDFLAGS' FCFLAGS=$HDF5_FCFLAGS"
+      export ASDF_LIBS="$ASDF_LIB $HDF5_LDFLAGS" # Do this to avoid problems in configure with second variable
+      ASDF_conf="--with-asdf FCFLAGS="$HDF5_FCFLAGS
+      #ASDF_conf="--with-asdf ASDF_LIBS="$ASDF_LIBS" ASDF_FCFLAGS=$HDF5_FCFLAGS"
+      #echo $ASDF_conf
     else
       ASDF_conf=""
     fi
 
+      echo ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf
+     
+ 
+    if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
+    then
+      ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf LOCAL_PATH_IS_ALSO_GLOBAL=false
+    else   
       ./configure FC=$SEM_FC CC=$SEM_CC MPIFC=$SEM_MPIFC $MCM_conf $ASDF_conf
+    fi   
 
 fi
 
-if [ $MACHINE == $MACHINE_SUPERMUC ] || [ $MACHINE == $MACHINE_TETHYS_2G ]
+if [ x$MACHINE == x$MACHINE_SUPERMUC ] || [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
-    #if [ $MPI_VERSION == IBM ]
+    #if [ x$MPI_VERSION == xIBM ]
     #then
     #    ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 200'
-    if [ $MPI_VERSION == INTEL ]
+    if [ x$MPI_VERSION == xINTEL ]
     then
         ersetzt_in setup/constants.h 'NREC_SUBSET_MAX = .*' 'NREC_SUBSET_MAX = 1000'
     fi
@@ -326,7 +369,24 @@ fi
 
 this_path=(`pwd`)
 if $do_compile
-then
+then 
+
+  # Test whether we need the MCM library and whether it exists. 
+  if [ x$MODEL == xMCM ]
+  then
+    cd $SEMCM_SRC
+    echo ''
+    if ! test -s $MCMLIB
+    then 
+        echo '# MCM library does not yet exist -> we need to compile it...' 
+    fi
+    echo "# Compile '$MCMLIB' ..."
+    make realclean 
+    make shlib
+    echo ''
+    cd - > /dev/null
+  fi
+
   make realclean
   make $executable
   if [ $? -ne 0 ]
@@ -336,7 +396,7 @@ then
     exit
   fi
 
-  if [ $job == both ]
+  if [ x$job == xboth ]
   then
     make xspecfem3D
     if [ $? != 0 ]
@@ -371,7 +431,7 @@ else # do_compile == false
     fi
   fi
 
-  if [ $job == both ]
+  if [ x$job == xboth ]
   then
     if ! test -x $BINDIR/xspecfem3D
     then
@@ -400,14 +460,14 @@ else # do_compile == false
 
 fi
 
-if [ $MACHINE == $MACHINE_SUPERMUC ] || [ $MACHINE == $MACHINE_TETHYS_2G ]
+if [ x$MACHINE == x$MACHINE_SUPERMUC ] || [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
     #poe $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
     $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
     rm -Rf fort.42
 else
     $BINDIR/xcheck_input  > $CHECK_INPUT_LOG #2> /dev/null
-  rm -Rf fort.42
+    rm -Rf fort.42
 fi
 
 nproc_check_input=`grep 'MPI processes' $CHECK_INPUT_LOG | awk '{print $3}'`
@@ -440,36 +500,26 @@ fi
 case $job_type in
 -i|--inter-active)
 
-  echo ' '
+  echo ''
+  echo Calling: $MPIRUN_NPROC $BINDIR/$executable
+  echo ''
   echo '             *** JOB "'$jobname ' ' $job '" started   ***           ' 
-  echo ' '
-    if [ $MACHINE = 'TETHYS' ]
-  then
-          #mpirun.mpich-intel -np $nproc ./$executable
+  echo ''
 
-      #read -p ' Please give a machinefile for TETHYS [ /DATA/TETHYS.machines.128 ] ' machine_file
-      #    case $machine_file in '') machine_file=/DATA/TETHYS.machines.128 ; esac
-      machine_file=`ask_user_NUM-CHAR " Please give a machinefile for TETHYS " /DATA/TETHYS.machines.128 `
-    echo Calling: $MPIRUN_NPROC -machinefile $machine_file -nolocal $BINDIR/$executable
-    $MPIRUN_NPROC -machinefile $machine_file -nolocal $BINDIR/$executable
-  else
-          #mpiexec -n $nproc ./$executable
-    echo Calling: $MPIRUN_NPROC $BINDIR/$executable
-    $MPIRUN_NPROC $BINDIR/$executable
-  fi
+  $MPIRUN_NPROC $BINDIR/$executable
 
 ;;
 -b|--batch-job)
 
-  if [ $MACHINE = $MACHINE_SUPERMUC ] || [ $MACHINE = $MACHINE_TETHYS_2G ]
+  if [ x$MACHINE = x$MACHINE_SUPERMUC ] || [ x$MACHINE = x$MACHINE_TETHYS_2G ]
   then
           nproc_batch=(`grep -m 1 'SBATCH --ntasks' $jobfile | sed -s s/.*=// `)
           num_nodes=(`grep -m 1 'SBATCH --nodes' $jobfile | sed -s s/.*=// `)
   else
-    nproc_batch=(`grep $MPIRUN_NPROC $jobfile`)
+    nproc_batch=$( grep "$MPIRUN_NPROC" "$jobfile" )
   fi
 
-  if [ $nproc_batch -ne $nproc ]
+  if [ "$nproc_batch" -ne "$(( $nproc * $NUMBER_SIM_RUNS ))" ]
   then
     echo ''
     echo ' NPROC in Par_file and job_SEM_'$job' are not the same '
@@ -479,30 +529,32 @@ case $job_type in
     exit
   fi
 
-  mod=`awk 'BEGIN {print '$nproc_batch'%'$num_nodes'}'`
-  if [ $mod -ne 0 ]
+  if [ x$MACHINE = x$MACHINE_SUPERMUC ] || [ x$MACHINE = x$MACHINE_TETHYS_2G ]
   then
-    nproc_max_num_nodes=`awk 'BEGIN {print '$num_nodes'*'$CORES_PER_NODE'}'`
-    diff_nproc=`awk 'BEGIN {print '$nproc_max_num_nodes'-'$nproc_batch'}'`
-    if [ $diff_nproc -ge $CORES_PER_NODE ]
+    mod=`awk 'BEGIN {print '$nproc_batch'%'$num_nodes'}'`
+    if [ $mod -ne 0 ]
     then
-            echo ''
-            echo ' Number of nodes requested in job_SEM_'$job' is too large for required number of processes'
-            echo ''
-            echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
-            echo ''
-            exit
+      nproc_max_num_nodes=`awk 'BEGIN {print '$num_nodes'*'$CORES_PER_NODE'}'`
+      diff_nproc=`awk 'BEGIN {print '$nproc_max_num_nodes'-'$nproc_batch'}'`
+      if [ $diff_nproc -ge $CORES_PER_NODE ]
+      then
+              echo ''
+              echo ' Number of nodes requested in job_SEM_'$job' is too large for required number of processes'
+              echo ''
+              echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+              echo ''
+              exit
+      fi
     fi
   fi
 
-  if [ $MACHINE == $MACHINE_SUPERMUC ] || [ $MACHINE == $MACHINE_TETHYS_2G ]
+  if [ x$MACHINE == x$MACHINE_SUPERMUC ] || [ x$MACHINE == x$MACHINE_TETHYS_2G ]
   then
     submit_cmd=sbatch #llsubmit
   else
-    submit_cmd=qsub
+    submit_cmd='tbd' #qsub
   fi
   
-  #echo Here 
   $submit_cmd $jobfile
   
   if [ $? -eq 0 ]
