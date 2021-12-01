@@ -308,11 +308,7 @@
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: wgll_cube
 
   ! store anisotropic properties only where needed to save memory
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ,NSPEC),intent(in) :: kappavstore,muvstore
-#else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC),intent(in) :: kappavstore,muvstore
-#endif
 
   ! attenuation
   ! memory variables for attenuation
@@ -403,14 +399,14 @@
   DO_LOOP_IJK
     ! inner core with no anisotropy, use kappav and muv for instance
     ! layer with no anisotropy, use kappav and muv for instance
-#ifdef USE_MCM
-   do iwf = 1,NF
-    kappal = kappavstore(iwf,INDEX_IJK,ispec)
-    mul = muvstore(iwf,INDEX_IJK,ispec)
+    kappal = kappavstore(INDEX_IJK,ispec)
+    mul = muvstore(INDEX_IJK,ispec)
 
     lambdalplus2mul = kappal + FOUR_THIRDS * mul
     lambdal = lambdalplus2mul - 2.0_CUSTOM_REAL*mul
 
+#ifdef USE_MCM
+   do iwf = 1,NF
     ! compute stress sigma
     sigma_xx(iwf,INDEX_IJK) = lambdalplus2mul*duxdxl(iwf,INDEX_IJK) + lambdal*duydyl_plus_duzdzl(iwf,INDEX_IJK)
     sigma_yy(iwf,INDEX_IJK) = lambdalplus2mul*duydyl(iwf,INDEX_IJK) + lambdal*duxdxl_plus_duzdzl(iwf,INDEX_IJK)
@@ -421,12 +417,6 @@
     sigma_yz(iwf,INDEX_IJK) = mul*duzdyl_plus_duydzl(iwf,INDEX_IJK)
    enddo
 #else
-    kappal = kappavstore(INDEX_IJK,ispec)
-    mul = muvstore(INDEX_IJK,ispec)
-
-    lambdalplus2mul = kappal + FOUR_THIRDS * mul
-    lambdal = lambdalplus2mul - 2.0_CUSTOM_REAL*mul
-
     ! compute stress sigma
     sigma_xx(INDEX_IJK) = lambdalplus2mul*duxdxl(INDEX_IJK) + lambdal*duydyl_plus_duzdzl(INDEX_IJK)
     sigma_yy(INDEX_IJK) = lambdalplus2mul*duydyl(INDEX_IJK) + lambdal*duxdxl_plus_duzdzl(INDEX_IJK)

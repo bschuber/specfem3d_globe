@@ -840,27 +840,9 @@
         weight = jacobian2D_top_outer_core(i,j,ispec2D)*wgllwgll_xy(i,j)
 
         ! compute pressure, taking gravity into account
-#ifdef USE_MCM
-       do iwf = 1,NF
+#ifndef USE_MCM
         if (GRAVITY_VAL) then
           pressure = RHO_TOP_OC * (- accel_outer_core(iwf,iglob) &
-             + minus_g_cmb *(displ_crust_mantle(1,iwf,iglob_mantle)*nx &
-                            + displ_crust_mantle(2,iwf,iglob_mantle)*ny &
-                            + displ_crust_mantle(3,iwf,iglob_mantle)*nz))
-        else
-          pressure = - RHO_TOP_OC * accel_outer_core(iwf,iglob)
-        endif
-
-!$OMP ATOMIC
-        accel_crust_mantle(1,iwf,iglob_mantle) = accel_crust_mantle(1,iwf,iglob_mantle) + weight*nx*pressure
-!$OMP ATOMIC
-        accel_crust_mantle(2,iwf,iglob_mantle) = accel_crust_mantle(2,iwf,iglob_mantle) + weight*ny*pressure
-!$OMP ATOMIC
-        accel_crust_mantle(3,iwf,iglob_mantle) = accel_crust_mantle(3,iwf,iglob_mantle) + weight*nz*pressure
-       enddo
-#else
-        if (GRAVITY_VAL) then
-          pressure = RHO_TOP_OC * (- accel_outer_core(iglob) &
              + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
                             + displ_crust_mantle(2,iglob_mantle)*ny &
                             + displ_crust_mantle(3,iglob_mantle)*nz))
@@ -874,6 +856,17 @@
         accel_crust_mantle(2,iglob_mantle) = accel_crust_mantle(2,iglob_mantle) + weight*ny*pressure
 !$OMP ATOMIC
         accel_crust_mantle(3,iglob_mantle) = accel_crust_mantle(3,iglob_mantle) + weight*nz*pressure
+#else
+       do iwf = 1,NF
+        pressure = - RHO_TOP_OC * accel_outer_core(iwf,iglob)
+
+!$OMP ATOMIC
+        accel_crust_mantle(1,iwf,iglob_mantle) = accel_crust_mantle(1,iwf,iglob_mantle) + weight*nx*pressure
+!$OMP ATOMIC
+        accel_crust_mantle(2,iwf,iglob_mantle) = accel_crust_mantle(2,iwf,iglob_mantle) + weight*ny*pressure
+!$OMP ATOMIC
+        accel_crust_mantle(3,iwf,iglob_mantle) = accel_crust_mantle(3,iwf,iglob_mantle) + weight*nz*pressure
+       enddo
 #endif
       enddo
     enddo
@@ -906,26 +899,7 @@
         ! formulation with generalized potential
         weight = jacobian2D_bottom_outer_core(i,j,ispec2D)*wgllwgll_xy(i,j)
 
-#ifdef USE_MCM
-       do iwf = 1,NF
-        ! compute pressure, taking gravity into account
-        if (GRAVITY_VAL) then
-          pressure = RHO_BOTTOM_OC * (- accel_outer_core(iwf,iglob) &
-             + minus_g_icb *(displ_inner_core(1,iwf,iglob_inner_core)*nx &
-                             + displ_inner_core(2,iwf,iglob_inner_core)*ny &
-                             + displ_inner_core(3,iwf,iglob_inner_core)*nz))
-        else
-          pressure = - RHO_BOTTOM_OC * accel_outer_core(iwf,iglob)
-        endif
-
-!$OMP ATOMIC
-        accel_inner_core(1,iwf,iglob_inner_core) = accel_inner_core(1,iwf,iglob_inner_core) - weight*nx*pressure
-!$OMP ATOMIC
-        accel_inner_core(2,iwf,iglob_inner_core) = accel_inner_core(2,iwf,iglob_inner_core) - weight*ny*pressure
-!$OMP ATOMIC
-        accel_inner_core(3,iwf,iglob_inner_core) = accel_inner_core(3,iwf,iglob_inner_core) - weight*nz*pressure
-       enddo
-#else
+#ifndef USE_MCM
         ! compute pressure, taking gravity into account
         if (GRAVITY_VAL) then
           pressure = RHO_BOTTOM_OC * (- accel_outer_core(iglob) &
@@ -942,6 +916,19 @@
         accel_inner_core(2,iglob_inner_core) = accel_inner_core(2,iglob_inner_core) - weight*ny*pressure
 !$OMP ATOMIC
         accel_inner_core(3,iglob_inner_core) = accel_inner_core(3,iglob_inner_core) - weight*nz*pressure
+
+#else
+
+       do iwf = 1,NF
+          pressure = - RHO_BOTTOM_OC * accel_outer_core(iwf,iglob)
+!$OMP ATOMIC
+        accel_inner_core(1,iwf,iglob_inner_core) = accel_inner_core(1,iwf,iglob_inner_core) - weight*nx*pressure
+!$OMP ATOMIC
+        accel_inner_core(2,iwf,iglob_inner_core) = accel_inner_core(2,iwf,iglob_inner_core) - weight*ny*pressure
+!$OMP ATOMIC
+        accel_inner_core(3,iwf,iglob_inner_core) = accel_inner_core(3,iwf,iglob_inner_core) - weight*nz*pressure
+       enddo
+
 #endif
 
       enddo
