@@ -85,7 +85,7 @@ then
 		    cd "run${l}/DATA"
                     echo "$( pwd )_run${l}"
 		    rm -f CMTSOLUTION
-		    run_cmt="$( basename ${CMTS[ $(( (${l}-1)+(${NUM_SOLVER_RUNS}+1)*(${i}-1) )) ]} )"
+		    run_cmt="$( basename ${CMTS[ $(( (${l}-1)+(${NUMBER_SIM_RUNS})*(${i}-1) )) ]} )"
 		    ln -sf "../../${STD_DDIR}/${run_cmt}" "CMTSOLUTION"
                     EV_NAME=$( grep 'event name' "CMTSOLUTION" | awk '{print $3}' )
 		    cd - > /dev/null
@@ -119,7 +119,7 @@ then
                 for l in "${dist_runs[@]}" 
                 do  
                 run_dir="run${l}"
-		run_cmt=$( basename ${CMTS[ $(( (${l}-1)+(${NUM_SOLVER_RUNS}+1)*(${i}-1) )) ]} )
+		run_cmt=$( basename ${CMTS[ $(( (${l}-1)+(${NUMBER_SIM_RUNS})*(${i}-1) )) ]} )
                 EV_NAME=$( grep 'event name' "${STD_DDIR}/${run_cmt}" | awk '{print $3}' )	
                 
                 #find ${run_dir}/${STD_ODIR} -type f -exec echo '{}' \;
