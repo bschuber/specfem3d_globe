@@ -4,9 +4,15 @@ cur_dir=(`pwd`)
 
 case $1 in 
        ''|-h|--help)
-echo " Usage: $0 <Simulation_directory_name> "
-exit
-;;
+       echo " Usage: $0 <Simulation_directory_name> "
+       exit
+       ;;
+
+       -d|--dryrun)
+       echo " DRY RUN, only create SEM3D directory; final job will not be submitted "
+       CHECK_AND_SUBMIT="false"
+       shift
+       ;;
 esac
 
 dir="$1"
@@ -309,11 +315,16 @@ echo ''
 echo " NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
 
 # for 3D1D runs check that NUMBER_SIM_RUNS is mod 2 = 0
-if [ "$RUN_3D1D" = "true" ] && [ ! $(( $NUMBER_SIM_RUNS % 2 )) == 0 ]  
-then
-    echo "    *** NUMBER_OF_SIMULTANEOUS_RUNS is an odd number, 3D1D run is not possible ***"
+#if [ "$RUN_3D1D" = "true" ] && [ ! $(( $NUMBER_SIM_RUNS % 2 )) == 0 ]  
+#then
+#    echo "    *** NUMBER_OF_SIMULTANEOUS_RUNS is an odd number, 3D1D run is not possible ***"
+#    echo ''
+#    exit
+#elif [ "$RUN_3D1D" = "true" ]
+if [ "$RUN_3D1D" = "true" ]
+then 
+    echo " 3D1D_RUN, NUMBER OF CMT LIMITED TO NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS} ))" 
     echo ''
-    exit 
 fi
 
 # ask about using a catalog to facilitate computing larger event sets
@@ -341,15 +352,23 @@ then
            echo " Use .ini-catalog: ${ini_files[@]} "
        fi
 
-       NUM_CMT_PER_SIMRUN=$( ask_user_NUM-CHAR " How many CMT files per solver run" "1" )
+       #if [ "$RUN_3D1D" = "true" ] 
+       #then 
+       #    NUM_CMT_PER_SIMRUN="$NUMBER_SIM_RUNS"
+       #else 
+       #    NUM_CMT_PER_SIMRUN=$( ask_user_NUM-CHAR " How many CMT files per solver run" "1" )
+       #fi
 
+       TEXT=" How many solver runs with NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS}?"
+       NUM_SOLVER_RUNS=$( ask_user_NUM-CHAR "${TEXT}" "1" )    
+       NCMT=$(( ${NUM_SOLVER_RUNS} * ${NUMBER_SIM_RUNS} ))
+   
        if [ "$RUN_3D1D" = "true" ]
        then
-           NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} / 2 ))
+           echo " NOTE: Actual number of solver runs is doubled in 3D1D RUNS! "
            run_type="3D1D"            
        elif ( ! "$RUN_3D1D" ) 
        then 
-           NCMT=$(( ${NUM_CMT_PER_SIMRUN} * ${NUMBER_SIM_RUNS} ))
            if [ "$USE_MCM" = true ] && 
            [ "$( grep "MCM_3D" "./${STD_IDIR}/${STD_IFILE}" | awk '{print $3}' )" = "false" ] 
            then
@@ -426,8 +445,12 @@ case $job_type in
         ;;
 esac
 
-$SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile  #$src_version
-
+if [ "CHECK_AND_SUBMIT" = "false" ]
+then 
+    echo " DRY RUN, JOB WILL NOT BE SUBMITTED"
+else
+    $SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile  #$src_version
+fi
 #make -j 15 $executable
 #make $executable
 #

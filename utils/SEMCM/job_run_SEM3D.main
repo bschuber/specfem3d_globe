@@ -18,7 +18,7 @@ RUN_SOLVER=false # default
 module unload python
 
 
-NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+NPROC=$( ${SEM_HOME}/utils/SEMCM/get_SEM_nproc.sh )
 
 source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
 
@@ -26,12 +26,16 @@ source $SEMCM_SETUP/setup_ASDF.sh
 
 # get 1D or 3D value in MCM.in
 #source "${STD_IDIR}/MCM.in"
-MCM_3D=$( grep "MCM_3D" "${STD_IDIR}/MCM.in" | cut -d "=" -f 2 )
-if [ "$MCM_3D" = "true" ]; then output_name="synthetic_3D"
-elif [ "$MCM_3D" = "false" ]; then output_name="synthetic_1D"
-else output_name="synthetic"
-fi
+MODEL=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh MODEL )
+if [ "$MODEL" = "MCM" ]; then  MCM_3D=$( grep "MCM_3D" "${STD_IDIR}/MCM.in" | cut -d "=" -f 2 ); fi
+case "$MCM_3D" in
+      true) MCM_TAG="3D" ;;
+      false) MCM_TAG="1D" ;;
+      *) MCM_TAG="${MODEL}" ;;
+esac
+output_name="synthetic_${MCM_TAG}"
 
+### work flow
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
   $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log
@@ -60,7 +64,7 @@ then
 		ln -s `basename $i` CMTSOLUTION
 		cd - > /dev/null
 
-        EV_NAME=`grep 'event name' $i | awk '{print $3}'`
+        EV_NAME=$(grep 'event name' ${i} | awk '{print $3}' )
 
             if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
             then
@@ -79,20 +83,20 @@ then
 		if [ $? -eq 0 ]
 		then
 			#mv $i DATA/finished_`basename $i`
-			ln -sf `basename $i` ${i}_finished_SEM3D
-			mv $STD_ODIR/output_solver.txt $STD_ODIR/output_solver.txt_$EV_NAME
+			ln -sf `basename $i` ${i}_finished_SEM3D_${MCM_TAG}
+			mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver.txt_${EV_NAME}
             if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
                 mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
             fi
             rm $STD_ODIR/timestamp_forward*
 		else
-			mv $STD_ODIR/output_solver.txt $STD_ODIR/output_solver.txt_`printf %02i $k`_crashed
+			mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver.txt_`printf %02i $k`_crashed
             if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
-              if test -f $STD_ODIR/synthetic.h5
+              if test -f ${STD_ODIR}/synthetic.h5
               then
-                mv "${STD_ODIR}/${output_name}.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
+                mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
               fi
             fi
 		fi

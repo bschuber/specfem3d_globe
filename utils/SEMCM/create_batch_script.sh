@@ -260,9 +260,12 @@ echo ''                                                                         
 if [ "$NUMBER_SIM_RUNS" = 1 ]
 then 
     echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                          >> $JOBFILE
-elif [ "$NUMBER_SIM_RUNS" -gt 1 ]
+elif [ "$NUMBER_SIM_RUNS" -gt 1 ] && [ "$RUN_3D1D" = "false" ]
 then
     echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D_simultaneous.main'             >> $JOBFILE	
+elif [ "$NUMBER_SIM_RUNS" -gt 1 ] && [ "$RUN_3D1D" = "true" ]
+then
+    echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D_3D1D_simultaneous.main'        >> $JOBFILE	
 else
     echo "NUMBER_OF_SIMULTANEOUS_RUNS not recognized"                              
     exit 12 

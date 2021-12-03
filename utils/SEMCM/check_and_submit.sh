@@ -27,6 +27,11 @@ MACHINE_FILE=
 
 cur_dir=$( pwd -P )
 
+USE_CATALOG=$( grep "USE_CATALOG=" ${jobfile} | sed "s/.*=//" )
+SUB_RUN=$( grep "SUB_RUN=" ${jobfile} | sed "s/.*=//" )
+RUN_3D1D=$( grep "RUN_3D1D=" ${jobfile} | sed "s/.*=//" )
+
+
 # Make sure standard directories exist
 mkdir -p $STD_ODIR
 mkdir -p $STD_LOGDIR
@@ -281,12 +286,13 @@ do
 
   if [ "$NUMBER_SIM_RUNS" -gt 1 ]
   then 
-      if [ ! "$RUN_3D1D" == "true" ]
-      then 
+      #if [ ! "$RUN_3D1D" == "true" ]
+      #then
+          echo "${i}" 
           echo "'ln -sf "${cur_dir}/DATA/${CMTSOLUTION}" "run${dist_runs[${i}]}/DATA/CMTSOLUTION"'" 
           ln -sf "${cur_dir}/DATA/${CMTSOLUTION}" "run${dist_runs[${i}]}/DATA/CMTSOLUTION"
-          i+=1; if [[ "$i" -gt "$NUMBER_SIM_RUNS" ]]; then i=0; fi
-      fi
+          i=$((i+=1)); if [[ "$i" -ge "$NUMBER_SIM_RUNS" ]]; then i=0; fi
+      #fi
   fi
 
 done # NCMT

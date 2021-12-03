@@ -4,7 +4,6 @@
 # it is used for jobs with the variable NUMBER_OF_SIMULTANEOUS_RUNS > 1 
 # therefore it makes sure that CMTSOLUTION files are correctly distributed among "runXXXX" directories
 ####
-set -e 
 
 . /etc/profile.d/modules.sh
 
@@ -31,18 +30,21 @@ source $SEMCM_SETUP/setup_ASDF.sh
 
 ### get 1D or 3D value in MCM.in to define output name
 #source "${STD_IDIR}/MCM.in"
-MCM_3D=$( grep "MCM_3D" "${STD_IDIR}/MCM.in" | cut -d "=" -f 2 )
-if [ "$MCM_3D" = "true" ]; then output_name="synthetic_3D";
-elif [ "$MCM_3D" = "false" ]; then output_name="synthetic_1D";
-else output_name="synthetic"
-fi
+MODEL=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh MODEL )
+if [ "$MODEL" = "MCM" ]; then  MCM_3D=$( grep "MCM_3D" "${STD_IDIR}/MCM.in" | cut -d "=" -f 2 ); fi
+case "$MCM_3D" in 
+     true) MCM_TAG="3D" ;; 
+     false) MCM_TAG="1D" ;; 
+     *) MCM_TAG="${MODEL}" ;; 
+esac
+output_name="synthetic_${MCM_TAG}"
 
 ### work flow
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
   ### start mesher
   echo "$MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log"
-  $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log
+  $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher_${MCM_TAG}.log
   MESHER_SUCCESS=$?
 
   if [ $MESHER_SUCCESS -ne 0 ]
@@ -75,7 +77,7 @@ if [ $RUN_SOLVER == true ]
 then
     k=0
     ### loop over CMTSOLUTIONs
-    for i in "$( seq 1 ${NUM_SOLVER_RUNS} )" 
+    for i in  $( seq 1 ${NUM_SOLVER_RUNS} ) 
     do
 		k="$(($k+1))"
                 for l in "${dist_runs[@]}" 
@@ -103,11 +105,12 @@ then
                     fi
                 
 
-
+                find run*/${STD_ODIR} -type f -exec echo '{}' \;
 
                 ### start solver
-		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> $STD_LOGDIR/SEM_${jobname}_${EV_NAME}_solver.log
+		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> $STD_LOGDIR/SEM_${jobname}_run_${i}_solver.log
 
+                find run*/${STD_ODIR} -type f -exec echo '{}' \;
 
 
             ### organize output
@@ -118,9 +121,11 @@ then
                 run_dir="run${l}"
                 run_cmt=$( basename ${CMTS[ $(( (${l}-1)+${NUM_SOLVER_RUNS}*(${i}-1) )) ]} )
                 EV_NAME=$( grep 'event name' "${STD_DDIR}/${run_cmt}" | awk '{print $3}' )	
-	
+                
+                #find ${run_dir}/${STD_ODIR} -type f -exec echo '{}' \;
+ 	
                 cp "${STD_DDIR}/${run_cmt}" "${CMT_ARC}/${run_cmt}"
-                ln -sf "${CMT_ARC}/${run_cmt}" "${CMT_ARC}/${run_cmt}_finished_SEM3D"
+                ln -sf "${run_cmt}" "${CMT_ARC}/${run_cmt}_finished_SEM3D_${MCM_TAG}"
 		mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_${EV_NAME}"
             
                 if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
@@ -129,6 +134,7 @@ then
                 fi
 
                 rm ${run_dir}/${STD_ODIR}/timestamp_forward*
+                #rm ${run_dir}/${STD_ODIR}/*
 	        done
  
             else
@@ -140,7 +146,7 @@ then
                 then
                 if test -f "${run_dir}/${STD_ODIR}/synthetic.h5"
                 then
-                    mv "${run_dir}/${STD_ODIR}/${output_name}.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
+                    mv "${run_dir}/${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
                 fi
                 fi
                 done
@@ -149,59 +155,3 @@ then
 fi
 
 
-#if [ $RUN_SOLVER == true ] 
-#then
-#    k=0
-#    ### only loop over NON-finished (grep -v) CMTSOLUTIONs
-#    for i in `ls DATA/CMTSOLUTION_* | grep -v finished`
-#	do
-#		k="$(($k+1))"
-#		cd DATA
-#		rm -f CMTSOLUTION
-#		ln -s "$( basename ${i} )" "CMTSOLUTION"
-#		cd - > /dev/null
-#
-#                EV_NAME=$( grep 'event name' "$i" | awk '{print $3}' )
-#
-#                if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
-#                then
-#		        rm -f "${STD_ODIR}/seismograms"
-#		        mkdir -p "${STD_ODIR}/seismograms_${EV_NAME}"
-#		        ln -sv "seismograms_${EV_NAME}" "${STD_ODIR}/seismograms"
-#
-#		        for ((j=0;j<$NPROC;j++))
-#		        do
-#			        mkdir -p "${STD_ODIR}/seismograms_${EV_NAME}/proc_`printf %06i $j`"
-#		        done
-#                fi
-#
-#                ### start solver
-#		"$MPIRUN_NPROC" "${SEM_BINDIR}/${SEM_SOLVER}" &> "${STD_LOGDIR}/SEM_${jobname}_${EV_NAME}_solver.log"
-#
-#            ### organize output
-#	    if [ $? -eq 0 ]
-#	    then
-#		#mv $i DATA/finished_`basename $i`
-#		ln -sf "$( basename ${i} )" "${i}_finished_SEM3D"
-#		mv "${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_${EV_NAME}"
-#            
-#                if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
-#                then
-#                    mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
-#                fi
-#
-#                rm "${STD_ODIR}/timestamp_forward*"
-#	   
-#            else
-#		mv "${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_`printf %02i $k`_crashed"
-#
-#            if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
-#            then
-#              if test -f "${STD_ODIR}/synthetic.h5"
-#              then
-#                mv "${STD_ODIR}/${output_name}.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
-#              fi
-#            fi
-#		fi
-#	done
-#fi
