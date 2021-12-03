@@ -19,7 +19,7 @@ SUB_RUN="$6"
 RUN_3D1D="$7"
 #
 
-projectID=${5:-pr48ca}
+projectID=${8:-pr48ca}
 
 do_ACTA_default=n
 
