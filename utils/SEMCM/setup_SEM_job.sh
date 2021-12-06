@@ -323,7 +323,7 @@ echo " NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
 #elif [ "$RUN_3D1D" = "true" ]
 if [ "$RUN_3D1D" = "true" ]
 then 
-    echo " 3D1D_RUN, NUMBER OF CMT LIMITED TO NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS} ))" 
+    echo " 3D1D_RUN, NUMBER OF CMT LIMITED TO NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS}*n " 
     echo ''
 fi
 

@@ -229,6 +229,7 @@ then
     echo "export SEM_TASK=$job"                                                     >> $JOBFILE
     echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
+    echo "# DO NOT CHANGE THE FOLLOWING 3                                   "       >> $JOBFILE
     echo "export USE_CATALOG=${USE_CATALOG}"                                        >> $JOBFILE
     echo "export SUB_RUN=${SUB_RUN}"                                                >> $JOBFILE
     echo "export RUN_3D1D=${RUN_3D1D}"                                              >> $JOBFILE
@@ -249,7 +250,7 @@ then
 
 
     echo ''                                                                         >> $JOBFILE
-    echo 'mkdir -p "${SEM_RUNS}/${jobname}"'                                        >> $JOBFILE
+    #echo 'mkdir -p "${SEM_RUNS}/${jobname}"'                                        >> $JOBFILE
     echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} \'         >> $JOBFILE
     echo '"mkdir -p ${LOCAL_PATH} && \'                                             >> $JOBFILE
     echo 'mkdir -p ${LOCAL_PATH}/OUTPUT_FILES "'                                    >> $JOBFILE

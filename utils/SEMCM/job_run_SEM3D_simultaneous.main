@@ -105,12 +105,11 @@ then
                     fi
                 
 
-                find run*/${STD_ODIR} -type f -exec echo '{}' \;
+
 
                 ### start solver
 		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> $STD_LOGDIR/SEM_${jobname}_run_${i}_solver.log
 
-                find run*/${STD_ODIR} -type f -exec echo '{}' \;
 
 
             ### organize output
@@ -122,11 +121,10 @@ then
 		run_cmt=$( basename ${CMTS[ $(( (${l}-1)+(${NUMBER_SIM_RUNS})*(${i}-1) )) ]} )
                 EV_NAME=$( grep 'event name' "${STD_DDIR}/${run_cmt}" | awk '{print $3}' )	
                 
-                #find ${run_dir}/${STD_ODIR} -type f -exec echo '{}' \;
  	
                 cp "${STD_DDIR}/${run_cmt}" "${CMT_ARC}/${run_cmt}"
                 ln -sf "${run_cmt}" "${CMT_ARC}/${run_cmt}_finished_SEM3D_${MCM_TAG}"
-		mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_${EV_NAME}"
+                mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_${EV_NAME}"
             
                 if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
                 then
@@ -134,7 +132,6 @@ then
                 fi
 
                 rm ${run_dir}/${STD_ODIR}/timestamp_forward*
-                #rm ${run_dir}/${STD_ODIR}/*
 	        done
  
             else
