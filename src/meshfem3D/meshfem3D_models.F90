@@ -356,10 +356,6 @@
 
   use meshfem3D_models_par
 
-#ifdef USE_MCM
-  use model_MCM_params ! BS BS MCM begin
-#endif
-
   implicit none
 
   integer,intent(in) :: iregion_code,idoubling
@@ -550,9 +546,6 @@
       vsv = vs
       vsh = vs
       eta_aniso = 1.d0
-
-      ! Store 1-D rho  in variable eta_aniso in case we wish to simulate the 1-D wavefield in parallel with the 3-D wavefield
-      if (SEM3D_1D_PLUS_3D) eta_aniso = rho
 #endif
 
     case default
@@ -590,10 +583,6 @@
                                             ispec,i,j,k)
 
   use meshfem3D_models_par
-
-#ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM begin
-#endif
 
   implicit none
 
@@ -882,14 +871,6 @@
             call model_MCM_SEM3D(r_used,xmesh,ymesh,zmesh,rho,vpv,vsv,c11,c12, & ! c11, and c12 actually get assigned Qkappa and
                                  MODEL_3D_MANTLE_PERTUBATIONS)                   ! Qmu; that is, they are just used as dummy
                                                                                  ! variables here
-
-
-            ! Set vph and vsh to 3-D values only in case we simulate only the wavefield for the 3-D MCM.
-            ! vph and vsh are set to 1-D values before in meshfem3D_models_get1Dmntle_val().
-            if (.not. SEM3D_1D_PLUS_3D) then
-                vph=vpv
-                vsh=vsv
-            endif
 #endif
 
          case default

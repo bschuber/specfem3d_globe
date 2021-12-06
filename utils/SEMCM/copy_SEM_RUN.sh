@@ -28,7 +28,7 @@ rsync -rcptuLv --exclude=\.git --exclude=DATA --exclude=DATA --exclude=DATABASES
 
 rm -Rf $COPYDIR/DATA
 
-for i in $INDIR/DATA  $INDIR/job_SEM_*
+for i in $INDIR/DATA  $INDIR/job_run_SEM3D*
 do
 
 	cp -Rv $i $COPYDIR/

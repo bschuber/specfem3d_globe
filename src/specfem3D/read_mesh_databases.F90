@@ -171,7 +171,8 @@
 
 #ifdef USE_MCM
   real(kind=CUSTOM_REAL),dimension(:,:,:,:), allocatable :: &
-    rho_dummy,kappav_dummy,muv_dummy
+    rho_dummy,kappav_dummy,muv_dummy, &
+    rho1D_dummy,kappav1D_dummy,muv1D_dummy
 
   real(kind=CUSTOM_REAL),dimension(:), allocatable :: &
       rmassz_dummy, rmassy_dummy,b_rmassx_dummy,b_rmassy_dummy
@@ -312,13 +313,13 @@
   kappav_dummy(:,:,:,:) = 0.0_CUSTOM_REAL
   muv_dummy(:,:,:,:) = 0.0_CUSTOM_REAL
 
-  allocate(kappahstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
-           muhstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
-           eta_anisostore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
-  if (ier /= 0) stop 'Error allocating arrays kappahstore_crust_mantle,..'
-  kappahstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
-  muhstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
-  eta_anisostore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
+  allocate(rho1D_dummy(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           kappav1D_dummy(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           muv1D_dummy(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
+  if (ier /= 0) stop 'Error allocating arrays rho_dummy,..'
+  rho1D_dummy(:,:,:,:) = 0.0_CUSTOM_REAL
+  kappav1D_dummy(:,:,:,:) = 0.0_CUSTOM_REAL
+  muv1D_dummy(:,:,:,:) = 0.0_CUSTOM_REAL
 #else
   allocate(rhostore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
            kappavstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
@@ -327,6 +328,7 @@
   rhostore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
   kappavstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
   muvstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
+#endif
 
   allocate(kappahstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPECMAX_TISO_MANTLE), &
            muhstore_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPECMAX_TISO_MANTLE), &
@@ -335,7 +337,6 @@
   kappahstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
   muhstore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
   eta_anisostore_crust_mantle(:,:,:,:) = 0.0_CUSTOM_REAL
-#endif
 
   if (.not. ANISOTROPIC_3D_MANTLE_VAL) then
     ! allocates c11stores,.. for tiso elements
@@ -449,7 +450,8 @@
                               etax_crust_mantle,etay_crust_mantle,etaz_crust_mantle, &
                               gammax_crust_mantle,gammay_crust_mantle,gammaz_crust_mantle, &
                               rho_dummy,kappav_dummy,muv_dummy, &
-                              kappahstore_crust_mantle,muhstore_crust_mantle,eta_anisostore_crust_mantle, &
+                              kappav1D_dummy,muv1D_dummy,rho1D_dummy, &
+                              !kappahstore_crust_mantle,muhstore_crust_mantle,eta_anisostore_crust_mantle, &
                               c11store_crust_mantle,c12store_crust_mantle,c13store_crust_mantle, &
                               c14store_crust_mantle,c15store_crust_mantle,c16store_crust_mantle, &
                               c22store_crust_mantle,c23store_crust_mantle,c24store_crust_mantle, &
@@ -470,9 +472,9 @@
       rmassz_crust_mantle(1,:) = rmassz_dummy
       ! For the 1-D wavefield in case we need it
       if (SEM3D_1D_PLUS_3D) then
-        rhostore_crust_mantle(2,:,:,:,:)    = eta_anisostore_crust_mantle(:,:,:,:)
-        kappavstore_crust_mantle(2,:,:,:,:) = kappahstore_crust_mantle(:,:,:,:)
-        muvstore_crust_mantle(2,:,:,:,:)    = muhstore_crust_mantle(:,:,:,:)
+        rhostore_crust_mantle(2,:,:,:,:)    = rho1D_dummy(:,:,:,:)
+        kappavstore_crust_mantle(2,:,:,:,:) = kappav1D_dummy(:,:,:,:)
+        muvstore_crust_mantle(2,:,:,:,:)    = muv1D_dummy(:,:,:,:)
         rmassz_crust_mantle(2,:) = rmassy_dummy
       endif
 #else

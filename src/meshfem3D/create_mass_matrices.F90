@@ -57,13 +57,12 @@
     xixstore,xiystore,xizstore,etaxstore,etaystore,etazstore, &
     gammaxstore,gammaystore,gammazstore,rhostore,kappavstore, &
     rmassx,rmassy,rmassz,b_rmassx,b_rmassy, &
-#ifdef USE_MCM
-    eta_anisostore, & ! In case of SEM3D_1D_PLUS_3D, eta_anistore contains the 1-D rho values
-#endif
     nglob_xy
 
 #ifdef USE_MCM
   use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+
+  use regions_mesh_par2, only: rho1Dstore
 #endif
 
 
@@ -155,7 +154,7 @@
             ! eta_anistore contains the 1-D rho values
             if (iregion_code == IREGION_CRUST_MANTLE .and. SEM3D_1D_PLUS_3D) then
             rmassy(iglob) = rmassy(iglob) + &
-                   real(dble(eta_anisostore(i,j,k,ispec)) * dble(jacobianl) * weight, kind=CUSTOM_REAL)
+                   real(dble(rho1Dstore(i,j,k,ispec)) * dble(jacobianl) * weight, kind=CUSTOM_REAL)
 
             endif
 #endif

@@ -145,9 +145,9 @@
 
             hlagrange = hxir_store(irec_local,i)*hetar_store(irec_local,j)*hgammar_store(irec_local,k)
 
-            uxr = uxr + dble(rotations_elem(1,i,j,k))*hlagrange
-            uyr = uyr + dble(rotations_elem(2,i,j,k))*hlagrange
-            uzr = uzr + dble(rotations_elem(3,i,j,k))*hlagrange
+            uxr(iwf) = uxr(iwf) + dble(rotations_elem(1,i,j,k))*hlagrange
+            uyr(iwf) = uyr(iwf) + dble(rotations_elem(2,i,j,k))*hlagrange
+            uzr(iwf) = uzr(iwf) + dble(rotations_elem(3,i,j,k))*hlagrange
 
           enddo
         enddo
@@ -155,9 +155,9 @@
 
     ! store North, East and Vertical components
     ! distinguish between single and double precision for reals
-      seismograms(NDIM+1:NDIM*2,iwf,irec_local,seismo_current) = real((nu_rec(1:NDIM,1,irec)*uxr + &
-                                                                   nu_rec(1:NDIM,2,irec)*uyr + &
-                                                                   nu_rec(1:NDIM,3,irec)*uzr), &
+      seismograms(NDIM+1:NDIM*2,iwf,irec_local,seismo_current) = real((nu_rec(1:NDIM,1,irec)*uxr(iwf) + &
+                                                                   nu_rec(1:NDIM,2,irec)*uyr(iwf) + &
+                                                                   nu_rec(1:NDIM,3,irec)*uzr(iwf)), &
                                                              kind=CUSTOM_REAL)
    enddo
 #else

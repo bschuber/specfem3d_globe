@@ -842,7 +842,7 @@
         ! compute pressure, taking gravity into account
 #ifndef USE_MCM
         if (GRAVITY_VAL) then
-          pressure = RHO_TOP_OC * (- accel_outer_core(iwf,iglob) &
+          pressure = RHO_TOP_OC * (- accel_outer_core(iglob) &
              + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
                             + displ_crust_mantle(2,iglob_mantle)*ny &
                             + displ_crust_mantle(3,iglob_mantle)*nz))

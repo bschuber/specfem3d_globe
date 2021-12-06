@@ -61,6 +61,8 @@
 
 #ifdef USE_MCM
   use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+
+  use regions_mesh_par2, only: kappav1Dstore,muv1Dstore,rho1Dstore
 #endif
 
   implicit none
@@ -168,6 +170,17 @@
                                         RTOPDDOUBLEPRIME,R80,R120,R220,R400,R670,R771, &
                                         RMOHO,RMIDDLE_CRUST)
 
+#ifdef USE_MCM
+        ! Store 1-D rho  in variable eta_aniso in case we wish to simulate the 1-D wavefield 
+        ! in parallel with the 3-D wavefield
+        if (SEM3D_1D_PLUS_3D) then
+          ! define elastic parameters in the 1-D model
+          rho1Dstore(i,j,k,ispec) = real(rho, kind=CUSTOM_REAL)
+          kappav1Dstore(i,j,k,ispec) = real(rho*(vpv*vpv - 4.d0/3.d0*vsv*vsv), kind=CUSTOM_REAL)
+          muv1Dstore(i,j,k,ispec) = real(rho*vsv*vsv, kind=CUSTOM_REAL)
+        endif
+#endif
+
         ! stores isotropic shear modulus from reference 1D model
         ! calculates isotropic value
         if (iregion_code == IREGION_OUTER_CORE) then
@@ -234,15 +247,6 @@
         muhstore(i,j,k,ispec) = real(rho*vsh*vsh, kind=CUSTOM_REAL)
         eta_anisostore(i,j,k,ispec) = real(eta_aniso, kind=CUSTOM_REAL)
 
-#ifdef USE_MCM
-    ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore shall contain
-    ! the 1-D kappa, mu and rho values. vph and vsh hold the 1-D seismic velocities and 
-    ! eta_aniso is set to 1-D rho values in meshfem3D_models_get1Dmntle_val()
-    if (SEM3D_1D_PLUS_3D) then
-        kappahstore(i,j,k,ispec) = real(eta_aniso*(vph*vph - 4.d0/3.d0*vsh*vsh), kind=CUSTOM_REAL)
-        muhstore(i,j,k,ispec) = real(eta_aniso*vsh*vsh, kind=CUSTOM_REAL)
-    endif
-#endif
 
         if (ABSORBING_CONDITIONS) then
           if (iregion_code == IREGION_OUTER_CORE) then

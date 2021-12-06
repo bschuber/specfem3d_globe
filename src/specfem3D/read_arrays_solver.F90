@@ -69,9 +69,14 @@
   real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec_iso) :: &
     rhostore,kappavstore,muvstore
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec_iso) :: &
+    kappahstore,muhstore,eta_anisostore
+#else
   ! additional arrays for anisotropy stored only where needed to save memory
   real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec_tiso) :: &
     kappahstore,muhstore,eta_anisostore
+#endif
 
   ! additional arrays for full anisotropy
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec_ani) :: &

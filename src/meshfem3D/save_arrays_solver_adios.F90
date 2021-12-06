@@ -88,6 +88,8 @@
 
 #ifdef USE_MCM
   use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+
+  use regions_mesh_par2, only: kappav1Dstore,muv1Dstore,rho1Dstore
 #endif
 
   implicit none
@@ -195,9 +197,9 @@
   if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
     ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore contain
     ! the 1-D kappa, mu and rho values
-        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(eta_anisostore))
-        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(kappahstore))
-        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(muhstore))
+        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(rho1Dstore))
+        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(kappav1Dstore))
+        call define_adios_global_array1D(myadios_group,group_size_inc,local_dim,region_name,STRINGIFY_VAR(muv1Dstore))
   endif
 #endif
 
@@ -434,11 +436,11 @@
     ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore contain
     ! the 1-D kappa, mu and rho values
         call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
-                                    trim(region_name) // STRINGIFY_VAR(eta_anisostore))
+                                    trim(region_name) // STRINGIFY_VAR(rho1Dstore))
         call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
-                                    trim(region_name) // STRINGIFY_VAR(kappahstore))
+                                    trim(region_name) // STRINGIFY_VAR(kappav1Dstore))
         call write_adios_global_1d_array(myadios_file, myadios_group, myrank, sizeprocs_adios, local_dim, &
-                                    trim(region_name) // STRINGIFY_VAR(muhstore))
+                                    trim(region_name) // STRINGIFY_VAR(muv1Dstore))
   endif
 #endif
 

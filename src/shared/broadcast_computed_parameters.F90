@@ -133,7 +133,7 @@
 
 #ifdef USE_MCM
   call bcast_all_singlel(SEM3D_1D_PLUS_3D)
-  call bcast_all_singlei(NF)
+  !call bcast_all_singlei(NF)
 #endif
 
   ! broadcasts non-single value parameters

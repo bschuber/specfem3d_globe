@@ -375,10 +375,6 @@
     c23store,c24store,c25store,c26store,c33store,c34store,c35store, &
     c36store,c44store,c45store,c46store,c55store,c56store,c66store
 
-#ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
-#endif
-
   implicit none
 
   real(kind=CUSTOM_REAL),intent(out) :: vpmax,vsmin
@@ -428,12 +424,6 @@
         else
           vpv = (kappavstore(i,j,k,ispec) + FOUR_THIRDS*muvstore(i,j,k,ispec)) / rhostore(i,j,k,ispec)
           vph = (kappahstore(i,j,k,ispec) + FOUR_THIRDS*muhstore(i,j,k,ispec)) / rhostore(i,j,k,ispec)
-#ifdef USE_MCM
-         if (SEM3D_1D_PLUS_3D) then
-          ! kappah and muh contain the 1-D values in this case, so we need to set vph to vpv here to avoid errors on vpmin
-          vph = vpv
-         endif
-#endif
         endif
         ! max
         if (vpv < vph) then
@@ -464,12 +454,6 @@
         else
           vsv = muvstore(i,j,k,ispec) / rhostore(i,j,k,ispec)
           vsh = muhstore(i,j,k,ispec) / rhostore(i,j,k,ispec)
-#ifdef USE_MCM
-         if (SEM3D_1D_PLUS_3D) then
-          ! muh contains the 1-D value in this case, so we need to set vsh to vsv here to avoid errors on vsmin
-          vsh = vsv
-         endif
-#endif
         endif
         ! ignore fluid regions with Vs = 0 (takes acoustic wave speeds vp)
         if (vsv < TINYVAL) vsv = vpv

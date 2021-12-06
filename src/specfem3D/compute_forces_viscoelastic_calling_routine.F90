@@ -782,6 +782,10 @@
   ! note: passes sum_terms array as subroutine argument which will help for performance (better than use-statement)
   use specfem_par_crustmantle, only: sum_terms_crust_mantle,factor_common_crust_mantle
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT
@@ -789,9 +793,15 @@
   ! time step
   real(kind=CUSTOM_REAL),intent(in) :: deltat
 
+#ifdef USE_MCM
+  ! displacement, velocity and acceleration
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB),intent(in) :: displ_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB),intent(inout) :: accel_crust_mantle
+#else
   ! displacement, velocity and acceleration
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(in) :: displ_crust_mantle
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(inout) :: accel_crust_mantle
+#endif
 
   ! memory variables for attenuation
   ! memory variables R_ij are stored at the local rather than global level
@@ -868,6 +878,10 @@
   ! note: passes sum_terms array as subroutine argument which will help for performance (better than use-statement)
   use specfem_par_innercore, only: sum_terms_inner_core,factor_common_inner_core
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT
@@ -875,9 +889,15 @@
   ! time step
   real(kind=CUSTOM_REAL),intent(in) :: deltat
 
+#ifdef USE_MCM
+  ! displacement and acceleration
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB),intent(in) :: displ_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB),intent(inout) :: accel_inner_core
+#else
   ! displacement and acceleration
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(in) :: displ_inner_core
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(inout) :: accel_inner_core
+#endif
 
   ! for attenuation
   ! memory variables R_ij are stored at the local rather than global level

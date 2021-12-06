@@ -64,6 +64,8 @@
 
 #ifdef USE_MCM
   use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+
+  use regions_mesh_par2, only: kappav1Dstore,muv1Dstore,rho1Dstore
 #endif
 
   implicit none
@@ -177,9 +179,9 @@
   if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
     ! In case of SEM3D_1D_PLUS_3D, kappahstore, muhstore and eta_anisostore contain
     ! the 1-D kappa, mu and rho values
-    write(IOUT) eta_anisostore
-    write(IOUT) kappahstore
-    write(IOUT) muhstore
+    write(IOUT) rho1Dstore
+    write(IOUT) kappav1Dstore
+    write(IOUT) muv1Dstore
   endif
 #endif
 

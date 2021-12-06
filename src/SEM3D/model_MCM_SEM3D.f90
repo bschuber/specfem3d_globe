@@ -26,22 +26,24 @@ subroutine set_model_MCM_params_SEM3D()
   ! model_MCM_init_parallel()
   !MP_V%LIMIT_Q = .true.
 
+  !call chop_model_MCM(MODEL)
+  call read_model_MCM_params()
+
   ! We are running in SPECFEM3D_GLOBE
   MCM_V%SEM3D = .true.
 
   ! By default, we are running both 1-D and 3-D wavefields in a single simulation
   SEM3D_1D_PLUS_3D = .true.
 
-  if (SEM3D_1D_PLUS_3D) SEM3D_NF = 2
+  if (SEM3D_1D_PLUS_3D) MCM_V%MCM1D_init = .true.
+
+  !if (SEM3D_1D_PLUS_3D) SEM3D_NF = 2
 
   if (SEM3D_1D_PLUS_3D .and. NCHUNKS < 6) then
     write(*,*) ' ERROR in set_model_MCM_params_SEM3D:   Parameters SEM3D_1D_PLUS_3D and NCHUNKS are inconsistent!'
     write(*,*) ' !!!!!!!!!!!!!!!!!!!!!!!! !!!!!!!!!!!   NCHUNKS must be 6 in case of SEM3D_1D_PLUS_3D = .true.  !'
     stop 30
   endif
-
-  !call chop_model_MCM(MODEL)
-  call read_model_MCM_params()
 
   ! Define defaults
     MODEL_3D_MANTLE_PERTUBATIONS = .false.
