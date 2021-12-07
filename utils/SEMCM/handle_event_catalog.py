@@ -22,15 +22,36 @@ import getopt
 #----------------------------------------------------------------------------
 """
 ###
-This is a helper script for reading, updating and writing .toml-catalogs 
+This is a helper script for reading, updating and writing CMTSOLUTION .ini-catalogs 
 We use this to simulate event catalogs and track simulation status
+
+For usage see comments on the flags in main()
+
 Hint input CMT in shell, example:
  1)  AA=( "\"solution\"" "\"CMTSOLUTION\"" )
  2)  echo ${AA[@]}
  3)  printf -v "AA_STR" '%s,' "${AA[@]}"
  4)  echo "${AA_STR%,}"
  5)  python this_script.py ... --cmts "[${AA_STR%,}]"
-###
+
+### Current Catalog format:
+[META]
+JOB=...
+NR_EVENTS=...
+MODEL=...
+CMT_SRC=...
+
+[CMTSOLUTION_${ev_id}]
+status = idle
+time_status = ${date}
+submitted = None
+time_submitted = ${date}
+finished = None
+time_finished = ${date}
+ACTA_run = false
+
+[CMTSOLUTION_${next_ev_id}]
+...
 """
 
 def main(argv):
@@ -39,10 +60,13 @@ def main(argv):
     # check number of arguments
     if len(argv) < 2:
        sys.exit("Not enough input parameters for %s, exit" % sys.argv[0]) 
+   
+    # defaults
+    manual=False
 
     # define input flags
     try:
-        opts, args = getopt.gnu_getopt(argv, "hf:u:n:s:vc", [ "help", "file=", "usage=", "number=", "status=", "verbose", "cmts=" ])
+        opts, args = getopt.gnu_getopt(argv, "hf:u:n:s:vmc", [ "help", "file=", "usage=", "number=", "status=", "verbose","manual", "cmts=" ])
     except getopt.GetoptError:
            sys.exit(2)
 
@@ -62,6 +86,8 @@ def main(argv):
             cmts = [x.strip() for x in arg.split(",")]
         elif opt in ("-v", "--verbose"):
             verbose = True
+        elif opt in ("-m", "--manual"): # change ONLY A SINGLE catalog entry
+            manual = True
 
     # load configparser
     config = configparser.ConfigParser(inline_comment_prefixes="#")
@@ -101,7 +127,7 @@ def main(argv):
         out_str  = convert_py_list_2_bash_array(cmt_list)
    
     elif usage == "update_catalog_status": # update catalog with correct job status
-        field = "status"
+         field = "status"
 
     elif usage == "update_catalog_submitted": # update catalog with correct submission status
         field = "submitted"
@@ -121,12 +147,16 @@ def main(argv):
    
    
     if "update_catalog" in usage:
-        ex_stat = update_catalog(config, cmts, field, status)
+        
+        if manual == True:
+            ex_stat = update_catalog_manually(config, cmts, field, status)
+        else:
+            ex_stat = update_catalog(config, cmts, field, status)
         
         # check if we also update time
-        if ( ex_stat and (status not in ["idle","failed"]) and 
-           (field not in ["ACTA_run"]) ):    
-            ex_stat = update_catalog(config, cmts, "time_%s" % field, now_utc)
+        #if ( ex_stat and (status not in ["idle","failed"]) and 
+        #   (field not in ["ACTA_run"]) ):    
+        #    ex_stat = update_catalog(config, cmts, "time_%s" % field, now_utc)
         
         # write catalog 
         out_str = write_catalog(config, catalog, field, status)
@@ -168,7 +198,8 @@ def get_next_CMTSOLUTIONS_catalog(dic, number, field, status):
     while get_CMT < number:
  
           found = dic[CMTS[i]][field]
-          if found in status:
+          check_stat = dic[CMTS[i]]["status"]
+          if (found in status) and (check_stat=="idle"):
               found_CMTs.append(CMTS[i])  
               get_CMT+=1  
            
@@ -195,6 +226,9 @@ def update_catalog(config, cmts, field, status):
             
             update_stat = "3D1D"   
 
+        elif ( field == "status" ) and ( cur_stat != "idle" ):
+            update_stat = cur_stat.split(' ')[0] + ' ' + status
+
         else:
             update_stat = status
 
@@ -202,6 +236,54 @@ def update_catalog(config, cmts, field, status):
             config.set(str(CMT), str(field), str(update_stat))
         except:
             sys.exit("Couldn't find catalog entry [%s],%s" % (CMT,field))      
+
+
+        # add timestamps
+        if field in ["finished","submitted","status"]:
+           time_field="time_%s" % field
+           time = datetime.utcnow().strftime('%Y-%m-%dT%H:%M:%SZ')
+           try:
+               config.set(str(CMT), str(time_field), str(time))
+           except:
+               sys.exit("Couldn't find catalog entry [%s],%s" % (CMT,time_field))
+
+
+
+    if field == "ACTA_run":
+        update_catalog(config,cmts,"status","completed")
+
+    if field == "submitted" and status in ["1D","3D","3D1D"]:
+        update_catalog(config,cmts,"status","queuing")
+
+    if field == "finished" and status in ["1D","3D","3D1D"]: 
+        update_catalog(config,cmts,"status","") 
+
+    if cur_stat != status:
+        return True
+    else: 
+        return False
+
+#-----------------------------------------------------------------------------
+def update_catalog_manually(config, cmts, field, status):
+
+    for CMT in cmts:
+
+        # current status for comparison
+        cur_stat = config[str(CMT)][field]
+         
+        if ( (cur_stat == "1D" and status == "3D") or
+           (cur_stat == "3D" and status == "1D") ): 
+            
+            update_stat = "3D1D"   
+
+        else:
+            update_stat = status
+
+        try: 
+            config.set(str(CMT), str(field), str(update_stat))
+        except:
+            sys.exit("Couldn't find catalog entry [%s],%s" % (CMT,field))      
+
 
     if cur_stat != status:
         return True
