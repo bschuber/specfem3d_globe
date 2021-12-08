@@ -53,10 +53,10 @@ fi
 
 
 # for computing large catalogs we can create new sub-directories 
-# atm limited to 20 jobs
+# atm limited to 200 jobs
 if [ "$SUB_RUN" = "true" ]
 then 
-    var_id=( $( seq 1 1 20 ) )  # atm create a maximum of 20 jobs
+    var_id=( $( seq 1 1 200 ) )  # atm create a maximum of 200 jobs
     tmp_job=$( basename "${cur_dir}" ) 
 for id in ${var_id[@]}
 do 
@@ -179,11 +179,11 @@ dir_name=`basename $PWD`
 # in DATA, create links to $SEMCM_DATA_PATH and the Par_file
 if [ "$SUB_RUN" = "true" ]
 then
-    ln -s "${SETUP_DIR}/INPUT_FILES" "INPUT_FILES"
+    #ln -s "${SETUP_DIR}/INPUT_FILES" "INPUT_FILES"
+    cp -r "${SETUP_DIR}/INPUT_FILES" "INPUT_FILES"
     ln -s "${SETUP_DIR}/Visualization" "Visualization"
     mkdir -p DATA
     cd DATA/
-    mkdir -p FINISHED_CMTS
     for i in $SEMCM_DATA_PATH/*
     do
        if ! test -L $( basename "$i" )
@@ -203,6 +203,7 @@ else
     mkdir -p Visualization
 fi
 
+mkdir -p DATA/FINISHED_CMTS
 mkdir -p OUTPUT_FILES
 
 #cp Makefile_$MACHINE Makefile
@@ -241,6 +242,9 @@ then
         # new version
         called_from_script=true
         ${SEMCM_UTILS}/shell_scripts/setup_MCM.sh "${called_from_script}"
+    else 
+        echo ''
+        #source "${STD_IDIR}/MCM.in"    not sure if necessary
     fi
 else 
     RUN_3D1D=false
@@ -333,24 +337,51 @@ USE_CATALOG=`ask_user_LOGICAL " Do you want to use a .ini-catalog to get CMT fil
  
 if [ "$USE_CATALOG" = "true" ]
 then
+       if [ "$SUB_RUN" = "true" ]; then CATALOG_DIR="${SETUP_DIR}"; else CATALOG_DIR="$(pwd -P)"; fi
+       
        # check that .ini catalog exists and is unique in path ${SETUP_DIR}
        shopt -s nullglob  # this allows globbing in next line to yield also empty arrays
-       ini_files=( ${SETUP_DIR}/*.ini )
+       ini_files=( ${CATALOG_DIR}/*.ini )
+       
        if [ ${#ini_files[@]} -eq 0 ]
        then
-           echo " Error! No .ini-catalog in ${SETUP_DIR}"
-           exit 66
+           echo " Error! No .ini-catalog in ${CATALOG_DIR}"
+           
+           CREATE_CATALOG=$( ask_user_LOGICAL " Create an .ini-catalog from CMT_DATABASE?" false )
+           echo ''
+
+           if [ ! "$CREATE_CATALOG" = "true" ]
+           then 
+               echo " Abort setup_SEM_job, catalog needed here"
+               exit 66 
+           fi
+          
+           # create an event catalog from within this setup script 
+           CATALOG_NAME=$( ask_user_NUM-CHAR " Propose a file name for the catalog: " "catalog.ini" ) 
+           echo ''
+           source "${STD_IDIR}/MCM.in" # get variable $MCM_MODEL          
+           from_script=true       
+           ${SEM_HOME}/utils/SEMCM/create_event_catalog.sh "DATA/CMT_DATABASE" "${CATALOG_NAME}" \
+                                                           "${MCM_MODEL}" "my_comment" \
+                                                           "${from_script}"
+           
+           # make sure that catalog is correctly addressed 
+           if [ "$SUB_RUN" = "true" ]; then mv "${CATALOG_NAME}" "${CATALOG_DIR}/${CATALOG_NAME}"; fi
+           CATALOG_NAME=( ${CATALOG_DIR}/*.ini )
+            
        elif [ ${#ini_files[@]} -gt 1 ]
        then
-           echo " Error! More than one .ini-catalog or file in ${SETUP_DIR}"
+           echo " Error! More than one .ini-catalog or file in ${CATALOG_DIR}"
            exit 67
        elif [ "$(awk 'NR==1 {print; exit}' ${ini_files})" != "[META]" ]
        then 
            echo " First line and section in .ini-catalog must be \"[META]\""
            exit 68 
        else
-           echo " Use .ini-catalog: ${ini_files[@]} "
+           CATALOG_NAME="${ini_files[0]}"
        fi
+       
+       echo " Use .ini-catalog: ${CATALOG_NAME} "
 
        #if [ "$RUN_3D1D" = "true" ] 
        #then 
@@ -367,9 +398,8 @@ then
        then
            echo " NOTE: Actual number of solver runs is doubled in 3D1D RUNS! "
            run_type="3D1D"            
-       elif ( ! "$RUN_3D1D" ) 
-       then 
-           if [ "$USE_MCM" = true ] && 
+       else
+           if [ "$USE_MCM" = "true" ] && 
            [ "$( grep "MCM_3D" "./${STD_IDIR}/${STD_IFILE}" | awk '{print $3}' )" = "false" ] 
            then
                run_type="1D"
@@ -380,8 +410,8 @@ then
        
        echo " Simulate ${NCMT} earthquakes in this job" 
  
-       "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_catalog.sh" "${SETUP_DIR}" "${NCMT}" \
-                                                                 "${ini_files[@]}" "${run_type}" 
+       "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_catalog.sh" "${CATALOG_DIR}" "${NCMT}" \
+                                                                 "${CATALOG_NAME}" "${run_type}" 
 
        if [ $? -eq 0 ]
        then 
@@ -414,23 +444,32 @@ fi
 TEXT=" Do you want to set the half duration of all sources to 0.0? "
 set_hdur=`ask_user_LOGICAL "$TEXT" $set_hdur `
 
+CMTS=( DATA/CMTSOLUTION_* )
 if $set_hdur
 then
 
-	for icmt in DATA/CMTSOLUTION*
+	for icmt in "${CMTS[@]}" "DATA/CMTSOLUTION"
 	do
 
-		vi -e -s -c '4s/[1-9]/0/g' -c 'x' $icmt
+		vi -e -s -c '4s/[1-9]/0/g' -c 'x' "$icmt"
 
 	done
 
-	grep 'half duration' DATA/CMTSOLUTION*
+	grep 'half duration' "${CMTS[@]}" "DATA/CMTSOLUTION"
 
 fi
 
 $SEM_HOME/utils/SEMCM/get_STATIONS.sh "$dir"
 
-CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
+# get CMT filenames to array
+declare -a CMT_NAMES
+
+for ((i=0; i<${#CMTS[@]}; i++))
+do
+  CMT_NAMES[${i}]=$( basename "${CMTS[${i}]}" )
+done
+
+#CMTSOLUTION=`basename $(ls DATA/CMTSOLUTION_* | sed -n 1p)`
 
 ## The checking for LOCAL_PATH is now done in check_and_submit.sh
 
@@ -445,12 +484,23 @@ case $job_type in
         ;;
 esac
 
-if [ "CHECK_AND_SUBMIT" = "false" ]
+# update catalog status of CMT files
+if [ $USE_CATALOG = "true" ]
+then
+    printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}" 
+    python "${SEM_HOME}/utils/SEMCM/handle_event_catalog.py" \
+           -f "${CATALOG_NAME}" --cmts "${CMT_NAMES%,}" \
+           -u "update_catalog_status" -s "$(pwd -P)"
+fi
+
+if [ "$CHECK_AND_SUBMIT" = "false" ]
 then 
     echo " DRY RUN, JOB WILL NOT BE SUBMITTED"
 else
     $SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile  #$src_version
 fi
+
+
 #make -j 15 $executable
 #make $executable
 #
