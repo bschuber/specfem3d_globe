@@ -229,13 +229,14 @@ echo '**************************************************************************
 # skip creating MCM.in for SUBRUNS
 
 TEXT=" Do you want to run SEM3D for a mantle convection model (MCM)?          "
-USE_MCM=`ask_user_LOGICAL "$TEXT" $USE_MCM `
+USE_MCM=$( ask_user_LOGICAL "$TEXT" $USE_MCM )
 
+# get the basic runtype, for MCM: 1D, 3D, 3D1D; other models: MODEL
 RUN_3D1D=false
 if $USE_MCM
 then
     TEXT=" Do you want to calculate both 3D- and 1D-MCM wave fields in this job?        "
-    RUN_3D1D=`ask_user_LOGICAL "$TEXT" false `    
+    RUN_3D1D=$( ask_user_LOGICAL "$TEXT" false )   
 
     if ( ! "$SUB_RUN" )
     then
@@ -243,12 +244,28 @@ then
         called_from_script=true
         ${SEMCM_UTILS}/shell_scripts/setup_MCM.sh "${called_from_script}"
     else 
-        echo ''
-        #source "${STD_IDIR}/MCM.in"    not sure if necessary
+        echo 'This is a SEM job in a sub-directory, INPUT copied from ${SETUP_DIR}'
     fi
+
+    source "${STD_IDIR}/${STD_IFILE}"   
+    MCM_3D=$( grep "MCM_3D" "${STD_IDIR}/${STD_IFILE}" | cut -d "=" -f 2 )
+
+    if [ "$RUN_3D1D" = "true" ]
+    then 
+        RUN_TYPE="3D1D"
+    elif [ "$RUN_3D1D" = "false" ] && [ "$MCM_3D" = "true" ] 
+    then
+        RUN_TYPE="3D"
+    elif [ "$RUN_3D1D" = "false" ] && [ "$MCM_3D" = "false" ]
+    then
+        RUN_TYPE="1D"
+    fi
+
 else 
     RUN_3D1D=false
+    RUN_TYPE="MODEL"
 fi
+
 
 # Now get general information on the run
 # LE LE
@@ -359,7 +376,7 @@ then
            # create an event catalog from within this setup script 
            CATALOG_NAME=$( ask_user_NUM-CHAR " Propose a file name for the catalog: " "catalog.ini" ) 
            echo ''
-           source "${STD_IDIR}/MCM.in" # get variable $MCM_MODEL          
+           #source "${STD_IDIR}/MCM.in" # get variable $MCM_MODEL          
            from_script=true       
            ${SEM_HOME}/utils/SEMCM/create_event_catalog.sh "DATA/CMT_DATABASE" "${CATALOG_NAME}" \
                                                            "${MCM_MODEL}" "my_comment" \
@@ -383,12 +400,7 @@ then
        
        echo " Use .ini-catalog: ${CATALOG_NAME} "
 
-       #if [ "$RUN_3D1D" = "true" ] 
-       #then 
-       #    NUM_CMT_PER_SIMRUN="$NUMBER_SIM_RUNS"
-       #else 
-       #    NUM_CMT_PER_SIMRUN=$( ask_user_NUM-CHAR " How many CMT files per solver run" "1" )
-       #fi
+
 
        TEXT=" How many solver runs with NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS}?"
        NUM_SOLVER_RUNS=$( ask_user_NUM-CHAR "${TEXT}" "1" )    
@@ -422,6 +434,9 @@ then
        fi 
 
 else
+        # first exclude catalog usage in batch script
+        CATALOG_NAME=false
+
 	while ( "$add_event" )
 	do
 
@@ -479,8 +494,8 @@ case $job_type in
         -b|--batch-job)
 	      nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
 
-        $SEM_HOME/utils/SEMCM/create_batch_script.sh $jobfile $dir_name $nproc $job \
-                                                     $USE_CATALOG $SUB_RUN $RUN_3D1D # NCMT>1 multiple source in one run
+        ${SEM_HOME}/utils/SEMCM/create_batch_script.sh $jobfile $dir_name $nproc $job \
+                                                     $CATALOG_NAME $SUB_RUN $RUN_TYPE # NCMT>1 multiple source in one run
         ;;
 esac
 
@@ -490,7 +505,7 @@ then
     printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}" 
     python "${SEM_HOME}/utils/SEMCM/handle_event_catalog.py" \
            -f "${CATALOG_NAME}" --cmts "${CMT_NAMES%,}" \
-           -u "update_catalog_status" -s "$(pwd -P)"
+           -u "update_catalog_status" -s "${CATALOG_DIR}"
 fi
 
 if [ "$CHECK_AND_SUBMIT" = "false" ]

@@ -12,11 +12,11 @@ job=$4
 
 #do_ACTA=$5
 
-USE_CATALOG="$5"
+CATALOG="$5"
 
 SUB_RUN="$6"
 
-RUN_3D1D="$7"
+RUN_TYPE="$7"
 #
 
 projectID=${8:-pr48ca}
@@ -71,11 +71,6 @@ do_ACTA=`ask_user_NUM-CHAR " Do you wish to run ACTA-Py at the end of the simula
 #  do_ACTA='n'
 #fi
 ACTA_JF_LOCAL=$ACTA_JOBFILE
-
-if [ ! "$USE_CATALOG" = "true" ]
-then 
-    USE_CATALOG="false"
-fi
 
 if [ ! "$SUB_RUN" = "true" ]
 then 
@@ -156,9 +151,9 @@ then
     echo "export SEM_TASK=$job"                                                     >> $JOBFILE
     echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
-    echo "export USE_CATALOG=${USE_CATALOG}"                                        >> $JOBFILE
+    echo "export CATALOG=\"${CATALOG}\""                                            >> $JOBFILE
     echo "export SUB_RUN=${SUB_RUN}"                                                >> $JOBFILE
-    echo "export RUN_3D1D=${RUN_3D1D}"                                              >> $JOBFILE
+    echo "export RUN_TYPE=\"${RUN_TYPE}\""                                          >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
     #echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
     echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
@@ -230,9 +225,9 @@ then
     echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
     echo "# DO NOT CHANGE THE FOLLOWING 3                                   "       >> $JOBFILE
-    echo "export USE_CATALOG=${USE_CATALOG}"                                        >> $JOBFILE
+    echo "export CATALOG=\"${CATALOG}\""                                            >> $JOBFILE
     echo "export SUB_RUN=${SUB_RUN}"                                                >> $JOBFILE
-    echo "export RUN_3D1D=${RUN_3D1D}"                                              >> $JOBFILE
+    echo "export RUN_TYPE=\"${RUN_TYPE}\""                                          >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
     #echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
     echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
@@ -261,10 +256,10 @@ echo ''                                                                         
 if [ "$NUMBER_SIM_RUNS" = 1 ]
 then 
     echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                          >> $JOBFILE
-elif [ "$NUMBER_SIM_RUNS" -gt 1 ] && [ "$RUN_3D1D" = "false" ]
+elif [ "$NUMBER_SIM_RUNS" -gt 1 ] && [ ! "$RUN_TYPE" = "3D1D" ]
 then
     echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D_simultaneous.main'             >> $JOBFILE	
-elif [ "$NUMBER_SIM_RUNS" -gt 1 ] && [ "$RUN_3D1D" = "true" ]
+elif [ "$NUMBER_SIM_RUNS" -gt 1 ] && [ "$RUN_TYPE" = "3D1D" ]
 then
     echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D_3D1D_simultaneous.main'        >> $JOBFILE	
 else

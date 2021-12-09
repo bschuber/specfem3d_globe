@@ -27,9 +27,19 @@ MACHINE_FILE=
 
 cur_dir=$( pwd -P )
 
-USE_CATALOG=$( grep "USE_CATALOG=" ${jobfile} | sed "s/.*=//" )
+# take parameters from batch script
+CATALOG=$( grep "CATALOG=" ${jobfile} | sed "s/.*=//" ) 
 SUB_RUN=$( grep "SUB_RUN=" ${jobfile} | sed "s/.*=//" )
-RUN_3D1D=$( grep "RUN_3D1D=" ${jobfile} | sed "s/.*=//" )
+RUN_TYPE=$( grep "RUN_TYPE=" ${jobfile} | sed "s/.*=//" )
+
+# get CMT filenames to array
+CMT_files=(DATA/CMTSOLUTION_*)
+declare -a CMT_NAMES
+
+for ((i=0; i<${#CMT_files[@]}; i++))
+do
+  CMT_NAMES[${i}]=$( basename "${CMT_files[${i}]}" )
+done
 
 
 # Make sure standard directories exist
@@ -180,11 +190,15 @@ then
     fi
 fi
 
+
+
 # make sure that CMTSOLUTION files are correct
 NCMT=0
 # count for simultaneous run directories 
 i=0
-for CMTs in DATA/CMTSOLUTION_*
+
+
+for CMTs in "${CMT_files[@]}"
 do
   NCMT=$(( $NCMT+1 ))
   CMTSOLUTION=$( basename "$CMTs" )
@@ -596,6 +610,20 @@ case $job_type in
     echo ' '
       echo '             *** JOB "'$jobname $job'" submitted ***           ' 
       echo ' '
+
+
+      
+      ### mark job as submitted and queuing
+      if [ ! "$CATALOG" = "false" ]
+      then          
+          printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}"
+          python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                 --usage "update_catalog_submitted" --status "${RUN_TYPE}" --cmts "${CMT_NAMES%,}"
+      fi
+
+
+
+
   else
       echo ' '
           echo '             *** JOB HAS NOT BEEN SUBMITTED! *** ' 

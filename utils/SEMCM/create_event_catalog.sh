@@ -13,7 +13,7 @@ from_script="$5"
 if [ $# -lt 4 ]
 then
     echo " 4 arguments required: directory(with CMTs), outfile, modelname, comment to add"
-    echo " Argument 5 can be set to true to setup the other arguments safely" \ 
+    echo " Argument 5 can be set to true to set up the other arguments safely" \ 
          " e.g. when called from another script "
     exit
 fi
