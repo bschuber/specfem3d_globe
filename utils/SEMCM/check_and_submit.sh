@@ -17,7 +17,7 @@ do_compile=${tmp2:=true}
 
 jobfile=${tmp3:='job_run_SEM3D'}
 
-BINDIR=./${STD_BDIR}
+BINDIR="./${STD_BDIR}"
 
 CHECK_INPUT_LOG=${STD_LOGDIR}/check_input.log
 
@@ -32,7 +32,19 @@ CATALOG=$( grep "CATALOG=" ${jobfile} | sed "s/.*=//" )
 SUB_RUN=$( grep "SUB_RUN=" ${jobfile} | sed "s/.*=//" )
 RUN_TYPE=$( grep "RUN_TYPE=" ${jobfile} | sed "s/.*=//" )
 
+# check if catalog exists
+if [ ! "${CATALOG}" = "false" ] && [ ! -f "${CATALOG}" ]
+then 
+    echo " ERROR: No CMT files found in ./DATA/ "
+    echo ''
+    echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+    echo ''
+    exit
+fi
+
+
 # get CMT filenames to array
+shopt -s nullglob
 CMT_files=(DATA/CMTSOLUTION_*)
 declare -a CMT_NAMES
 
@@ -41,6 +53,15 @@ do
   CMT_NAMES[${i}]=$( basename "${CMT_files[${i}]}" )
 done
 
+# check that the CMT files are plausible 
+if [[ "${#CMT_files[@]}" = 0 ]]
+then 
+    echo " ERROR: No CMT files found in ./DATA/ "
+    echo ''
+    echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+    echo ''
+    exit
+fi
 
 # Make sure standard directories exist
 mkdir -p $STD_ODIR
@@ -57,7 +78,7 @@ then
         stop 
     fi
 
-    do_ACTA=`grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//'`
+    do_ACTA=$( grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//' )
     ACTA_INPUT_EX=$ACTA_HOME/$STD_IDIR/run_ACTA-Py.in.default
     ACTA_INPUT=$STD_IDIR/run_ACTA-Py.in
 
@@ -79,7 +100,7 @@ fi
 if [ x$MACHINE == x$MACHINE_SUPERMUC ] || [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
     #jobname=`grep -m 1 job_name $jobfile | awk '{print $4}'`
-    jobname=`grep -m 1 'SBATCH --job-name' $jobfile | sed -s s/.*=// `
+    jobname=$( grep -m 1 'SBATCH --job-name' $jobfile | sed -s "s/.*=//" )
     
 #    if [ $jobtype == MPICH ]
 #    then
@@ -561,8 +582,8 @@ case $job_type in
 
   if [ x$MACHINE = x$MACHINE_SUPERMUC ] || [ x$MACHINE = x$MACHINE_TETHYS_2G ]
   then
-          nproc_batch=(`grep -m 1 'SBATCH --ntasks' $jobfile | sed -s s/.*=// `)
-          num_nodes=(`grep -m 1 'SBATCH --nodes' $jobfile | sed -s s/.*=// `)
+          nproc_batch=$( grep -m 1 'SBATCH --ntasks' $jobfile | sed -s "s/.*=//" )
+          num_nodes=$( grep -m 1 'SBATCH --nodes' $jobfile | sed -s "s/.*=//" )
   else
     nproc_batch=$( grep "$MPIRUN_NPROC" "$jobfile" )
   fi
@@ -620,7 +641,6 @@ case $job_type in
           python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
                  --usage "update_catalog_submitted" --status "${RUN_TYPE}" --cmts "${CMT_NAMES%,}"
       fi
-
 
 
 
