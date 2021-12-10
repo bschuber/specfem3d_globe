@@ -39,33 +39,54 @@ case "$MCM_3D" in
 esac
 output_name="synthetic_${MCM_TAG}"
 
+# CMT names 
+CMTS=( DATA/CMTSOLUTION_* )
+declare -a CMT_N
+for ((i=0; i<${#CMTS[@]}; i++))
+do
+   CMT_N[${i}]=$( basename "${CMTS[${i}]}" )
+done
+printf -v "CMT_NAMES" '%s,' "${CMT_N[@]}"
+
+# how many solver runs?
+NUM_SOLVER_RUNS=$(( ${#CMTS[@]} / ${NUMBER_SIM_RUNS} )) 
+dist_runs=( $( seq -f "%04g" 1 ${NUMBER_SIM_RUNS} ) )
+CMT_ARC="DATA/FINISHED_CMTS"
+mkdir -p "$CMT_ARC"
+
+# update catalog status running
+if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+then
+    python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+           --usage "update_catalog_status" --status "running" --cmts "${CMT_NAMES%,}"
+fi
+
+
 ### work flow
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
-  ### start mesher
-  echo "$MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log"
-  $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher_${MCM_TAG}.log
-  MESHER_SUCCESS=$?
+    ### start mesher
+    $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher_${MCM_TAG}.log
+    MESHER_SUCCESS=$?
 
-  if [ $MESHER_SUCCESS -ne 0 ]
-  then
-    exit 71
-  fi
-
+    if [ $MESHER_SUCCESS -ne 0 ]
+    then
+        # update catalog status failed
+        if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+        then
+            python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                   --usage "update_catalog_status" --status "failed" --cmts "${CMT_NAMES%,}"
+        fi
+        exit 71
+    fi
 fi
 
+ 
 if ([ $SEM_TASK == both ] && [ $MESHER_SUCCESS -eq 0 ]) || [ $SEM_TASK == solver ]
 then
 	RUN_SOLVER=true
 fi
 
-
-# how many solver runs?
-CMTS=( DATA/CMTSOLUTION_* )
-NUM_SOLVER_RUNS=$(( ${#CMTS[@]} / ${NUMBER_SIM_RUNS} )) 
-dist_runs=( $( seq -f "%04g" 1 ${NUMBER_SIM_RUNS} ) )
-CMT_ARC="DATA/FINISHED_CMTS"
-mkdir -p "$CMT_ARC"
 
 if [[  $(( ${NUM_SOLVER_RUNS}*${NUMBER_SIM_RUNS} )) -ne ${#CMTS[@]} ]]
 then
@@ -80,6 +101,10 @@ then
     for i in  $( seq 1 ${NUM_SOLVER_RUNS} ) 
     do
 		k="$(($k+1))"
+
+                # declare empty array filled with CMTS from solver run for writing to catalog file
+                declare -a CMT_CATALOG
+
                 for l in "${dist_runs[@]}" 
                 do  
 		    cd "run${l}/DATA"
@@ -89,8 +114,15 @@ then
 		    ln -sf "../../${STD_DDIR}/${run_cmt}" "CMTSOLUTION"
                     EV_NAME=$( grep 'event name' "CMTSOLUTION" | awk '{print $3}' )
 		    cd - > /dev/null
-                
+               
+		    CMT_CATALOG[$((${l}-1))]="$run_cmt" 
+
                 done
+                 
+		# important for writing correctly to catalog
+		# format for python script flag is --cmts "CMTSOLUTION_*, CMTSOLUTION_*"
+		printf -v "CMT_CAT" '%s,' "${CMT_CATALOG[@]}"
+
 
                     if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
                     then
@@ -111,7 +143,7 @@ then
 		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> $STD_LOGDIR/SEM_${jobname}_run_${i}_solver.log
 
 
-
+        
             ### organize output
 	    if [ $? -eq 0 ]
 	    then
@@ -124,15 +156,33 @@ then
  	
                 cp "${STD_DDIR}/${run_cmt}" "${CMT_ARC}/${run_cmt}"
                 ln -sf "${run_cmt}" "${CMT_ARC}/${run_cmt}_finished_SEM3D_${MCM_TAG}"
-                mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_${EV_NAME}"
+                mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver_${RUN_TYPE}.txt_${EV_NAME}"
             
                 if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
                 then
                     mv "${run_dir}/${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
-                fi
+                    
+		    # important step, update catalog status failed 
+                    if [ $? -ne 0 ]
+		    then
+	            if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+                    then
+                        python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                           --usage "update_catalog_status" --status "failed" --cmts "${run_cmt}"
+                    fi
+                    fi
+	        fi
 
                 rm ${run_dir}/${STD_ODIR}/timestamp_forward*
 	        done
+
+		# update catalog status finished
+                if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+                then
+                python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                      --usage "update_catalog_finished" --status "${RUN_TYPE}" --cmts "${CMT_CAT%,}"
+                fi
+
  
             else
                 for l in "${dist_runs[@]}"
@@ -147,6 +197,14 @@ then
                 fi
                 fi
                 done
+
+		# update catalog status failed
+                if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+                then
+                python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                       --usage "update_catalog_status" --status "failed" --cmts "${CMT_CAT%,}"
+                fi
+
             fi
 	done
 fi

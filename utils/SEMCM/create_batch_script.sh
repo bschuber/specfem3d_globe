@@ -39,9 +39,10 @@ fi
 echo ''
   #read -p " Give approximated duration of batch job (hours)   [$duration_default] " duration
   #      case $duration in '') duration=$duration_default; esac
-  duration=`ask_user_NUM-CHAR " Give approximated duration of batch job (hours) " $duration_default`
+  duration=$( ask_user_NUM-CHAR " Give approximated duration of batch job (hours) " $duration_default )
+  printf -v check_duration %.0f "$duration"
 
-  if [ $duration -gt 48 ]
+  if [ "$check_duration" -gt 48 ]
   then
 echo ''
   #read -p " Duration cannot be greater than 48 h           [$duration_default] " duration
@@ -54,6 +55,10 @@ echo ''
 #    exit
 #    fi
   fi
+
+# convert duration to something slurm can use
+secs=$( printf "%.0f" $( echo "$duration*3600" | bc ))
+jobtime=$( printf '%02d:%02d:%02d\n' $((secs/3600)) $((secs%3600/60)) $((secs%60)) )
 
 # Check if we need to run ACTA-Py at the end of the job
 ACTA_JOBFILE=$ACTA_HOME/utils/run_ACTA-Py.sh
@@ -100,7 +105,7 @@ then
     # SuperMUC-NG
     if [ $num_nodes -le 16 ]
     then
-        if [ $duration -le 2 ]
+	    if [ 1 -eq "$(echo "${duration} < 0.5" | bc)" ]
         then
             class='test'
         else
@@ -126,7 +131,7 @@ then
     echo '#SBATCH --mail-type=END'                                                  >> $JOBFILE
     echo "#SBATCH --mail-user=$MAIL"                                                >> $JOBFILE
     echo '# Wall clock limit:'                                                      >> $JOBFILE
-    echo "#SBATCH --time=`printf %02i $duration`:00:00"                             >> $JOBFILE
+    echo "#SBATCH --time=${jobtime}"                                                >> $JOBFILE
     echo '#SBATCH --no-requeue'                                                     >> $JOBFILE
     echo '# Setup of execution environment'                                         >> $JOBFILE
     echo '#SBATCH --export=NONE'                                                    >> $JOBFILE
@@ -204,7 +209,7 @@ then
     echo '#SBATCH --mail-type=END'                                                  >> $JOBFILE
     echo "#SBATCH --mail-user=$MAIL"                                                >> $JOBFILE
     echo '# Wall clock limit:'                                                      >> $JOBFILE
-    echo "#SBATCH --time=`printf %02i $duration`:00:00"                             >> $JOBFILE
+    echo "#SBATCH --time=${jobtime}"                                                >> $JOBFILE
     echo '#SBATCH --no-requeue'                                                     >> $JOBFILE
     echo '# Setup of execution environment'                                         >> $JOBFILE
     echo '#SBATCH --export=ALL'                                                     >> $JOBFILE

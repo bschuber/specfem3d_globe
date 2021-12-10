@@ -81,41 +81,53 @@ fi
 
 if [ $RUN_SOLVER == true ] 
 then
-	k=0
+    k=0
     for i in `ls DATA/CMTSOLUTION_* | grep -v finished`
-	do
-		k=$(($k+1))
-		cd DATA
-		rm -f CMTSOLUTION
-		ln -s `basename $i` CMTSOLUTION
-		cd - > /dev/null
+    do
+	k=$(($k+1))
+	cd DATA
+	rm -f CMTSOLUTION
+	ln -s `basename $i` CMTSOLUTION
+	cd - > /dev/null
 
         EV_NAME=$(grep 'event name' ${i} | awk '{print $3}' )
 
-            if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
-            then
-		        rm -f $STD_ODIR/seismograms
-		        mkdir -p $STD_ODIR/seismograms_$EV_NAME
-		        ln -sv seismograms_$EV_NAME $STD_ODIR/seismograms
+        if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+        then
+            rm -f $STD_ODIR/seismograms
+	    mkdir -p $STD_ODIR/seismograms_$EV_NAME
+	    ln -sv seismograms_$EV_NAME $STD_ODIR/seismograms
 
-		        for ((j=0;j<$NPROC;j++))
-		        do
-			        mkdir -p $STD_ODIR/seismograms_$EV_NAME/proc_`printf %06i $j`
-		        done
-            fi
+	    for ((j=0;j<$NPROC;j++))
+	    do
+	        mkdir -p $STD_ODIR/seismograms_$EV_NAME/proc_`printf %06i $j`
+	    done
+        fi
 
-		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> $STD_LOGDIR/SEM_${jobname}_${EV_NAME}_solver.log
+	$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> $STD_LOGDIR/SEM_${jobname}_${EV_NAME}_solver.log
 
-		if [ $? -eq 0 ]
-		then
-			#mv $i DATA/finished_`basename $i`
-			ln -sf `basename $i` ${i}_finished_SEM3D_${MCM_TAG}
-			mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver.txt_${EV_NAME}
-            if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+	if [ $? -eq 0 ]
+	then
+            #mv $i DATA/finished_`basename $i`
+	    ln -sf `basename $i` ${i}_finished_SEM3D_${RUN_TYPE}
+	    mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver_${RUN_TYPE}.txt_${EV_NAME}
+            
+	    if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
                 mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
+                
+		# important step, update catalog status failed 
+                if [ $? -ne 0 ]
+	        then
+	        if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+                then
+                    python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                       --usage "update_catalog_status" --status "failed" --cmts "$(basename ${i})"
+                fi
+                fi		
             fi
             rm $STD_ODIR/timestamp_forward*
+
 
             # update catalog status finished
             if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
@@ -125,15 +137,15 @@ then
 	    fi 
 
 
-		else
-			mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver_${MCM_TAG}.txt_`printf %02i $k`_crashed
+	else
+            mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver_${RUN_TYPE}.txt_`printf %02i $k`_crashed
             
             if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
-              if test -f ${STD_ODIR}/synthetic.h5
-              then
-                mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
-              fi
+                if test -f ${STD_ODIR}/synthetic.h5
+                then
+                    mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
+                fi
             fi
 
               
@@ -145,6 +157,6 @@ then
 	    fi 
 
 
-         	fi
-	done
+        fi
+    done
 fi
