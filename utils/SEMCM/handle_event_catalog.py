@@ -6,7 +6,7 @@ Date:   22.11.2021
 """
 #----------------------------------------------------------------------------
 
-from pathlib import Path
+#from pathlib import Path # nice but not in standard python
 
 try:
     import configparser
@@ -63,10 +63,13 @@ def main(argv):
    
     # defaults
     manual=False
+    list_usage=["update_catalog_status","update_catalog_submitted","update_catalog_finished",
+                "update_catalog_ACTA_run", "print_catalog_meta",
+                "get_CMTSOLUTIONS_2_submit", "get_CMTSOLUTIONS_finished"]
 
     # define input flags
     try:
-        opts, args = getopt.gnu_getopt(argv, "hf:u:n:s:vmc", [ "help", "file=", "usage=", "number=", "status=", "verbose","manual", "cmts=" ])
+        opts, args = getopt.gnu_getopt(argv, "hf:u:n:s:vmc:", [ "help", "file=", "usage=", "number=", "status=", "verbose","manual", "cmts=" ])
     except getopt.GetoptError:
            sys.exit(2)
 
@@ -74,7 +77,8 @@ def main(argv):
         if opt in ("-h", "--help"):
             sys.exit()
         elif opt in ("-f", "--file"):
-            catalog = Path(str(arg)) # path to toml_file
+            #catalog = Path(str(arg)) # path to .ini-catalog_file
+            catalog = os.path.abspath(str(arg)) 
         elif opt in ("-u", "--usage"):
             usage = str(arg) # command to apply 
         elif opt in ("-n", "--number"):
@@ -97,7 +101,8 @@ def main(argv):
     now_utc = datetime.utcnow().replace(tzinfo=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
     # load config file to dictionary
-    if catalog.is_file(): 
+    #if catalog.is_file(): ### pathlib
+    if os.path.isfile(catalog):  
        config.read(catalog)
     else:
        sys.exit(".ini-Catalog \"%s\" does not exist" % catalog)      
@@ -143,7 +148,7 @@ def main(argv):
     
     else:
         sys.exit("Usage \"%s\" not known in %s \n \
-                 List of possible -u,--usage:\n %s"  % (usage, sys.argv[0], ['list']))  
+                 List of possible -u,--usage:\n %s"  % (usage, sys.argv[0], list_usage))  
    
    
     if "update_catalog" in usage:
@@ -159,7 +164,7 @@ def main(argv):
         #    ex_stat = update_catalog(config, cmts, "time_%s" % field, now_utc)
         
         # write catalog 
-        out_str = write_catalog(config, catalog, field, status)
+        out_str = write_catalog(config, catalog, cmts, field, status)
      
  
     # print to stdout   
@@ -301,12 +306,14 @@ def print_catalog_meta(config):
     return str(meta)
 
 #-----------------------------------------------------------------------------
-def write_catalog(config, catalog, field, status):
+def write_catalog(config, catalog, cmts ,field, status):
 
     try:
         with open(catalog, 'w') as configfile:
              config.write(configfile)
-        stat = "Successfully updated config file, \"%s\" \"%s\"" % (field, status)
+        stat = "Successfully updated catalog \"%s\", \
+                CMT files, \"%s\",\n \
+                \"%s\" \"%s\"" % (catalog, cmts, field, status)
     except:
         stat = "Writing to \"%s\" failed" % catalog
 
