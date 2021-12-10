@@ -2,7 +2,6 @@
 ####
 # this script calls the mesher and solver of SPECFEM3D_GLOBE
 ####
-set -e 
 
 . /etc/profile.d/modules.sh
 
@@ -17,6 +16,9 @@ RUN_SOLVER=false # default
 # Make sure to unload any python modules
 module unload python
 
+echo "$CATALOG"
+echo "$SUB_RUN"
+echo "$RUN_TYPE"
 
 NPROC=$( ${SEM_HOME}/utils/SEMCM/get_SEM_nproc.sh )
 
@@ -35,18 +37,42 @@ case "$MCM_3D" in
 esac
 output_name="synthetic_${MCM_TAG}"
 
+
+# get CMT files and CMT file names
+CMTS=( DATA/CMTSOLUTION_* )
+declare -a CMT_NAMES
+for ((i=0; i<${#CMTS[@]}; i++))
+do
+   CMT_NAMES[${i}]=$( basename "${CMTS[${i}]}" )
+done
+printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}"
+
+# update catalog status running
+if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+then
+    python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+           --usage "update_catalog_status" --status "running" --cmts "${CMT_NAMES%,}"
+fi
+
+
 ### work flow
 if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
 then
-  $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log
-  MESHER_SUCCESS=$?
+    $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> $STD_LOGDIR/SEM_${jobname}_mesher.log
+    MESHER_SUCCESS=$?
 
-  if [ $MESHER_SUCCESS -ne 0 ]
-  then
-    exit 71
-  fi
-
+    if [ $MESHER_SUCCESS -ne 0 ]
+    then
+        # update catalog status failed
+        if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+        then
+            python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                   --usage "update_catalog_status" --status "failed" --cmts "${CMT_NAMES%,}"
+        fi 
+        exit 71
+    fi
 fi
+
 
 if ([ $SEM_TASK == both ] && [ $MESHER_SUCCESS -eq 0 ]) || [ $SEM_TASK == solver ]
 then
@@ -90,8 +116,18 @@ then
                 mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
             fi
             rm $STD_ODIR/timestamp_forward*
+
+            # update catalog status finished
+            if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+            then
+            python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                   --usage "update_catalog_finished" --status "${RUN_TYPE}" --cmts "$(basename ${i})"
+	    fi 
+
+
 		else
-			mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver.txt_`printf %02i $k`_crashed
+			mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver_${MCM_TAG}.txt_`printf %02i $k`_crashed
+            
             if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
               if test -f ${STD_ODIR}/synthetic.h5
@@ -99,6 +135,16 @@ then
                 mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}_crashed"
               fi
             fi
-		fi
+
+              
+            # update catalog status failed
+            if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+            then
+            python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                   --usage "update_catalog_status" --status "failed" --cmts "$(basename ${i})"
+	    fi 
+
+
+         	fi
 	done
 fi

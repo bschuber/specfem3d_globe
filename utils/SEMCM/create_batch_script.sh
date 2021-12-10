@@ -151,9 +151,9 @@ then
     echo "export SEM_TASK=$job"                                                     >> $JOBFILE
     echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
-    echo "export CATALOG=\"${CATALOG}\""                                            >> $JOBFILE
+    echo "export CATALOG=${CATALOG}"                                                >> $JOBFILE
     echo "export SUB_RUN=${SUB_RUN}"                                                >> $JOBFILE
-    echo "export RUN_TYPE=\"${RUN_TYPE}\""                                          >> $JOBFILE
+    echo "export RUN_TYPE=${RUN_TYPE}"                                              >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
     #echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
     echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
@@ -219,15 +219,18 @@ then
     echo ''                                                                         >> $JOBFILE
     echo '. /etc/profile '                                                          >> $JOBFILE 
     echo '. /etc/profile.d/modules.sh'                                              >> $JOBFILE
+    echo '. ${CONDA_PREFIX_1}/etc/profile.d/conda.sh \\'                            >> $JOBFILE
+    echo '  || . ${CONDA_PREFIX}/etc/profile.d/conda.sh'                            >> $JOBFILE
     echo 'source ~/.bashrc'                                                         >> $JOBFILE
     echo ''                                                                         >> $JOBFILE     
+    echo ''                                                                         >> $JOBFILE
     echo "export SEM_TASK=$job"                                                     >> $JOBFILE
     echo "export DO_ACTA=$do_ACTA"                                                  >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
     echo "# DO NOT CHANGE THE FOLLOWING 3                                   "       >> $JOBFILE
-    echo "export CATALOG=\"${CATALOG}\""                                            >> $JOBFILE
+    echo "export CATALOG=${CATALOG}"                                                >> $JOBFILE
     echo "export SUB_RUN=${SUB_RUN}"                                                >> $JOBFILE
-    echo "export RUN_TYPE=\"${RUN_TYPE}\""                                          >> $JOBFILE
+    echo "export RUN_TYPE=${RUN_TYPE}"                                              >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
     #echo 'export jobtype=`grep -m 1 job_type $0 | awk '"'{print \$3}'"'`'           >> $JOBFILE
     echo 'export jobname=`grep -m 1 '"'SBATCH --job-name'"' $0 | sed -s s/.*=// `'  >> $JOBFILE
@@ -240,6 +243,7 @@ then
     echo ' sed -i"_tmp" "s/^LOCAL_PATH.*$/&_${SLURM_JOB_ID}/g" DATA/Par_file'       >> $JOBFILE
     echo ' export LOCAL_PATH=$( grep "LOCAL_PATH" "DATA/Par_file" | sed "s/.*= //" ) ' >> $JOBFILE
     echo ' echo "LOCAL_PATH = ${LOCAL_PATH}" '                                      >> $JOBFILE
+    echo " PATH=${SEMCM_BINDIR}:\${PATH} "                                          >> $JOBFILE
     echo ''    
 
 
@@ -250,6 +254,7 @@ then
     echo '"mkdir -p ${LOCAL_PATH} && \'                                             >> $JOBFILE
     echo 'mkdir -p ${LOCAL_PATH}/OUTPUT_FILES "'                                    >> $JOBFILE
 
+    echo "    source "${SEMCM_UTILS}/shell_scripts/py37.sh impi""                   >> $JOBFILE
 fi
 
 echo ''                                                                             >> $JOBFILE     
@@ -279,6 +284,8 @@ echo 'fi'                                                                       
 
 if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
+   echo ''                                                                          >> $JOBFILE 
+echo "    source "${SEMCM_UTILS}/shell_scripts/py37_quit.sh""                       >> $JOBFILE
    echo ''                                                                          >> $JOBFILE
    echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} "\'         >> $JOBFILE
    echo 'rm -rf ${LOCAL_PATH} "'                                                    >> $JOBFILE
