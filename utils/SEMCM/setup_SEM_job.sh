@@ -244,7 +244,7 @@ then
         called_from_script=true
         ${SEMCM_UTILS}/shell_scripts/setup_MCM.sh "${called_from_script}"
     else 
-        echo 'This is a SEM job in a sub-directory, INPUT copied from ${SETUP_DIR}'
+        echo "This is a SEM job in a sub-directory, INPUT copied from \"${SETUP_DIR}\""
     fi
 
     source "${STD_IDIR}/${STD_IFILE}"   
@@ -318,7 +318,7 @@ fi
 # Now start script to create the SEM3D Par_file
 $SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir_name $create_Par_file_type $USE_MCM
 
-
+# only continue if Par_file correctly created 
 if [ $? -ne 0 ]; then exit; fi
 
 fi # if ( ! "$SUB_RUN" )
@@ -499,17 +499,87 @@ case $job_type in
         ;;
 esac
 
+
+# check for correct input file for ACTA runs
+DO_ACTA=$( grep "export DO_ACTA=" "$jobfile" | sed -s "s/.*=//") # should be "y" or "n"
+ACTA_input="${STD_IDIR}/run_ACTA-Py.in"
+
+if [ "$DO_ACTA" = "y" ] && [ -f "${ACTA_input}" ]
+then
+    # for subruns, try to get the correct directories in input files   
+    if [ "$SUB_RUN" = "true" ] && [ "$RUN_3D1D" = "true" ]
+    then
+	sed -i "s|base_dir=.*|base_dir=$SETUP_DIR|g" "$ACTA_input"
+        sed -i "s|dir_1D=.*|dir_1D=$dir|g" "$ACTA_input"
+        sed -i "s|dir_3D=.*|dir_3D=$dir|g" "$ACTA_input"
+
+    elif [ "$SUB_RUN" = "true" ] && [ "$RUN_3D1D" = "false" ] 
+    then
+        sed -i "s|dir_$RUN_TYPE=.*|dir_$RUN_TYPE=$dir|g" "$ACTA_input"
+        echo ''
+	echo "  ACTA run activated for RUN_TYPE \"${RUN_TYPE}\""
+	echo "  Please manually define the directory with seismograms to cross-correlate"
+    fi  
+
+    if [ "$SUB_RUN" = "false" ]  
+    then
+        echo " Why do you already have ${ACTA_input}?"
+        exit
+    fi
+
+# ACTA run requested, but no ACTA inputfile found 
+elif [ "$DO_ACTA" = "y" ] && [ ! -f "${ACTA_input}" ]
+then
+    echo ''	
+    echo "  No ACTA-Py input file found for \"${ACTA_input}\""
+  
+    # for normal runs in this case copy the input file from ACTA dir 
+    if [ "$SUB_RUN" = "false" ] && [ -f "${ACTA_HOME}/${ACTA_input}.default" ]
+    then
+        cp "${ACTA_HOME}/${ACTA_input}.default" "${ACTA_input}"
+	echo "  Copied \"${ACTA_HOME}/${ACTA_input}.default\" to ${STD_IDIR}"
+        sed -i "s|base_dir=.*|base_dir=$SEM_RUNS/$dir|g" "$ACTA_input"
+	sed -i "s|dir_1D=.*|dir_1D=''|g" "$ACTA_input"
+	sed -i "s|dir_3D=.*|dir_3D=''|g" "$ACTA_input"
+
+    # for subruns, in case the ACTA input can not be found, abort
+    elif [ "$SUB_RUN" = "true" ]	
+    then 
+	echo "  Error: Sub-run active, but can not find ACTA input under \"${ACTA_input}\""
+        echo "  Include \"${ACTA_input}\" in the base directory and recreate the current job"
+	exit 
+    fi
+fi
+
+# now check the ACTA input file again
+DEFAULT='vi'
+echo ''
+echo "*** Please check the ACTA-Py input file \"${ACTA_input}\" directly!     ***"
+edit_cmd=`ask_user_NUM-CHAR " *** Please enter the editor command to use! " vi`
+$edit_cmd "${ACTA_input}"
+echo ''
+sleep 2
+
 # update catalog status of CMT files
 if [ $USE_CATALOG = "true" ]
 then
     printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}" 
     python "${SEM_HOME}/utils/SEMCM/handle_event_catalog.py" \
            -f "${CATALOG_NAME}" --cmts "${CMT_NAMES%,}" \
-           -u "update_catalog_status" -s "${CATALOG_DIR}"
+	   -u "update_catalog_status" -s "$(pwd -P)"
+
+    echo ''
+    echo "***In case, use this to revert submission status (e.g. when deleting and recreating the directory):"
+    echo " python \"${SEM_HOME}/utils/SEMCM/handle_event_catalog.py\" -f \"${CATALOG_NAME}\" --cmts \"${CMT_NAMES%,}\" -u \"update_catalog_status\" -s \"idle\" -m" 
 fi
 
+echo ''
+echo " *** SETUP script $0 ready"
+echo ''
+
 if [ "$CHECK_AND_SUBMIT" = "false" ]
-then 
+then
+    echo ''	
     echo " DRY RUN, JOB WILL NOT BE SUBMITTED"
 else
     $SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile  #$src_version

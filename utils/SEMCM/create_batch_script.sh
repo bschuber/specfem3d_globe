@@ -77,6 +77,7 @@ do_ACTA=`ask_user_NUM-CHAR " Do you wish to run ACTA-Py at the end of the simula
 #fi
 ACTA_JF_LOCAL=$ACTA_JOBFILE
 
+# required for writing to batch script
 if [ ! "$SUB_RUN" = "true" ]
 then 
     SUB_RUN="false"

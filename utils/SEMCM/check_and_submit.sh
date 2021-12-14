@@ -633,10 +633,24 @@ case $job_type in
       echo ' '
 
 
-      
-      ### mark job as submitted and queuing
-      if [ ! "$CATALOG" = "false" ]
-      then          
+     
+      ### check that catalog exists and make correct entries
+      if [ ! "$CATALOG" = "false" ] && [ ! -z "$CATALOG" ]
+      then
+
+          # important to check that status includes the directory of the run's CMT files
+          for CF in "${CMT_NAMES[@]}"
+          do 
+	      CMT_stat=$( grep -A7 "$CF" "$CATALOG" | grep "^status" | sed -s "s/status.*= //" ) 
+	      if [ ! -d "$CMT_stat" ]
+	      then 
+		  echo "  Catalog entry for ${CF} has no status that indicates its run directory"
+		  echo "  Do not let this happen, run again "
+		  exit 
+	      fi 
+          done
+
+          ### mark job as submitted and queuing
           printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}"
           python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
                  --usage "update_catalog_submitted" --status "${RUN_TYPE}" --cmts "${CMT_NAMES%,}"
