@@ -40,6 +40,7 @@ echo ''
   #read -p " Give approximated duration of batch job (hours)   [$duration_default] " duration
   #      case $duration in '') duration=$duration_default; esac
   duration=$( ask_user_NUM-CHAR " Give approximated duration of batch job (hours) " $duration_default )
+  LC_NUMERIC=C # make sure that decimals are always x.x instead of x,x
   printf -v check_duration %.0f "$duration"
 
   if [ "$check_duration" -gt 48 ]

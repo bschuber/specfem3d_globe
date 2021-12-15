@@ -537,7 +537,7 @@ then
     if [ "$SUB_RUN" = "false" ] && [ -f "${ACTA_HOME}/${ACTA_input}.default" ]
     then
         cp "${ACTA_HOME}/${ACTA_input}.default" "${ACTA_input}"
-	echo "  Copied \"${ACTA_HOME}/${ACTA_input}.default\" to ${STD_IDIR}"
+	echo "  Copied \"${ACTA_HOME}/${ACTA_input}.default\" to \"${ACTA_input}\""
         sed -i "s|base_dir=.*|base_dir=$SEM_RUNS/$dir|g" "$ACTA_input"
 	sed -i "s|dir_1D=.*|dir_1D=''|g" "$ACTA_input"
 	sed -i "s|dir_3D=.*|dir_3D=''|g" "$ACTA_input"
@@ -558,10 +558,10 @@ echo "*** Please check the ACTA-Py input file \"${ACTA_input}\" directly!     **
 edit_cmd=`ask_user_NUM-CHAR " *** Please enter the editor command to use! " vi`
 $edit_cmd "${ACTA_input}"
 echo ''
-sleep 2
+sleep 1
 
 # update catalog status of CMT files
-if [ $USE_CATALOG = "true" ]
+if [ "$USE_CATALOG" = "true" ]
 then
     printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}" 
     python "${SEM_HOME}/utils/SEMCM/handle_event_catalog.py" \
