@@ -216,17 +216,28 @@
 
   use constants_solver, only: CUSTOM_REAL,NDIM,FORCE_VECTORIZATION_VAL
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: NGLOB_CM,NGLOB_IC,NGLOB_OC
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL),dimension(NDIM,NF,NGLOB_CM),intent(inout) :: displ_cm,veloc_cm,accel_cm
+  real(kind=CUSTOM_REAL),dimension(NDIM,NF,NGLOB_IC),intent(inout) :: displ_ic,veloc_ic,accel_ic
+  real(kind=CUSTOM_REAL),dimension(NF,NGLOB_OC),intent(inout) :: displ_oc,veloc_oc,accel_oc
+#else
   real(kind=CUSTOM_REAL),dimension(NDIM,NGLOB_CM),intent(inout) :: displ_cm,veloc_cm,accel_cm
   real(kind=CUSTOM_REAL),dimension(NDIM,NGLOB_IC),intent(inout) :: displ_ic,veloc_ic,accel_ic
   real(kind=CUSTOM_REAL),dimension(NGLOB_OC),intent(inout) :: displ_oc,veloc_oc,accel_oc
+#endif
   real(kind=CUSTOM_REAL),intent(in) :: deltat,deltatover2,deltatsqover2
 
   ! local parameters
   integer :: i
 
+#ifndef USE_MCM
   ! Newmark time scheme update
   if (FORCE_VECTORIZATION_VAL) then
 
@@ -271,6 +282,7 @@
 !$OMP END PARALLEL
 
   else
+#endif
 
 ! openmp solver
 !$OMP PARALLEL DEFAULT(NONE) &
@@ -283,32 +295,58 @@
 ! crust/mantle
 !$OMP DO
     do i = 1,NGLOB_CM
+#ifdef USE_MCM
+     do iwf = 1,NF
+      displ_cm(:,iwf,i) = displ_cm(:,iwf,i) + deltat * veloc_cm(:,iwf,i) + deltatsqover2 * accel_cm(:,iwf,i)
+      veloc_cm(:,iwf,i) = veloc_cm(:,iwf,i) + deltatover2 * accel_cm(:,iwf,i)
+      accel_cm(:,iwf,i) = 0._CUSTOM_REAL
+     enddo
+#else
       displ_cm(:,i) = displ_cm(:,i) + deltat * veloc_cm(:,i) + deltatsqover2 * accel_cm(:,i)
       veloc_cm(:,i) = veloc_cm(:,i) + deltatover2 * accel_cm(:,i)
       accel_cm(:,i) = 0._CUSTOM_REAL
+#endif
     enddo
 !$OMP ENDDO  NOWAIT
 
 ! inner core
 !$OMP DO
     do i = 1,NGLOB_IC
+#ifdef USE_MCM
+     do iwf = 1,NF
+      displ_ic(:,iwf,i) = displ_ic(:,iwf,i) + deltat * veloc_ic(:,iwf,i) + deltatsqover2 * accel_ic(:,iwf,i)
+      veloc_ic(:,iwf,i) = veloc_ic(:,iwf,i) + deltatover2 * accel_ic(:,iwf,i)
+      accel_ic(:,iwf,i) = 0._CUSTOM_REAL
+     enddo
+#else
       displ_ic(:,i) = displ_ic(:,i) + deltat * veloc_ic(:,i) + deltatsqover2 * accel_ic(:,i)
       veloc_ic(:,i) = veloc_ic(:,i) + deltatover2 * accel_ic(:,i)
       accel_ic(:,i) = 0._CUSTOM_REAL
+#endif
     enddo
 !$OMP ENDDO  NOWAIT
 
 ! outer core
 !$OMP DO
     do i = 1,NGLOB_OC
+#ifdef USE_MCM
+     do iwf = 1,NF
+      displ_oc(iwf,i) = displ_oc(iwf,i) + deltat * veloc_oc(iwf,i) + deltatsqover2 * accel_oc(iwf,i)
+      veloc_oc(iwf,i) = veloc_oc(iwf,i) + deltatover2 * accel_oc(iwf,i)
+      accel_oc(iwf,i) = 0._CUSTOM_REAL
+     enddo
+#else
       displ_oc(i) = displ_oc(i) + deltat * veloc_oc(i) + deltatsqover2 * accel_oc(i)
       veloc_oc(i) = veloc_oc(i) + deltatover2 * accel_oc(i)
       accel_oc(i) = 0._CUSTOM_REAL
+#endif
     enddo
 !$OMP ENDDO
 !$OMP END PARALLEL
 
+#ifndef USE_MCM
   endif
+#endif
 
   end subroutine update_displ_elastic_acoustic
 
@@ -415,12 +453,20 @@
 
   use constants_solver, only: CUSTOM_REAL
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer :: NGLOB
 
   ! velocity potential
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLOB) :: veloc_outer_core,accel_outer_core
+#else
   real(kind=CUSTOM_REAL), dimension(NGLOB) :: veloc_outer_core,accel_outer_core
+#endif
 
   real(kind=CUSTOM_REAL) :: deltatover2
 
@@ -437,7 +483,13 @@
 !$OMP PRIVATE(i)
 !$OMP DO
   do i = 1,NGLOB
+#ifdef USE_MCM
+   do iwf = 1,NF
+    veloc_outer_core(iwf,i) = veloc_outer_core(iwf,i) + deltatover2 * accel_outer_core(iwf,i)
+   enddo
+#else
     veloc_outer_core(i) = veloc_outer_core(i) + deltatover2 * accel_outer_core(i)
+#endif
   enddo
 !$OMP ENDDO
 !$OMP END PARALLEL
@@ -516,15 +568,26 @@
 
   use constants_solver, only: CUSTOM_REAL,NDIM,FORCE_VECTORIZATION_VAL
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: NGLOB_CM,NGLOB_IC
 
   ! acceleration & velocity
+#ifdef USE_MCM
+  ! crust/mantle region
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM),intent(inout) :: veloc_crust_mantle,accel_crust_mantle
+  ! inner core
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC),intent(inout) :: veloc_inner_core,accel_inner_core
+#else
   ! crust/mantle region
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM),intent(inout) :: veloc_crust_mantle,accel_crust_mantle
   ! inner core
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC),intent(inout) :: veloc_inner_core,accel_inner_core
+#endif
 
   real(kind=CUSTOM_REAL),intent(in) :: deltatover2
 
@@ -540,6 +603,7 @@
   !   - inner core region
   !         needs both, acceleration update & velocity corrector terms
 
+#ifndef USE_MCM
   if (FORCE_VECTORIZATION_VAL) then
 
 ! openmp solver
@@ -565,6 +629,7 @@
 !$OMP END PARALLEL
 
   else
+#endif
 
 ! openmp solver
 !$OMP PARALLEL DEFAULT(NONE) &
@@ -576,19 +641,33 @@
     ! crust/mantle
 !$OMP DO
     do i = 1,NGLOB_CM
+#ifdef USE_MCM
+     do iwf = 1,NF
+      veloc_crust_mantle(:,iwf,i) = veloc_crust_mantle(:,iwf,i) + deltatover2*accel_crust_mantle(:,iwf,i)
+     enddo
+#else
       veloc_crust_mantle(:,i) = veloc_crust_mantle(:,i) + deltatover2*accel_crust_mantle(:,i)
+#endif
     enddo
 !$OMP ENDDO NOWAIT
 
     ! inner core
 !$OMP DO
     do i = 1,NGLOB_IC
+#ifdef USE_MCM
+     do iwf = 1,NF
+      veloc_inner_core(:,iwf,i) = veloc_inner_core(:,iwf,i) + deltatover2*accel_inner_core(:,iwf,i)
+     enddo
+#else
       veloc_inner_core(:,i) = veloc_inner_core(:,i) + deltatover2*accel_inner_core(:,i)
+#endif
     enddo
 !$OMP ENDDO
 !$OMP END PARALLEL
 
+#ifndef USE_MCM
   endif
+#endif
 
   end subroutine update_veloc_elastic
 

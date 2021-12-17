@@ -273,6 +273,10 @@
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: rhostore, &
     kappavstore,kappahstore,muvstore,muhstore,eta_anisostore
 
+  ! BS BS MCM for SEM3D_1D_PLUS_3D
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: rho1Dstore, &
+    kappav1Dstore,muv1Dstore
+
   ! the 21 coefficients for an anisotropic medium in reduced notation
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
     c11store,c12store,c13store,c14store,c15store,c16store,c22store, &

@@ -189,7 +189,8 @@ ifeq ($(MCM),yes)
 # BS BS MCM These files come from the SEM3D directory
 specfem3D_SHARED_OBJECTS += \
 	$O/meshfem3D_par.check_module.o \
-	$O/model_MCM_SEM3D.SEM3D.o
+	$O/model_MCM_SEM3D.SEM3D.o \
+    $O/assemble_MPI_SEM3D_1D3D.SEM3D.o
 endif # BS BS MCM
 
 

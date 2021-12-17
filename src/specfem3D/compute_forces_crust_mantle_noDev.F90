@@ -155,6 +155,7 @@
     num_elements = nspec_inner
   endif
 
+#ifndef USE_MCM
   do ispec_p = 1,num_elements
 
     ispec = phase_ispec_inner(ispec_p,iphase)
@@ -603,6 +604,7 @@
     endif
 
   enddo   ! spectral element loop NSPEC_CRUST_MANTLE
+#endif
 
   end subroutine compute_forces_crust_mantle_noDev
 

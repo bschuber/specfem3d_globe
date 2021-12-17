@@ -441,7 +441,7 @@ else
 	do
 
 	#NCMT=$(($NCMT+1)) # now we check how many CMTSOLUTION files do already exist in DATA/
-	$SEM_HOME/utils/SEMCM/get_CMTSOLUTION.sh $dir $NCMT # multiple source in one run
+	$SEM_HOME/utils/SEMCM/get_CMTSOLUTION.sh
 	NCMT=$( ls DATA/CMTSOLUTION?* | wc -l )
 
         TEXT=" Do you want to add another source? "

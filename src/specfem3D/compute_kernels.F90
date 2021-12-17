@@ -44,6 +44,7 @@
   ! attention: cijkl_kl_crust_mantle is sorted differently on GPU and CPU
   call compute_kernels_crust_mantle()
 
+#ifndef USE_MCM
   ! only information to compute the crust_mantle kernels was saved to disk
   if (EXACT_UNDOING_TO_DISK) return
 
@@ -61,6 +62,7 @@
 
   ! approximate Hessian
   if (APPROXIMATE_HESS_KL) call compute_kernels_Hessian()
+#endif
 
   end subroutine compute_kernels
 
@@ -94,6 +96,7 @@
   integer :: i,j,k
 #endif
 
+#ifndef USE_MCM
   if (.not. GPU_MODE) then
 
     ! on CPU
@@ -289,6 +292,7 @@
     call compute_kernels_cm_gpu(Mesh_pointer,deltat)
 
   endif
+#endif
 
   end subroutine compute_kernels_crust_mantle
 
@@ -337,6 +341,7 @@
 
   ! outer_core -- compute the actual displacement and acceleration (NDIM,NGLOBMAX_OUTER_CORE)
 
+#ifndef USE_MCM
   ! safety check
   if (.not. SAVE_KERNELS_OC) return
 
@@ -660,6 +665,7 @@
     call compute_kernels_oc_gpu(Mesh_pointer,deltat)
 
   endif
+#endif
 
   end subroutine compute_kernels_outer_core
 
@@ -692,6 +698,7 @@
   integer :: i,j,k
 #endif
 
+#ifndef USE_MCM
   ! safety check
   if (.not. SAVE_KERNELS_IC) return
 
@@ -782,6 +789,7 @@
     call compute_kernels_ic_gpu(Mesh_pointer,deltat)
 
   endif
+#endif
 
   end subroutine compute_kernels_inner_core
 
@@ -874,6 +882,7 @@
 #endif
   integer :: i,j,k
 
+#ifndef USE_MCM
   if (.not. GPU_MODE) then
     ! on CPU
     ! crust_mantle
@@ -966,6 +975,7 @@
     call compute_kernels_hess_gpu(Mesh_pointer,deltat,USE_SOURCE_RECEIVER_Hessian)
 
   endif
+#endif
 
   end subroutine compute_kernels_Hessian
 

@@ -104,6 +104,10 @@
     iMPIcut_xi,iMPIcut_eta, &
     ispec_is_tiso
 
+#ifdef USE_MCM
+    use regions_mesh_par2, only: kappav1Dstore,muv1Dstore,rho1Dstore
+#endif
+
   ! absorb
   use regions_mesh_par2, only: iboun, nimin, nimax, njmin, njmax, nkmin_xi,nkmin_eta
 
@@ -402,6 +406,16 @@
     if (ier /= 0) stop 'Error in allocate 22'
     rmassz(:) = 0.0_CUSTOM_REAL
 
+#ifdef USE_MCM
+    ! Allocate second mass matrix in case of MCM and SEM3D_1D_PLUS_3D
+    if (iregion_code == IREGION_CRUST_MANTLE .and. SEM3D_1D_PLUS_3D) then
+      deallocate(rmassy)
+      allocate(rmassy(nglob),stat=ier)
+      if (ier /= 0) stop 'Error in allocate 22_2'
+      rmassy(:) = 0.0_CUSTOM_REAL
+    endif
+#endif
+
     ! allocates ocean load mass matrix as well if oceans
     if (OCEANS .and. iregion_code == IREGION_CRUST_MANTLE) then
       nglob_oceans = nglob
@@ -589,6 +603,10 @@
   deallocate(eta_anisostore)
   deallocate(ispec_is_tiso)
 
+#ifdef USE_MCM
+  deallocate(rho1Dstore,kappav1Dstore,muv1Dstore)
+#endif
+
   deallocate(c11store,c12store,c13store,c14store,c15store,c16store,c22store, &
              c23store,c24store,c25store,c26store,c33store,c34store,c35store, &
              c36store,c44store,c45store,c46store,c55store,c56store,c66store)
@@ -686,6 +704,22 @@
   muvstore(:,:,:,:) = 0.0_CUSTOM_REAL
   muhstore(:,:,:,:) = 0.0_CUSTOM_REAL
   eta_anisostore(:,:,:,:) = 0.0_CUSTOM_REAL
+
+#ifdef USE_MCM
+  ! For SEM3D_1D_PLUS_3D
+  ! array with model density
+  allocate(rho1Dstore(NGLLX,NGLLY,NGLLZ,nspec),stat=ier)
+  if (ier /= 0) stop 'Error in allocate 6'
+
+  rho1Dstore(:,:,:,:) = 0.0_CUSTOM_REAL
+
+  allocate(kappav1Dstore(NGLLX,NGLLY,NGLLZ,nspec), &
+           muv1Dstore(NGLLX,NGLLY,NGLLZ,nspec))
+
+  kappav1Dstore(:,:,:,:) = 0.0_CUSTOM_REAL
+  muv1Dstore(:,:,:,:) = 0.0_CUSTOM_REAL
+
+#endif
 
   ispec_is_tiso(:) = .false.
 

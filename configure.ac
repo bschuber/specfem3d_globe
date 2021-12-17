@@ -377,6 +377,10 @@ AS_IF([test x"$want_adios2" != xno], [
 AS_IF([test x"$want_asdf" != xno], [
     AS_BOX([ASDF])
     AC_ARG_VAR(ASDF_LIBS, [ASDF libraries for linking programs])
+
+    ## adds compiler flag
+    ASDF_LIBS="${ASDF_LIBS}"
+
 ])
 
 ### BS BS
@@ -392,26 +396,10 @@ AS_IF([test x"$want_mcm" != xno], [
     AC_ARG_VAR(MCM_FCFLAGS, [MCM flags for compiling programs])
 
     ## adds compiler flag
-    #MCM_FCFLAGS="${MCM_FCFLAGS} ${FC_DEFINE}MCM"
+    MCM_FCFLAGS="${MCM_FCFLAGS}"
 
 ])
 
-### BS BS
-### MCM
-###
-
-AS_IF([test x"$want_mcm" != xno], [
-    AS_BOX([Mantle Circulation Model (MCM)])
-    AC_MSG_NOTICE([MCM is enabled])
-
-
-    AC_ARG_VAR(MCM_LIBS, [MCM libraries for linking programs])
-    AC_ARG_VAR(MCM_FCFLAGS, [MCM flags for compiling programs])
-
-    # adds compiler flag
-    MCM_FCFLAGS="${MCM_FCFLAGS} ${FC_DEFINE}MCM"
-
-])
 
 #mpbl: adding flags to config.h.in through autoheader in order to save them into the adios file.
 #configure_flags_str="FC=$FC FCFLAGS=$FCFLAGS $FLAGS_CHECK"

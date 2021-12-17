@@ -59,6 +59,13 @@
     rmassx,rmassy,rmassz,b_rmassx,b_rmassy, &
     nglob_xy
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+
+  use regions_mesh_par2, only: rho1Dstore
+#endif
+
+
   implicit none
 
   integer,dimension(nspec),intent(in) :: idoubling
@@ -140,6 +147,17 @@
 !$OMP ATOMIC
             rmassz(iglob) = rmassz(iglob) + &
                    real(dble(rhostore(i,j,k,ispec)) * dble(jacobianl) * weight, kind=CUSTOM_REAL)
+
+
+#ifdef USE_MCM
+            ! Fill second mass matrix in case of MCM and SEM3D_1D_PLUS_3D
+            ! eta_anistore contains the 1-D rho values
+            if (iregion_code == IREGION_CRUST_MANTLE .and. SEM3D_1D_PLUS_3D) then
+            rmassy(iglob) = rmassy(iglob) + &
+                   real(dble(rho1Dstore(i,j,k,ispec)) * dble(jacobianl) * weight, kind=CUSTOM_REAL)
+
+            endif
+#endif
 
           ! fluid in outer core
           case (IREGION_OUTER_CORE)

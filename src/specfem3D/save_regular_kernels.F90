@@ -67,6 +67,7 @@
   ! checks if anything to do
   if (.not. SAVE_REGULAR_KL) return
 
+#ifndef USE_MCM
   ! scaling factors
   scale_kl = scale_t * scale_displ_inv * 1.d9
   ! For anisotropic kernels
@@ -511,6 +512,7 @@
   deallocate(rho_kl_crust_mantle_reg, &
              beta_kl_crust_mantle_reg, &
              alpha_kl_crust_mantle_reg)
+#endif
 
   end subroutine save_regular_kernels_cm
 

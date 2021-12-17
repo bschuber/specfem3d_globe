@@ -30,6 +30,10 @@
   use constants, only: myrank
   use shared_parameters
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D, NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
@@ -126,6 +130,11 @@
   call bcast_all_i(bcast_integer,nparam_i)
   call bcast_all_l(bcast_logical,nparam_l)
   call bcast_all_dp(bcast_double_precision,nparam_dp)
+
+#ifdef USE_MCM
+  call bcast_all_singlel(SEM3D_1D_PLUS_3D)
+  !call bcast_all_singlei(NF)
+#endif
 
   ! broadcasts non-single value parameters
   call bcast_all_ch(LOCAL_PATH,MAX_STRING_LEN)

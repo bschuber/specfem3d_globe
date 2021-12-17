@@ -229,6 +229,11 @@
   use specfem_par_crustmantle
   use specfem_par_innercore
   use specfem_par_outercore
+
+#ifdef USE_MCM
+  use model_MCM_params, only: MCM_V ! BS BS MCM
+#endif
+
   implicit none
 
   if (myrank == 0) then
@@ -348,6 +353,11 @@
   use specfem_par_crustmantle
   use specfem_par_innercore
   use specfem_par_outercore
+
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   ! the mass matrix needs to be assembled with MPI here once and for all
@@ -362,11 +372,20 @@
   endif
 
   ! crust and mantle
+#ifdef USE_MCM
+  ! In case of SEM3D_1D_PLUS_3D, rmassz contains also the mass matrix for the 1-D model
+  call assemble_MPI_scalar_1D3D(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
+                           rmassz_crust_mantle, &
+                           num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
+                           nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
+                           my_neighbors_crust_mantle)
+#else
   call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                            rmassz_crust_mantle, &
                            num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
                            nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
                            my_neighbors_crust_mantle)
+#endif
 
   if ((NCHUNKS_VAL /= 6 .and. ABSORBING_CONDITIONS) .or. &
       (ROTATION_VAL .and. EXACT_MASS_MATRIX_FOR_ROTATION_VAL)) then

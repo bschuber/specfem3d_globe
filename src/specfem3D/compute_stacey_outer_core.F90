@@ -72,6 +72,7 @@
   ! checks
   if (SIMULATION_TYPE == 3) return
 
+#ifndef USE_MCM
   ! outer core
 
   if (.not. GPU_MODE) then
@@ -329,6 +330,7 @@
       call write_abs(8,absorb_zmin_outer_core,reclen_zmin,it)
     endif
   endif ! SAVE_STACEY
+#endif
 
   end subroutine compute_stacey_oc_forward
 
@@ -379,6 +381,7 @@
   ! checks
   if (SIMULATION_TYPE /= 3 ) return
 
+#ifndef USE_MCM
   ! outer core
 
   !   xmin
@@ -537,6 +540,7 @@
       call compute_stacey_acoustic_backward_gpu(Mesh_pointer,absorb_zmin_outer_core,8) ! <= zmin
     endif
   endif
+#endif
 
   end subroutine compute_stacey_oc_backward
 
@@ -576,6 +580,7 @@
 
   ! checks
   if (SIMULATION_TYPE /= 3) return
+#ifndef USE_MCM
   if (SAVE_FORWARD) return
   if (.not. UNDO_ATTENUATION) stop 'Error invalid UNDO_ATTENUATION flag for compute_stacey_oc_backward_undoatt()'
 
@@ -745,6 +750,7 @@
       call compute_stacey_acoustic_undoatt_gpu(Mesh_pointer,8) ! <= zmin
     endif
   endif
+#endif
 
   end subroutine compute_stacey_oc_backward_undoatt
 

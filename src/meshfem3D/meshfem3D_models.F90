@@ -541,6 +541,11 @@
       call model_MCM_SEM3D(r_prem,r_prem,0.d0,0.d0,rho,vp,vs,Qkappa,Qmu, &
                   .false.) ! last parameter is MODEL_3D_MANTLE_PERTUBATIONS (here .false. for 1-D)
                   
+      vpv = vp
+      vph = vp
+      vsv = vs
+      vsh = vs
+      eta_aniso = 1.d0
 #endif
 
     case default
@@ -863,11 +868,9 @@
 ! BS BS MCM
         case(THREE_D_MODEL_MCM) 
             !call model_MCM_mantle_SEM3D(MODEL_3D_MANTLE_PERTUBATIONS,r_used,xmesh,ymesh,zmesh,vsh,vph,rho)
-            call model_MCM_SEM3D(r_used,xmesh,ymesh,zmesh,rho,vph,vsh,c11,c12, & ! c11, and c12 actually get assigned Qkappa and
+            call model_MCM_SEM3D(r_used,xmesh,ymesh,zmesh,rho,vpv,vsv,c11,c12, & ! c11, and c12 actually get assigned Qkappa and
                                  MODEL_3D_MANTLE_PERTUBATIONS)                   ! Qmu; that is, they are just used as dummy
                                                                                  ! variables here
-            vpv=vph
-            vsv=vsh
 #endif
 
          case default

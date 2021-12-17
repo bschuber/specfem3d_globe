@@ -184,21 +184,37 @@
 
   use constants_solver
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: NGLOB_OC
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLOB_OC),intent(inout) :: accel_outer_core
+#else
   real(kind=CUSTOM_REAL), dimension(NGLOB_OC),intent(inout) :: accel_outer_core
+#endif
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY),intent(in) :: wgllwgll_xy
   integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE),intent(in) :: ibool_outer_core
 
   integer,intent(in) :: NGLOB_CM
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM),intent(in) :: displ_crust_mantle
+#else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM),intent(in) :: displ_crust_mantle
+#endif
   integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),intent(in) :: ibool_crust_mantle
   integer, dimension(NSPEC2D_BOTTOM_CM),intent(in) :: ibelm_bottom_crust_mantle
 
   integer,intent(in) :: NGLOB_IC
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC),intent(in) :: displ_inner_core
+#else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC),intent(in) :: displ_inner_core
+#endif
   integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE),intent(in) :: ibool_inner_core
   integer, dimension(NSPEC2D_TOP_IC),intent(in) :: ibelm_top_inner_core
 
@@ -241,6 +257,31 @@
         ! corresponding points are located at the bottom of the mantle
         iglob_cm = ibool_crust_mantle(i,j,k_corresp,ispec_selected)
 
+#ifdef USE_MCM
+        ! formulation with generalized potential
+        weight = jacobian2D_top_outer_core(i,j,ispec2D)*wgllwgll_xy(i,j)
+
+        ! get global point number
+        iglob_oc = ibool_outer_core(i,j,k,ispec)
+
+       do iwf = 1,NF
+        displ_x = displ_crust_mantle(1,iwf,iglob_cm)
+        displ_y = displ_crust_mantle(2,iwf,iglob_cm)
+        displ_z = displ_crust_mantle(3,iwf,iglob_cm)
+
+        ! get normal on the CMB
+        nx = normal_top_outer_core(1,i,j,ispec2D)
+        ny = normal_top_outer_core(2,i,j,ispec2D)
+        nz = normal_top_outer_core(3,i,j,ispec2D)
+
+        ! compute dot product
+        displ_n = displ_x*nx + displ_y*ny + displ_z*nz
+
+        ! update fluid acceleration/pressure
+!$OMP ATOMIC
+        accel_outer_core(iwf,iglob_oc) = accel_outer_core(iwf,iglob_oc) + weight*displ_n
+       enddo
+#else
         displ_x = displ_crust_mantle(1,iglob_cm)
         displ_y = displ_crust_mantle(2,iglob_cm)
         displ_z = displ_crust_mantle(3,iglob_cm)
@@ -262,6 +303,7 @@
         ! update fluid acceleration/pressure
 !$OMP ATOMIC
         accel_outer_core(iglob_oc) = accel_outer_core(iglob_oc) + weight*displ_n
+#endif
       enddo
     enddo
   enddo
@@ -285,6 +327,31 @@
         ! corresponding points are located at the bottom of the mantle
         iglob_ic = ibool_inner_core(i,j,k_corresp,ispec_selected)
 
+#ifdef USE_MCM
+        ! formulation with generalized potential
+        weight = jacobian2D_bottom_outer_core(i,j,ispec2D)*wgllwgll_xy(i,j)
+
+        ! get global point number
+        iglob_oc = ibool_outer_core(i,j,k,ispec)
+
+       do iwf = 1,NF
+        displ_x = displ_inner_core(1,iwf,iglob_ic)
+        displ_y = displ_inner_core(2,iwf,iglob_ic)
+        displ_z = displ_inner_core(3,iwf,iglob_ic)
+
+        ! get normal on the ICB
+        nx = normal_bottom_outer_core(1,i,j,ispec2D)
+        ny = normal_bottom_outer_core(2,i,j,ispec2D)
+        nz = normal_bottom_outer_core(3,i,j,ispec2D)
+
+        ! compute dot product
+        displ_n = displ_x*nx + displ_y*ny + displ_z*nz
+
+        ! update fluid acceleration/pressure
+!$OMP ATOMIC
+        accel_outer_core(iwf,iglob_oc) = accel_outer_core(iwf,iglob_oc) - weight*displ_n
+       enddo
+#else
         displ_x = displ_inner_core(1,iglob_ic)
         displ_y = displ_inner_core(2,iglob_ic)
         displ_z = displ_inner_core(3,iglob_ic)
@@ -306,6 +373,7 @@
         ! update fluid acceleration/pressure
 !$OMP ATOMIC
         accel_outer_core(iglob_oc) = accel_outer_core(iglob_oc) - weight*displ_n
+#endif
       enddo
     enddo
   enddo
@@ -681,23 +749,39 @@
 
   use constants_solver
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer :: NGLOB_OC
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLOB_OC) :: accel_outer_core
+#else
   real(kind=CUSTOM_REAL), dimension(NGLOB_OC) :: accel_outer_core
+#endif
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY) :: wgllwgll_xy
   integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE) :: ibool_outer_core
 
   ! crust/mantel
   integer :: NGLOB_CM
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM) :: displ_crust_mantle,accel_crust_mantle
+#else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM) :: displ_crust_mantle,accel_crust_mantle
+#endif
   integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE) :: ibool_crust_mantle
   integer, dimension(NSPEC2D_BOTTOM_CM) :: ibelm_bottom_crust_mantle
 
   ! inner core
   integer :: NGLOB_IC
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC) :: displ_inner_core,accel_inner_core
+#else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC) :: displ_inner_core,accel_inner_core
+#endif
   integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE) :: ibool_inner_core
   integer, dimension(NSPEC2D_TOP_IC) :: ibelm_top_inner_core
 
@@ -752,7 +836,11 @@
         iglob = ibool_outer_core(i,j,k_corresp,ispec_selected)
         iglob_mantle = ibool_crust_mantle(i,j,k,ispec)
 
+        ! formulation with generalized potential
+        weight = jacobian2D_top_outer_core(i,j,ispec2D)*wgllwgll_xy(i,j)
+
         ! compute pressure, taking gravity into account
+#ifndef USE_MCM
         if (GRAVITY_VAL) then
           pressure = RHO_TOP_OC * (- accel_outer_core(iglob) &
              + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
@@ -762,15 +850,24 @@
           pressure = - RHO_TOP_OC * accel_outer_core(iglob)
         endif
 
-        ! formulation with generalized potential
-        weight = jacobian2D_top_outer_core(i,j,ispec2D)*wgllwgll_xy(i,j)
-
 !$OMP ATOMIC
         accel_crust_mantle(1,iglob_mantle) = accel_crust_mantle(1,iglob_mantle) + weight*nx*pressure
 !$OMP ATOMIC
         accel_crust_mantle(2,iglob_mantle) = accel_crust_mantle(2,iglob_mantle) + weight*ny*pressure
 !$OMP ATOMIC
         accel_crust_mantle(3,iglob_mantle) = accel_crust_mantle(3,iglob_mantle) + weight*nz*pressure
+#else
+       do iwf = 1,NF
+        pressure = - RHO_TOP_OC * accel_outer_core(iwf,iglob)
+
+!$OMP ATOMIC
+        accel_crust_mantle(1,iwf,iglob_mantle) = accel_crust_mantle(1,iwf,iglob_mantle) + weight*nx*pressure
+!$OMP ATOMIC
+        accel_crust_mantle(2,iwf,iglob_mantle) = accel_crust_mantle(2,iwf,iglob_mantle) + weight*ny*pressure
+!$OMP ATOMIC
+        accel_crust_mantle(3,iwf,iglob_mantle) = accel_crust_mantle(3,iwf,iglob_mantle) + weight*nz*pressure
+       enddo
+#endif
       enddo
     enddo
   enddo
@@ -799,6 +896,10 @@
         iglob = ibool_outer_core(i,j,k_corresp,ispec_selected)
         iglob_inner_core = ibool_inner_core(i,j,k,ispec)
 
+        ! formulation with generalized potential
+        weight = jacobian2D_bottom_outer_core(i,j,ispec2D)*wgllwgll_xy(i,j)
+
+#ifndef USE_MCM
         ! compute pressure, taking gravity into account
         if (GRAVITY_VAL) then
           pressure = RHO_BOTTOM_OC * (- accel_outer_core(iglob) &
@@ -809,15 +910,26 @@
           pressure = - RHO_BOTTOM_OC * accel_outer_core(iglob)
         endif
 
-        ! formulation with generalized potential
-        weight = jacobian2D_bottom_outer_core(i,j,ispec2D)*wgllwgll_xy(i,j)
-
 !$OMP ATOMIC
         accel_inner_core(1,iglob_inner_core) = accel_inner_core(1,iglob_inner_core) - weight*nx*pressure
 !$OMP ATOMIC
         accel_inner_core(2,iglob_inner_core) = accel_inner_core(2,iglob_inner_core) - weight*ny*pressure
 !$OMP ATOMIC
         accel_inner_core(3,iglob_inner_core) = accel_inner_core(3,iglob_inner_core) - weight*nz*pressure
+
+#else
+
+       do iwf = 1,NF
+          pressure = - RHO_BOTTOM_OC * accel_outer_core(iwf,iglob)
+!$OMP ATOMIC
+        accel_inner_core(1,iwf,iglob_inner_core) = accel_inner_core(1,iwf,iglob_inner_core) - weight*nx*pressure
+!$OMP ATOMIC
+        accel_inner_core(2,iwf,iglob_inner_core) = accel_inner_core(2,iwf,iglob_inner_core) - weight*ny*pressure
+!$OMP ATOMIC
+        accel_inner_core(3,iwf,iglob_inner_core) = accel_inner_core(3,iwf,iglob_inner_core) - weight*nz*pressure
+       enddo
+
+#endif
 
       enddo
     enddo

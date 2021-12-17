@@ -85,6 +85,10 @@
     phase_iglob => phase_iglob_crust_mantle
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
 !daniel: att - debug
 !  use specfem_par, only: it,NSTEP
 
@@ -96,8 +100,13 @@
   real(kind=CUSTOM_REAL),intent(in) :: deltat
 
   ! displacement, velocity and acceleration
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB),intent(in) :: displ_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB),intent(inout) :: accel_crust_mantle
+#else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(in) :: displ_crust_mantle
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(inout) :: accel_crust_mantle
+#endif
 
   ! variable sized array variables
   integer,intent(in) :: vnspec
@@ -119,7 +128,11 @@
   real(kind=CUSTOM_REAL), dimension(N_SLS),intent(in) :: alphaval,betaval,gammaval
 
   ! work array with contributions
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),intent(out) :: sum_terms
+#else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),intent(out) :: sum_terms
+#endif
 
   ! inner/outer element run flag
   integer,intent(in) :: iphase
@@ -128,6 +141,15 @@
 
   ! Deville
   ! manually inline the calls to the Deville et al. (2002) routines
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: &
+    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: &
+    newtempx1,newtempx2,newtempx3,newtempy1,newtempy2,newtempy3,newtempz1,newtempz2,newtempz3
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: dummyx_loc,dummyy_loc,dummyz_loc
+#else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
@@ -135,6 +157,7 @@
     newtempx1,newtempx2,newtempx3,newtempy1,newtempy2,newtempy3,newtempz1,newtempz2,newtempz3
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: dummyx_loc,dummyy_loc,dummyz_loc
+#endif
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5) :: epsilondev_loc
   real(kind=CUSTOM_REAL) :: fac1,fac2,fac3
@@ -215,9 +238,17 @@
         do i = 1,NGLLX
           iglob = ibool(i,j,k,ispec)
 
+#ifdef USE_MCM
+          do iwf = 1,NF
+          dummyx_loc(iwf,i,j,k) = displ_crust_mantle(1,iwf,iglob)
+          dummyy_loc(iwf,i,j,k) = displ_crust_mantle(2,iwf,iglob)
+          dummyz_loc(iwf,i,j,k) = displ_crust_mantle(3,iwf,iglob)
+          enddo
+#else
           dummyx_loc(i,j,k) = displ_crust_mantle(1,iglob)
           dummyy_loc(i,j,k) = displ_crust_mantle(2,iglob)
           dummyz_loc(i,j,k) = displ_crust_mantle(3,iglob)
+#endif
         enddo
       enddo
     enddo
@@ -352,11 +383,20 @@
       fac1 = wgllwgll_yz_3D(INDEX_IJK)
       fac2 = wgllwgll_xz_3D(INDEX_IJK)
       fac3 = wgllwgll_xy_3D(INDEX_IJK)
+#ifdef USE_MCM
+     do iwf = 1,NF
+      sum_terms(1,iwf,INDEX_IJK,ispec) = - (fac1*newtempx1(iwf,INDEX_IJK) + fac2*newtempx2(iwf,INDEX_IJK) + fac3*newtempx3(iwf,INDEX_IJK))
+      sum_terms(2,iwf,INDEX_IJK,ispec) = - (fac1*newtempy1(iwf,INDEX_IJK) + fac2*newtempy2(iwf,INDEX_IJK) + fac3*newtempy3(iwf,INDEX_IJK))
+      sum_terms(3,iwf,INDEX_IJK,ispec) = - (fac1*newtempz1(iwf,INDEX_IJK) + fac2*newtempz2(iwf,INDEX_IJK) + fac3*newtempz3(iwf,INDEX_IJK))
+     enddo
+#else
       sum_terms(1,INDEX_IJK,ispec) = - (fac1*newtempx1(INDEX_IJK) + fac2*newtempx2(INDEX_IJK) + fac3*newtempx3(INDEX_IJK))
       sum_terms(2,INDEX_IJK,ispec) = - (fac1*newtempy1(INDEX_IJK) + fac2*newtempy2(INDEX_IJK) + fac3*newtempy3(INDEX_IJK))
       sum_terms(3,INDEX_IJK,ispec) = - (fac1*newtempz1(INDEX_IJK) + fac2*newtempz2(INDEX_IJK) + fac3*newtempz3(INDEX_IJK))
+#endif
     ENDDO_LOOP_IJK
 
+#ifndef USE_MCM
     ! adds gravity terms
     if (GRAVITY_VAL) then
 #ifdef FORCE_VECTORIZATION
@@ -375,6 +415,7 @@
       enddo
 #endif
     endif
+#endif
 
     ! update memory variables based upon the Runge-Kutta scheme
     ! convention for attenuation
@@ -466,6 +507,22 @@
 !DIR$ IVDEP
     DO_LOOP_IJK
       iglob = ibool(INDEX_IJK,ispec)
+#ifdef USE_MCM
+     do iwf = 1,NF
+#ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
+!$OMP ATOMIC
+#endif
+      accel_crust_mantle(1,iwf,iglob) = accel_crust_mantle(1,iwf,iglob) + sum_terms(1,iwf,INDEX_IJK,ispec)
+#ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
+!$OMP ATOMIC
+#endif
+      accel_crust_mantle(2,iwf,iglob) = accel_crust_mantle(2,iwf,iglob) + sum_terms(2,iwf,INDEX_IJK,ispec)
+#ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
+!$OMP ATOMIC
+#endif
+      accel_crust_mantle(3,iwf,iglob) = accel_crust_mantle(3,iwf,iglob) + sum_terms(3,iwf,INDEX_IJK,ispec)
+     enddo
+#else
 #ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
 !$OMP ATOMIC
 #endif
@@ -478,7 +535,10 @@
 !$OMP ATOMIC
 #endif
       accel_crust_mantle(3,iglob) = accel_crust_mantle(3,iglob) + sum_terms(3,INDEX_IJK,ispec)
+!USE_MCM 
+#endif
     ENDDO_LOOP_IJK
+
 #ifndef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
 !$OMP END CRITICAL
 #endif
@@ -573,12 +633,22 @@
   use my_libxsmm, only: libxsmm_smm_5_25_5
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: n1,n3
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
+  real(kind=CUSTOM_REAL),dimension(NF,5,n3),intent(in) :: B1,B2,B3
+  real(kind=CUSTOM_REAL),dimension(NF,n1,n3),intent(out) :: C1,C2,C3
+#else
   real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
   real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B1,B2,B3
   real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C1,C2,C3
+#endif
 
   ! local parameters
   integer :: i,j
@@ -598,6 +668,27 @@
 !DIR$ IVDEP
 !DIR$ SIMD
     do i = 1,n1
+#ifdef USE_MCM
+     do iwf = 1,NF
+      C1(iwf,i,j) =  A(i,1) * B1(iwf,1,j) &
+               + A(i,2) * B1(iwf,2,j) &
+               + A(i,3) * B1(iwf,3,j) &
+               + A(i,4) * B1(iwf,4,j) &
+               + A(i,5) * B1(iwf,5,j)
+
+      C2(iwf,i,j) =  A(i,1) * B2(iwf,1,j) &
+               + A(i,2) * B2(iwf,2,j) &
+               + A(i,3) * B2(iwf,3,j) &
+               + A(i,4) * B2(iwf,4,j) &
+               + A(i,5) * B2(iwf,5,j)
+
+      C3(iwf,i,j) =  A(i,1) * B3(iwf,1,j) &
+               + A(i,2) * B3(iwf,2,j) &
+               + A(i,3) * B3(iwf,3,j) &
+               + A(i,4) * B3(iwf,4,j) &
+               + A(i,5) * B3(iwf,5,j)
+     enddo
+#else
       C1(i,j) =  A(i,1) * B1(1,j) &
                + A(i,2) * B1(2,j) &
                + A(i,3) * B1(3,j) &
@@ -615,6 +706,7 @@
                + A(i,3) * B3(3,j) &
                + A(i,4) * B3(4,j) &
                + A(i,5) * B3(5,j)
+#endif
     enddo
   enddo
 
@@ -641,12 +733,22 @@
   use my_libxsmm, only: libxsmm_smm_25_5_5
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: n1,n3
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL),dimension(NF,n1,5),intent(in) :: A1,A2,A3
+  real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
+  real(kind=CUSTOM_REAL),dimension(NF,n1,n3),intent(out) :: C1,C2,C3
+#else
   real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A1,A2,A3
   real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
   real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C1,C2,C3
+#endif
 
   ! local parameters
   integer :: i,j
@@ -666,6 +768,27 @@
 !DIR$ IVDEP
 !DIR$ SIMD
     do i = 1,n1
+#ifdef USE_MCM
+     do iwf = 1,NF
+      C1(iwf,i,j) =  A1(iwf,i,1) * B(1,j) &
+               + A1(iwf,i,2) * B(2,j) &
+               + A1(iwf,i,3) * B(3,j) &
+               + A1(iwf,i,4) * B(4,j) &
+               + A1(iwf,i,5) * B(5,j)
+
+      C2(iwf,i,j) =  A2(iwf,i,1) * B(1,j) &
+               + A2(iwf,i,2) * B(2,j) &
+               + A2(iwf,i,3) * B(3,j) &
+               + A2(iwf,i,4) * B(4,j) &
+               + A2(iwf,i,5) * B(5,j)
+
+      C3(iwf,i,j) =  A3(iwf,i,1) * B(1,j) &
+               + A3(iwf,i,2) * B(2,j) &
+               + A3(iwf,i,3) * B(3,j) &
+               + A3(iwf,i,4) * B(4,j) &
+               + A3(iwf,i,5) * B(5,j)
+     enddo
+#else
       C1(i,j) =  A1(i,1) * B(1,j) &
                + A1(i,2) * B(2,j) &
                + A1(i,3) * B(3,j) &
@@ -683,6 +806,7 @@
                + A3(i,3) * B(3,j) &
                + A3(i,4) * B(4,j) &
                + A3(i,5) * B(5,j)
+#endif
     enddo
   enddo
 
@@ -711,12 +835,22 @@
   use my_libxsmm, only: libxsmm_smm_5_5_5
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: n1,n2,n3
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL),dimension(NF,n1,5,n3),intent(in) :: A1,A2,A3
+  real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
+  real(kind=CUSTOM_REAL),dimension(NF,n1,n2,n3),intent(out) :: C1,C2,C3
+#else
   real(kind=CUSTOM_REAL),dimension(n1,5,n3),intent(in) :: A1,A2,A3
   real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
   real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C1,C2,C3
+#endif
 
   ! local parameters
   integer :: i,j,k
@@ -757,7 +891,33 @@
     do j = 1,n2
 !DIR$ IVDEP
 !DIR$ SIMD
+!      B1 = B(1,j)
+!      B2 = B(2,j)
+!      B3 = B(3,j)
+!      B4 = B(4,j)
+!      B5 = B(5,j)
       do i = 1,n1
+#ifdef USE_MCM
+       do iwf = 1,NF
+        C1(iwf,i,j,k) =  A1(iwf,i,1,k) * B(1,j) &
+                   + A1(iwf,i,2,k) * B(2,j) &
+                   + A1(iwf,i,3,k) * B(3,j) &
+                   + A1(iwf,i,4,k) * B(4,j) &
+                   + A1(iwf,i,5,k) * B(5,j)
+
+        C2(iwf,i,j,k) =  A2(iwf,i,1,k) * B(1,j) &
+                   + A2(iwf,i,2,k) * B(2,j) &
+                   + A2(iwf,i,3,k) * B(3,j) &
+                   + A2(iwf,i,4,k) * B(4,j) &
+                   + A2(iwf,i,5,k) * B(5,j)
+
+        C3(iwf,i,j,k) =  A3(iwf,i,1,k) * B(1,j) &
+                   + A3(iwf,i,2,k) * B(2,j) &
+                   + A3(iwf,i,3,k) * B(3,j) &
+                   + A3(iwf,i,4,k) * B(4,j) &
+                   + A3(iwf,i,5,k) * B(5,j)
+       enddo
+#else
         C1(i,j,k) =  A1(i,1,k) * B(1,j) &
                    + A1(i,2,k) * B(2,j) &
                    + A1(i,3,k) * B(3,j) &
@@ -775,6 +935,7 @@
                    + A3(i,3,k) * B(3,j) &
                    + A3(i,4,k) * B(4,j) &
                    + A3(i,5,k) * B(5,j)
+#endif
       enddo
     enddo
   enddo

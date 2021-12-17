@@ -73,6 +73,10 @@
   use specfem_par_innercore
   use specfem_par_outercore
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
@@ -117,6 +121,21 @@
     ! note: we use allocate for sum_terms arrays rather than defining within subroutine compute_forces_**_Dev() itself
     !       as it will crash when using OpenMP and operating systems with small stack sizes
     !       e.g. see http://stackoverflow.com/questions/22649827/illegal-instruction-error-when-running-openmp-in-gfortran-mac
+#ifdef USE_MCM
+    allocate(sum_terms_crust_mantle(NDIM,NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+             sum_terms_inner_core(NDIM,NF,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE), &
+             sum_terms_outer_core(NF,NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE), &
+             stat=ier)
+    if (ier /= 0) stop 'Error allocating sum_terms arrays'
+    sum_terms_crust_mantle(:,:,:,:,:,:) = 0._CUSTOM_REAL
+    sum_terms_inner_core(:,:,:,:,:,:) = 0._CUSTOM_REAL
+    sum_terms_outer_core(:,:,:,:,:) = 0._CUSTOM_REAL
+  else
+    ! dummy
+    allocate(sum_terms_crust_mantle(1,1,1,1,1,1), &
+             sum_terms_inner_core(1,1,1,1,1,1), &
+             sum_terms_outer_core(1,1,1,1,1))
+#else
     allocate(sum_terms_crust_mantle(NDIM,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
              sum_terms_inner_core(NDIM,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE), &
              sum_terms_outer_core(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE), &
@@ -130,6 +149,7 @@
     allocate(sum_terms_crust_mantle(1,1,1,1,1), &
              sum_terms_inner_core(1,1,1,1,1), &
              sum_terms_outer_core(1,1,1,1))
+#endif
   endif
 
   ! inverse table
@@ -658,6 +678,7 @@
   ! note: we want to use the actual arrays displ/veloc/accel which will be used later in the code
   !       but they might have initial values read in, so we need to temporarily store them
 
+#ifndef USE_MCM
   ! stores original values
   allocate(displ0(NDIM,NGLOB),veloc0(NDIM,NGLOB),accel0(NDIM,NGLOB),stat=ier)
   if (ier /= 0) stop 'Error allocating arrays displ0,...'
@@ -781,6 +802,7 @@
   deallocate(displ0,veloc0,accel0)
 
   ! todo: would be interesting for GPU bandwidth as well...
+#endif
 
   end subroutine prepare_bandwidth_test
 

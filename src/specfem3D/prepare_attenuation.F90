@@ -66,6 +66,7 @@
   if (ier /= 0) stop 'Error allocating arrays factor_common_inner_core'
   factor_common_inner_core(:,:,:,:,:) = 0.0_CUSTOM_REAL
 
+#ifndef USE_MCM
   ! checks if attenuation is on and anything to do further
   if (.not. ATTENUATION_VAL ) return
 
@@ -452,6 +453,7 @@
 
   ! frees memory
   deallocate(factor_scale_relaxed_crust_mantle,factor_scale_relaxed_inner_core)
+#endif
 
   ! synchronizes processes
   call synchronize_all()

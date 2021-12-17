@@ -49,6 +49,10 @@ subroutine read_arrays_solver_adios(iregion_code, &
   use adios_helpers_mod
   use manager_adios
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+#endif
+
   implicit none
 
   integer,intent(in) :: iregion_code
@@ -203,6 +207,27 @@ subroutine read_arrays_solver_adios(iregion_code, &
   sel => selections(sel_num)
   call set_selection_boundingbox(sel, start, count)
 
+#ifdef USE_MCM
+  ! In case of SEM3D_1D_PLUS_3D, read in the additional
+  ! 1-D kappa, mu and rho values
+  ! In this case, kappahstore, muhstore and eta_anisostore contain
+  ! the 1-D kappa, mu and rho values
+  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
+                                 trim(region_name) // "rhostore/array", rhostore(1,:))
+  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
+                                 trim(region_name) // "kappavstore/array", kappavstore(1,:))
+  if (iregion_code /= IREGION_OUTER_CORE) then
+    call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
+                                   trim(region_name) // "muvstore/array", muvstore(1,:))
+  endif
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
+                                 trim(region_name) // "eta_anisostore/array", rhostore(2,:))
+  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
+                                 trim(region_name) // "kappahstore/array", kappavstore(2,:))
+    call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
+                                   trim(region_name) // "muhstore/array", muvstore(2,:))
+#else
   call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
                                  trim(region_name) // "rhostore/array", rhostore)
   call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
@@ -211,6 +236,8 @@ subroutine read_arrays_solver_adios(iregion_code, &
     call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
                                    trim(region_name) // "muvstore/array", muvstore)
   endif
+#endif
+
   ! perform actual reading
   call read_adios_perform(myadios_file)
 
@@ -369,7 +396,16 @@ subroutine read_arrays_solver_adios(iregion_code, &
   sel => selections(sel_num)
   call set_selection_boundingbox(sel, start, count)
 
+#ifdef USE_MCM
+  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, trim(region_name) // "rmassz/array", rmassz(1,:))
+  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! In case of SEM3D_1D_PLUS_3D, rmassy contains the mass matrix for the 1-D model
+    call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, trim(region_name) // "rmassy/array", rmassz(2,:))
+  endif
+#else
   call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, trim(region_name) // "rmassz/array", rmassz)
+#endif
+
   ! perform actual reading
   call read_adios_perform(myadios_file)
 

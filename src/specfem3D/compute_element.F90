@@ -67,6 +67,10 @@
   use constants, only: NGLLCUBE
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   ! element id
@@ -81,7 +85,11 @@
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: wgll_cube
 
   ! store anisotropic properties only where needed to save memory
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ,NSPEC),intent(in) :: kappavstore,muvstore
+#else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC),intent(in) :: kappavstore,muvstore
+#endif
 
   ! attenuation
   ! memory variables for attenuation
@@ -97,6 +105,26 @@
   real(kind=CUSTOM_REAL),dimension(6,NGLOB),intent(in) :: gravity_H
 
   ! element info
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
+
+  ! local parameters
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+
+#else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
@@ -114,6 +142,7 @@
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#endif
 
   real(kind=CUSTOM_REAL) :: lambdal,mul,lambdalplus2mul
   real(kind=CUSTOM_REAL) :: kappal
@@ -150,6 +179,25 @@
   ! compute  isotropic  elements
   !
   DO_LOOP_IJK
+#ifdef USE_MCM
+    ! layer with no transverse isotropy, use kappav and muv
+   do iwf = 1,NF
+    kappal = kappavstore(iwf,INDEX_IJK,ispec)
+    mul = muvstore(iwf,INDEX_IJK,ispec)
+
+    lambdalplus2mul = kappal + FOUR_THIRDS * mul
+    lambdal = lambdalplus2mul - 2.0_CUSTOM_REAL*mul
+
+    ! compute stress sigma
+    sigma_xx(iwf,INDEX_IJK) = lambdalplus2mul*duxdxl(iwf,INDEX_IJK) + lambdal*duydyl_plus_duzdzl(iwf,INDEX_IJK)
+    sigma_yy(iwf,INDEX_IJK) = lambdalplus2mul*duydyl(iwf,INDEX_IJK) + lambdal*duxdxl_plus_duzdzl(iwf,INDEX_IJK)
+    sigma_zz(iwf,INDEX_IJK) = lambdalplus2mul*duzdzl(iwf,INDEX_IJK) + lambdal*duxdxl_plus_duydyl(iwf,INDEX_IJK)
+
+    sigma_xy(iwf,INDEX_IJK) = mul*duxdyl_plus_duydxl(iwf,INDEX_IJK)
+    sigma_xz(iwf,INDEX_IJK) = mul*duzdxl_plus_duxdzl(iwf,INDEX_IJK)
+    sigma_yz(iwf,INDEX_IJK) = mul*duzdyl_plus_duydzl(iwf,INDEX_IJK)
+   enddo
+#else
     ! layer with no transverse isotropy, use kappav and muv
     kappal = kappavstore(INDEX_IJK,ispec)
     mul = muvstore(INDEX_IJK,ispec)
@@ -165,6 +213,7 @@
     sigma_xy(INDEX_IJK) = mul*duxdyl_plus_duydxl(INDEX_IJK)
     sigma_xz(INDEX_IJK) = mul*duzdxl_plus_duxdzl(INDEX_IJK)
     sigma_yz(INDEX_IJK) = mul*duzdyl_plus_duydzl(INDEX_IJK)
+#endif
   ENDDO_LOOP_IJK
 
   ! attenuation contribution to stress
@@ -177,9 +226,17 @@
 
   ! define symmetric components of sigma (to be general in case of gravity)
   DO_LOOP_IJK
+#ifdef USE_MCM
+   do iwf = 1,NF
+    sigma_yx(iwf,INDEX_IJK) = sigma_xy(iwf,INDEX_IJK)
+    sigma_zx(iwf,INDEX_IJK) = sigma_xz(iwf,INDEX_IJK)
+    sigma_zy(iwf,INDEX_IJK) = sigma_yz(iwf,INDEX_IJK)
+   enddo
+#else
     sigma_yx(INDEX_IJK) = sigma_xy(INDEX_IJK)
     sigma_zx(INDEX_IJK) = sigma_xz(INDEX_IJK)
     sigma_zy(INDEX_IJK) = sigma_yz(INDEX_IJK)
+#endif
   ENDDO_LOOP_IJK
 
   ! compute non-symmetric terms for gravity
@@ -233,6 +290,10 @@
   use constants, only: NGLLCUBE
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   ! element id
@@ -263,6 +324,25 @@
   real(kind=CUSTOM_REAL),dimension(6,NGLOB),intent(in) :: gravity_H
 
   ! element info
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
+
+  ! local parameters
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
@@ -280,6 +360,7 @@
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#endif
 
   real(kind=CUSTOM_REAL) :: lambdal,mul,lambdalplus2mul
   real(kind=CUSTOM_REAL) :: kappal
@@ -324,6 +405,18 @@
     lambdalplus2mul = kappal + FOUR_THIRDS * mul
     lambdal = lambdalplus2mul - 2.0_CUSTOM_REAL*mul
 
+#ifdef USE_MCM
+   do iwf = 1,NF
+    ! compute stress sigma
+    sigma_xx(iwf,INDEX_IJK) = lambdalplus2mul*duxdxl(iwf,INDEX_IJK) + lambdal*duydyl_plus_duzdzl(iwf,INDEX_IJK)
+    sigma_yy(iwf,INDEX_IJK) = lambdalplus2mul*duydyl(iwf,INDEX_IJK) + lambdal*duxdxl_plus_duzdzl(iwf,INDEX_IJK)
+    sigma_zz(iwf,INDEX_IJK) = lambdalplus2mul*duzdzl(iwf,INDEX_IJK) + lambdal*duxdxl_plus_duydyl(iwf,INDEX_IJK)
+
+    sigma_xy(iwf,INDEX_IJK) = mul*duxdyl_plus_duydxl(iwf,INDEX_IJK)
+    sigma_xz(iwf,INDEX_IJK) = mul*duzdxl_plus_duxdzl(iwf,INDEX_IJK)
+    sigma_yz(iwf,INDEX_IJK) = mul*duzdyl_plus_duydzl(iwf,INDEX_IJK)
+   enddo
+#else
     ! compute stress sigma
     sigma_xx(INDEX_IJK) = lambdalplus2mul*duxdxl(INDEX_IJK) + lambdal*duydyl_plus_duzdzl(INDEX_IJK)
     sigma_yy(INDEX_IJK) = lambdalplus2mul*duydyl(INDEX_IJK) + lambdal*duxdxl_plus_duzdzl(INDEX_IJK)
@@ -332,6 +425,7 @@
     sigma_xy(INDEX_IJK) = mul*duxdyl_plus_duydxl(INDEX_IJK)
     sigma_xz(INDEX_IJK) = mul*duzdxl_plus_duxdzl(INDEX_IJK)
     sigma_yz(INDEX_IJK) = mul*duzdyl_plus_duydzl(INDEX_IJK)
+#endif
   ENDDO_LOOP_IJK
 
   ! attenuation contribution to stress
@@ -344,9 +438,17 @@
 
   ! define symmetric components of sigma (to be general in case of gravity)
   DO_LOOP_IJK
+#ifdef USE_MCM
+   do iwf = 1,NF
+    sigma_yx(iwf,INDEX_IJK) = sigma_xy(iwf,INDEX_IJK)
+    sigma_zx(iwf,INDEX_IJK) = sigma_xz(iwf,INDEX_IJK)
+    sigma_zy(iwf,INDEX_IJK) = sigma_yz(iwf,INDEX_IJK)
+   enddo
+#else
     sigma_yx(INDEX_IJK) = sigma_xy(INDEX_IJK)
     sigma_zx(INDEX_IJK) = sigma_xz(INDEX_IJK)
     sigma_zy(INDEX_IJK) = sigma_yz(INDEX_IJK)
+#endif
   ENDDO_LOOP_IJK
 
   ! compute non-symmetric terms for gravity
@@ -407,6 +509,10 @@
   use constants, only: NGLLCUBE
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   ! element id
@@ -439,6 +545,30 @@
   real(kind=CUSTOM_REAL),dimension(NDIM,NGLOB),intent(in) :: gravity_pre_store
   real(kind=CUSTOM_REAL),dimension(6,NGLOB),intent(in) :: gravity_H
 
+#ifdef USE_MCM
+  ! element info
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
+
+  ! local parameters
+  ! the 21 coefficients for an anisotropic medium in reduced notation
+  real(kind=CUSTOM_REAL) :: c11,c22,c33,c44,c55,c66,c12,c13,c23,c14,c24,c34,c15,c25,c35,c45,c16,c26,c36,c46,c56
+
+  ! local element arrays
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#else
   ! element info
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
@@ -461,6 +591,7 @@
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#endif
 
 #ifdef FORCE_VECTORIZATION
 ! in this vectorized version we have to assume that N_SLS == 3 in order to be able to unroll and thus suppress
@@ -489,6 +620,7 @@
                                            epsilon_trace_over_3,epsilondev_loc)
   endif
 
+#ifndef USE_MCM
   !
   ! compute either transversely isotropic elements
   !
@@ -568,6 +700,7 @@
                                                 sigma_xx,sigma_yy,sigma_zz, &
                                                 sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy, &
                                                 tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3)
+#endif
 
   end subroutine compute_element_tiso
 
@@ -1010,6 +1143,10 @@
   use constants, only: NGLLCUBE
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   ! element id
@@ -1042,6 +1179,30 @@
   real(kind=CUSTOM_REAL),dimension(NDIM,NGLOB),intent(in) :: gravity_pre_store
   real(kind=CUSTOM_REAL),dimension(6,NGLOB),intent(in) :: gravity_H
 
+#ifdef USE_MCM
+  ! element info
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
+
+  ! local parameters
+  ! the 21 coefficients for an anisotropic medium in reduced notation
+  real(kind=CUSTOM_REAL) :: c11,c22,c33,c44,c55,c66,c12,c13,c23,c14,c24,c34,c15,c25,c35,c45,c16,c26,c36,c46,c56
+
+  ! local element arrays
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#else
   ! element info
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
@@ -1064,6 +1225,7 @@
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#endif
 
 #ifdef FORCE_VECTORIZATION
 ! in this vectorized version we have to assume that N_SLS == 3 in order to be able to unroll and thus suppress
@@ -1091,6 +1253,7 @@
                                            epsilon_trace_over_3,epsilondev_loc)
   endif
 
+#ifndef USE_MCM
   !
   ! compute anisotropic elements
   !
@@ -1166,6 +1329,7 @@
                                                 sigma_xx,sigma_yy,sigma_zz, &
                                                 sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy, &
                                                 tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3)
+#endif
 
   end subroutine compute_element_aniso
 
@@ -1205,6 +1369,10 @@
   use constants, only: NGLLCUBE
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   ! element id
@@ -1237,6 +1405,29 @@
   real(kind=CUSTOM_REAL),dimension(NDIM,NGLOB),intent(in) :: gravity_pre_store
   real(kind=CUSTOM_REAL),dimension(6,NGLOB),intent(in) :: gravity_H
 
+#ifdef USE_MCM
+  ! element info
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
+
+  ! local parameters
+  real(kind=CUSTOM_REAL) :: c11,c12,c13,c22,c23,c33,c44,c55,c66
+
+  ! local element arrays
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#else
   ! element info
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
@@ -1258,6 +1449,7 @@
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+#endif
 
 #ifdef FORCE_VECTORIZATION
 ! in this vectorized version we have to assume that N_SLS == 3 in order to be able to unroll and thus suppress
@@ -1285,6 +1477,7 @@
                                            epsilon_trace_over_3,epsilondev_loc)
   endif
 
+#ifndef USE_MCM
   !
   ! compute anisotropic elements
   !
@@ -1374,6 +1567,7 @@
                                                 sigma_xx,sigma_yy,sigma_zz, &
                                                 sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy, &
                                                 tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3)
+#endif
 
   end subroutine compute_element_aniso_ic
 
@@ -1514,8 +1708,24 @@
   use constants, only: NGLLCUBE
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempx1,tempx2,tempx3
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempy1,tempy2,tempy3
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempz1,tempz2,tempz3
+
+  real(kind=CUSTOM_REAL), dimension(9,NGLLX,NGLLY,NGLLZ),intent(in) :: deriv_loc
+
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(out) :: jacobianl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: duxdxl,duydyl,duzdzl
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl, &
+    duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+#else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: tempx1,tempx2,tempx3
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: tempy1,tempy2,tempy3
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: tempz1,tempz2,tempz3
@@ -1526,6 +1736,7 @@
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(out) :: duxdxl,duydyl,duzdzl
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(out) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl, &
     duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+#endif
 
   ! local parameters
   real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl,jacobian
@@ -1559,6 +1770,41 @@
 
     jacobianl(INDEX_IJK) = 1.0_CUSTOM_REAL / jacobian
 
+#ifdef USE_MCM
+   do iwf = 1,NF
+    x1 = tempx1(iwf,INDEX_IJK)
+    x2 = tempx2(iwf,INDEX_IJK)
+    x3 = tempx3(iwf,INDEX_IJK)
+
+    y1 = tempy1(iwf,INDEX_IJK)
+    y2 = tempy2(iwf,INDEX_IJK)
+    y3 = tempy3(iwf,INDEX_IJK)
+
+    z1 = tempz1(iwf,INDEX_IJK)
+    z2 = tempz2(iwf,INDEX_IJK)
+    z3 = tempz3(iwf,INDEX_IJK)
+
+    duxdxl(iwf,INDEX_IJK) = xixl*x1 + etaxl*x2 + gammaxl*x3
+    duxdyl                = xiyl*x1 + etayl*x2 + gammayl*x3
+    duxdzl                = xizl*x1 + etazl*x2 + gammazl*x3
+
+    duydxl                = xixl*y1 + etaxl*y2 + gammaxl*y3
+    duydyl(iwf,INDEX_IJK) = xiyl*y1 + etayl*y2 + gammayl*y3
+    duydzl                = xizl*y1 + etazl*y2 + gammazl*y3
+
+    duzdxl                = xixl*z1 + etaxl*z2 + gammaxl*z3
+    duzdyl                = xiyl*z1 + etayl*z2 + gammayl*z3
+    duzdzl(iwf,INDEX_IJK) = xizl*z1 + etazl*z2 + gammazl*z3
+
+    ! precompute some sums to save CPU time
+    duxdxl_plus_duydyl(iwf,INDEX_IJK) = duxdxl(iwf,INDEX_IJK) + duydyl(iwf,INDEX_IJK)
+    duxdxl_plus_duzdzl(iwf,INDEX_IJK) = duxdxl(iwf,INDEX_IJK) + duzdzl(iwf,INDEX_IJK)
+    duydyl_plus_duzdzl(iwf,INDEX_IJK) = duydyl(iwf,INDEX_IJK) + duzdzl(iwf,INDEX_IJK)
+    duxdyl_plus_duydxl(iwf,INDEX_IJK) = duxdyl            + duydxl
+    duzdxl_plus_duxdzl(iwf,INDEX_IJK) = duzdxl            + duxdzl
+    duzdyl_plus_duydzl(iwf,INDEX_IJK) = duzdyl            + duydzl
+   enddo
+#else
     x1 = tempx1(INDEX_IJK)
     x2 = tempx2(INDEX_IJK)
     x3 = tempx3(INDEX_IJK)
@@ -1590,6 +1836,7 @@
     duxdyl_plus_duydxl(INDEX_IJK) = duxdyl            + duydxl
     duzdxl_plus_duxdzl(INDEX_IJK) = duzdxl            + duxdzl
     duzdyl_plus_duydzl(INDEX_IJK) = duzdyl            + duydzl
+#endif
   ENDDO_LOOP_IJK
 
   end subroutine compute_element_precompute_factors
@@ -1707,17 +1954,30 @@
   use constants, only: NGLLCUBE
 #endif
 
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#endif
+
   implicit none
 
   real(kind=CUSTOM_REAL), dimension(9,NGLLX,NGLLY,NGLLZ),intent(in) :: deriv_loc
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: jacobianl
 
+#ifdef USE_MCM
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempx1,tempx2,tempx3
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempy1,tempy2,tempy3
+  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempz1,tempz2,tempz3
+#else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xx,sigma_yy,sigma_zz
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(out) :: tempx1,tempx2,tempx3
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(out) :: tempy1,tempy2,tempy3
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(out) :: tempz1,tempz2,tempz3
+#endif
 
   ! local parameters
   real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
@@ -1747,6 +2007,42 @@
     ! common factor
     fac = jacobianl(INDEX_IJK)
 
+#ifdef USE_MCM
+   do iwf = 1,NF
+    sxx = sigma_xx(iwf,INDEX_IJK)
+    syy = sigma_yy(iwf,INDEX_IJK)
+    szz = sigma_zz(iwf,INDEX_IJK)
+    sxy = sigma_xy(iwf,INDEX_IJK)
+    sxz = sigma_xz(iwf,INDEX_IJK)
+    syz = sigma_yz(iwf,INDEX_IJK)
+    syx = sigma_yx(iwf,INDEX_IJK)
+    szx = sigma_zx(iwf,INDEX_IJK)
+    szy = sigma_zy(iwf,INDEX_IJK)
+
+    ! form dot product with test vector, non-symmetric form
+
+    ! this goes to accel_x
+    tempx1(iwf,INDEX_IJK) = fac * (sxx*xixl + syx*xiyl + szx*xizl)
+    ! this goes to accel_y
+    tempy1(iwf,INDEX_IJK) = fac * (sxy*xixl + syy*xiyl + szy*xizl)
+    ! this goes to accel_z
+    tempz1(iwf,INDEX_IJK) = fac * (sxz*xixl + syz*xiyl + szz*xizl)
+
+    ! this goes to accel_x
+    tempx2(iwf,INDEX_IJK) = fac * (sxx*etaxl + syx*etayl + szx*etazl)
+    ! this goes to accel_y
+    tempy2(iwf,INDEX_IJK) = fac * (sxy*etaxl + syy*etayl + szy*etazl)
+    ! this goes to accel_z
+    tempz2(iwf,INDEX_IJK) = fac * (sxz*etaxl + syz*etayl + szz*etazl)
+
+    ! this goes to accel_x
+    tempx3(iwf,INDEX_IJK) = fac * (sxx*gammaxl + syx*gammayl + szx*gammazl)
+    ! this goes to accel_y
+    tempy3(iwf,INDEX_IJK) = fac * (sxy*gammaxl + syy*gammayl + szy*gammazl)
+    ! this goes to accel_z
+    tempz3(iwf,INDEX_IJK) = fac * (sxz*gammaxl + syz*gammayl + szz*gammazl)
+   enddo
+#else
     sxx = sigma_xx(INDEX_IJK)
     syy = sigma_yy(INDEX_IJK)
     szz = sigma_zz(INDEX_IJK)
@@ -1779,6 +2075,7 @@
     tempy3(INDEX_IJK) = fac * (sxy*gammaxl + syy*gammayl + szy*gammazl)
     ! this goes to accel_z
     tempz3(INDEX_IJK) = fac * (sxz*gammaxl + syz*gammayl + szz*gammazl)
+#endif
   ENDDO_LOOP_IJK
 
   end subroutine compute_element_dot_product_stress

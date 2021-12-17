@@ -59,6 +59,12 @@
     mu0store,Gc_prime_store,Gs_prime_store, &
     rho_vp,rho_vs
 
+#ifdef USE_MCM
+  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+
+  use regions_mesh_par2, only: kappav1Dstore,muv1Dstore,rho1Dstore
+#endif
+
   implicit none
 
   integer :: iregion_code,ispec,nspec,idoubling
@@ -164,6 +170,17 @@
                                         RTOPDDOUBLEPRIME,R80,R120,R220,R400,R670,R771, &
                                         RMOHO,RMIDDLE_CRUST)
 
+#ifdef USE_MCM
+        ! Store 1-D rho  in variable eta_aniso in case we wish to simulate the 1-D wavefield 
+        ! in parallel with the 3-D wavefield
+        if (SEM3D_1D_PLUS_3D) then
+          ! define elastic parameters in the 1-D model
+          rho1Dstore(i,j,k,ispec) = real(rho, kind=CUSTOM_REAL)
+          kappav1Dstore(i,j,k,ispec) = real(rho*(vpv*vpv - 4.d0/3.d0*vsv*vsv), kind=CUSTOM_REAL)
+          muv1Dstore(i,j,k,ispec) = real(rho*vsv*vsv, kind=CUSTOM_REAL)
+        endif
+#endif
+
         ! stores isotropic shear modulus from reference 1D model
         ! calculates isotropic value
         if (iregion_code == IREGION_OUTER_CORE) then
@@ -229,6 +246,7 @@
         muvstore(i,j,k,ispec) = real(rho*vsv*vsv, kind=CUSTOM_REAL)
         muhstore(i,j,k,ispec) = real(rho*vsh*vsh, kind=CUSTOM_REAL)
         eta_anisostore(i,j,k,ispec) = real(eta_aniso, kind=CUSTOM_REAL)
+
 
         if (ABSORBING_CONDITIONS) then
           if (iregion_code == IREGION_OUTER_CORE) then

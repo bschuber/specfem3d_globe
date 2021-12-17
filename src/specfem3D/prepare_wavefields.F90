@@ -44,6 +44,11 @@
   use specfem_par_outercore
   use specfem_par_noise
   use specfem_par_movie
+
+#ifdef USE_MCM
+  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
+#endif
+
   implicit none
 
   ! local parameters
@@ -68,6 +73,22 @@
   !             the previous arrays have been initialized/mapped to memory.
 
   ! allocates arrays
+#ifdef USE_MCM
+  allocate(displ_crust_mantle(NDIM,NF,NGLOB_CRUST_MANTLE), &
+           veloc_crust_mantle(NDIM,NF,NGLOB_CRUST_MANTLE), &
+           accel_crust_mantle(NDIM,NF,NGLOB_CRUST_MANTLE),stat=ier)
+  if (ier /= 0) stop 'Error allocating displ,veloc,accel in crust_mantle'
+
+  allocate(displ_outer_core(NF,NGLOB_OUTER_CORE), &
+           veloc_outer_core(NF,NGLOB_OUTER_CORE), &
+           accel_outer_core(NF,NGLOB_OUTER_CORE),stat=ier)
+  if (ier /= 0) stop 'Error allocating displ,veloc,accel in outer_core'
+
+  allocate(displ_inner_core(NDIM,NF,NGLOB_INNER_CORE), &
+           veloc_inner_core(NDIM,NF,NGLOB_INNER_CORE), &
+           accel_inner_core(NDIM,NF,NGLOB_INNER_CORE),stat=ier)
+  if (ier /= 0) stop 'Error allocating displ,veloc,accel in inner_core'
+#else
   allocate(displ_crust_mantle(NDIM,NGLOB_CRUST_MANTLE), &
            veloc_crust_mantle(NDIM,NGLOB_CRUST_MANTLE), &
            accel_crust_mantle(NDIM,NGLOB_CRUST_MANTLE),stat=ier)
@@ -82,6 +103,7 @@
            veloc_inner_core(NDIM,NGLOB_INNER_CORE), &
            accel_inner_core(NDIM,NGLOB_INNER_CORE),stat=ier)
   if (ier /= 0) stop 'Error allocating displ,veloc,accel in inner_core'
+#endif
 
   ! for strain/attenuation
   allocate(epsilondev_xx_crust_mantle(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE_STR_OR_ATT), &
@@ -479,6 +501,7 @@
   use specfem_par_outercore
   use specfem_par_noise
   use specfem_par_movie
+
   implicit none
 
   ! local parameters
@@ -538,9 +561,15 @@
       DO_LOOP_IJK
         iglob = ibool_crust_mantle(INDEX_IJK,ispec)
         ! initialize arrays to zero
+#ifdef USE_MCM
+        displ_crust_mantle(:,:,iglob) = init_value
+        veloc_crust_mantle(:,:,iglob) = 0._CUSTOM_REAL
+        accel_crust_mantle(:,:,iglob) = 0._CUSTOM_REAL
+#else
         displ_crust_mantle(:,iglob) = init_value
         veloc_crust_mantle(:,iglob) = 0._CUSTOM_REAL
         accel_crust_mantle(:,iglob) = 0._CUSTOM_REAL
+#endif
       ENDDO_LOOP_IJK
       ! if doing benchmark runs to measure scaling of the code,
       ! set the initial field to 1 to make sure gradual underflow trapping does not slow down the code
@@ -584,9 +613,15 @@
       DO_LOOP_IJK
         iglob = ibool_outer_core(INDEX_IJK,ispec)
         ! initialize arrays to zero
+#ifdef USE_MCM
+        displ_outer_core(:,iglob) = init_value
+        veloc_outer_core(:,iglob) = 0._CUSTOM_REAL
+        accel_outer_core(:,iglob) = 0._CUSTOM_REAL
+#else
         displ_outer_core(iglob) = init_value
         veloc_outer_core(iglob) = 0._CUSTOM_REAL
         accel_outer_core(iglob) = 0._CUSTOM_REAL
+#endif
       ENDDO_LOOP_IJK
       ! if doing benchmark runs to measure scaling of the code,
       ! set the initial field to 1 to make sure gradual underflow trapping does not slow down the code
@@ -630,9 +665,15 @@
       DO_LOOP_IJK
         iglob = ibool_inner_core(INDEX_IJK,ispec)
         ! initialize arrays to zero
+#ifdef USE_MCM
+        displ_inner_core(:,:,iglob) = init_value
+        veloc_inner_core(:,:,iglob) = 0._CUSTOM_REAL
+        accel_inner_core(:,:,iglob) = 0._CUSTOM_REAL
+#else
         displ_inner_core(:,iglob) = init_value
         veloc_inner_core(:,iglob) = 0._CUSTOM_REAL
         accel_inner_core(:,iglob) = 0._CUSTOM_REAL
+#endif
       ENDDO_LOOP_IJK
       ! if doing benchmark runs to measure scaling of the code,
       ! set the initial field to 1 to make sure gradual underflow trapping does not slow down the code
@@ -707,9 +748,22 @@
   !       and thus memory might be mapped closer to main thread than later on the additional OpenMP threads
 
   ! initialize arrays to zero
-  displ_crust_mantle(:,:) = init_value
-  veloc_crust_mantle(:,:) = 0._CUSTOM_REAL
-  accel_crust_mantle(:,:) = 0._CUSTOM_REAL
+#ifdef USE_MCM
+  displ_crust_mantle(:,:,:) = init_value
+  veloc_crust_mantle(:,:,:) = 0._CUSTOM_REAL
+  accel_crust_mantle(:,:,:) = 0._CUSTOM_REAL
+
+  displ_outer_core(:,:) = init_value
+  veloc_outer_core(:,:) = 0._CUSTOM_REAL
+  accel_outer_core(:,:) = 0._CUSTOM_REAL
+
+  displ_inner_core(:,:,:) = init_value
+  veloc_inner_core(:,:,:) = 0._CUSTOM_REAL
+  accel_inner_core(:,:,:) = 0._CUSTOM_REAL
+#else
+  displ_crust_mantle(:,:,:) = init_value
+  veloc_crust_mantle(:,:,:) = 0._CUSTOM_REAL
+  accel_crust_mantle(:,:,:) = 0._CUSTOM_REAL
 
   displ_outer_core(:) = init_value
   veloc_outer_core(:) = 0._CUSTOM_REAL
@@ -719,7 +773,9 @@
   veloc_inner_core(:,:) = 0._CUSTOM_REAL
   accel_inner_core(:,:) = 0._CUSTOM_REAL
 #endif
+#endif
 
+#ifndef USE_MCM
   ! if doing benchmark runs to measure scaling of the code,
   ! set the initial field to 1 to make sure gradual underflow trapping does not slow down the code
   if (DO_BENCHMARK_RUN_ONLY .and. SET_INITIAL_FIELD_TO_1_IN_BENCH) then
@@ -735,6 +791,7 @@
     veloc_inner_core(:,:) = 1._CUSTOM_REAL
     accel_inner_core(:,:) = 1._CUSTOM_REAL
   endif
+#endif
 
   ! initialize to be on the save side for adjoint runs SIMULATION_TYPE == 2
   ! crust/mantle

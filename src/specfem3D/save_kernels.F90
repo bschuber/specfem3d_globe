@@ -182,6 +182,7 @@
   ! check if anything to do
   if (.not. ATTENUATION_VAL) return
 
+#ifndef USE_MCM
   ! only muvstore is used further and needs to be restored
 
   ! crust/mantle
@@ -437,6 +438,7 @@
     ! note: we won't need to restores factor_common here.
     !       it is only needed for time-stepping of the attenuation memory variables.
   endif ! SAVE_KERNELS_IC
+#endif
 
   end subroutine restore_relaxed_moduli
 
@@ -476,6 +478,7 @@
   ! check if anything to do
   if (.not. ATTENUATION_VAL) return
 
+#ifndef USE_MCM
   ! crust/mantle
   do ispec = 1,NSPEC_CRUST_MANTLE
     ! isotropic and tiso elements
@@ -750,6 +753,7 @@
       ENDDO_LOOP_IJK
     enddo
   endif
+#endif
 
   end subroutine restore_unshifted_reference_moduli
 
@@ -837,6 +841,7 @@
   ! checks if anything to do
   if (.not. ANISOTROPIC_KL) return
 
+#ifndef USE_MCM
   ! scaling factors: note that this scaling has been introduced by Qinya Liu (2006)
   !                  with the intent to dimensionalize kernel values to [ s km^(-3) ]
   !
@@ -1537,6 +1542,7 @@
                Kc_kl_crust_mantle,Mc_kl_crust_mantle,Bc_kl_crust_mantle, &
                Hc_kl_crust_mantle,Ec_kl_crust_mantle,Dc_kl_crust_mantle)
   endif
+#endif
 
   end subroutine save_kernels_crust_mantle_ani
 
@@ -1571,6 +1577,7 @@
   ! checks if anything to do
   if (ANISOTROPIC_KL) return
 
+#ifndef USE_MCM
   ! scaling factors: note that this scaling has been introduced by Qinya Liu (2006)
   !                  with the intent to dimensionalize kernel values to [ s km^(-3) ]
   !
@@ -1678,6 +1685,7 @@
   ! cleans up temporary kernel arrays
   deallocate(bulk_c_kl_crust_mantle,bulk_beta_kl_crust_mantle)
   deallocate(mu_kl_crust_mantle,kappa_kl_crust_mantle,rhonotprime_kl_crust_mantle)
+#endif
 
   end subroutine save_kernels_crust_mantle_iso
 
@@ -1710,6 +1718,7 @@
   ! saftey check
   if (.not. SAVE_KERNELS_OC) return
 
+#ifndef USE_MCM
   scale_kl = scale_t * scale_displ_inv * 1.d9
 
   ! outer_core
@@ -1744,6 +1753,7 @@
     close(IOUT)
 
   endif
+#endif
 
   end subroutine save_kernels_outer_core
 
@@ -1777,6 +1787,7 @@
   ! safety check
   if (.not. SAVE_KERNELS_IC) return
 
+#ifndef USE_MCM
   ! scaling to units
   scale_kl = scale_t * scale_displ_inv * 1.d9
 
@@ -1817,6 +1828,7 @@
     write(IOUT) beta_kl_inner_core
     close(IOUT)
   endif
+#endif
 
   end subroutine save_kernels_inner_core
 

@@ -323,6 +323,7 @@
   temp_store(:,:,:,:) = 0._CUSTOM_REAL
 
   ! safety check
+#ifndef USE_MCM
   if (ANISOTROPIC_3D_MANTLE_VAL) &
     call exit_mpi(myrank,'ANISOTROPIC_3D_MANTLE not supported yet for shifted model file output')
 
@@ -418,11 +419,18 @@
     endif
 
   else
+#endif
     ! isotropic model
     ! vp
+#ifdef USE_MCM
+    temp_store(:,:,:,:) = sqrt((kappavstore_crust_mantle(1,:,:,:,:) &
+                          + FOUR_THIRDS * muv_shifted(:,:,:,:))/rhostore_crust_mantle(1,:,:,:,:)) &
+                          * scaleval1
+#else
     temp_store(:,:,:,:) = sqrt((kappavstore_crust_mantle(:,:,:,:) &
                           + FOUR_THIRDS * muv_shifted(:,:,:,:))/rhostore_crust_mantle(:,:,:,:)) &
                           * scaleval1
+#endif
 
     filename = prname(1:len_trim(prname))//'vp_shifted.bin'
     open(unit=IOUT,file=trim(filename),status='unknown',form='unformatted',action='write',iostat=ier)
@@ -432,7 +440,11 @@
     call print_gll_min_max_all(NSPEC_CRUST_MANTLE,temp_store,"shifted vp")
 
     ! vs
+#ifdef USE_MCM
+    temp_store(:,:,:,:) = sqrt( muv_shifted(:,:,:,:)/rhostore_crust_mantle(1,:,:,:,:) )*scaleval1
+#else
     temp_store(:,:,:,:) = sqrt( muv_shifted(:,:,:,:)/rhostore_crust_mantle(:,:,:,:) )*scaleval1
+#endif
 
     filename = prname(1:len_trim(prname))//'vs_shifted.bin'
     open(unit=IOUT,file=trim(filename),status='unknown',form='unformatted',action='write',iostat=ier)
@@ -450,7 +462,9 @@
       call flush_IMAIN()
     endif
 
+#ifndef USE_MCM
   endif ! TRANSVERSE_ISOTROPY
+#endif
 
   ! frees temporary array
   deallocate(temp_store,muv_shifted,muh_shifted)
