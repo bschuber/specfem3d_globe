@@ -107,7 +107,7 @@ then
     # SuperMUC-NG
     if [ $num_nodes -le 16 ]
     then
-	    if [ 1 -eq "$(echo "${duration} < 0.5" | bc)" ]
+	if [ 1 -eq $(awk 'BEGIN{ print "'$duration'"<"0.5" }') ]
         then
             class='test'
         else
@@ -226,8 +226,7 @@ then
     echo ''                                                                         >> $JOBFILE
     echo '. /etc/profile '                                                          >> $JOBFILE 
     echo '. /etc/profile.d/modules.sh'                                              >> $JOBFILE
-    echo '. ${CONDA_PREFIX_1}/etc/profile.d/conda.sh \\'                            >> $JOBFILE
-    echo '  || . ${CONDA_PREFIX}/etc/profile.d/conda.sh'                            >> $JOBFILE
+    echo '. ${CONDA_PREFIX_1}/etc/profile.d/conda.sh || . ${CONDA_PREFIX}/etc/profile.d/conda.sh' >> $JOBFILE
     echo 'source ~/.bashrc'                                                         >> $JOBFILE
     echo ''                                                                         >> $JOBFILE     
     echo ''                                                                         >> $JOBFILE
