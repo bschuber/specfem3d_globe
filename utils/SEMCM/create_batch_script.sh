@@ -58,7 +58,7 @@ echo ''
   fi
 
 # convert duration to something slurm can use
-secs=$( printf "%.0f" $( echo "$duration*3600" | bc ))
+secs=$( printf "%.0f" $( awk -v duration="${duration}" 'BEGIN{secs=duration*3600; print secs;}' ))
 jobtime=$( printf '%02d:%02d:%02d\n' $((secs/3600)) $((secs%3600/60)) $((secs%60)) )
 
 # Check if we need to run ACTA-Py at the end of the job
