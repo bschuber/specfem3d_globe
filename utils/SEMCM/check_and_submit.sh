@@ -81,6 +81,9 @@ then
     do_ACTA=$( grep 'export DO_ACTA' $jobfile | sed -s 's/.*=//' )
     ACTA_INPUT_EX=$ACTA_HOME/$STD_IDIR/run_ACTA-Py.in.default
     ACTA_INPUT=$STD_IDIR/run_ACTA-Py.in
+    ACTA_window_df=$ACTA_HOME/$STD_IDIR/window_selection_config.ini.default
+    ACTA_window=$ACTA_HOME/$STD_IDIR/window_selection_config.ini
+
 
 elif [ x$job_type == x-i ]
 then
@@ -351,23 +354,31 @@ fi
 unset edit_cmd
 if [ x$do_ACTA == xy ]
 then
+    if [ ! -s "$ACTA_window" ]
+    then
+        cp $ACTA_window_df $ACTA_window
+        echo ''
+        echo "*** Copied $ACTA_window_df to $ACTA_window! ***"
+        echo ''
+    fi
     #$SEM_HOME/utils/SEMCM/setup_ACTA-Py.sh
-  if ! test -s $ACTA_INPUT
-  then
-      cp $ACTA_INPUT_EX $ACTA_INPUT
+    if [ ! -s "$ACTA_INPUT" ]
+    then
+        cp $ACTA_INPUT_EX $ACTA_INPUT
 
-      echo ""
-      echo "*** Copied $ACTA_INPUT_EX to $ACTA_INPUT! ***"
-      echo ""
-      echo "*** Please edit the new local input file $ACTA_INPUT! ***"
-      echo ""
-      edit_cmd=`ask_user_NUM-CHAR " Please enter the editor command to use! " vi`
-  else
-      echo ""
-      echo " Local input file $ACTA_INPUT already exists!"
-      edit_cmd=`ask_user_NUM-CHAR " Do you want to edit it? (specify editor to use; leave empty for 'no') "`
-      echo $edit_cmd
-  fi
+        echo ""
+        echo "*** Copied $ACTA_INPUT_EX to $ACTA_INPUT! ***"
+        echo ""
+        echo "*** Please edit the new local input file $ACTA_INPUT! ***"
+        echo ""
+        edit_cmd=`ask_user_NUM-CHAR " Please enter the editor command to use! " vi`
+    else
+        echo ""
+        echo " Local input file $ACTA_INPUT already exists!"
+	edit_cmd=$( ask_user_NUM-CHAR " Do you want to edit it? \
+	                              (specify editor to use; leave empty for 'no') ")
+        echo $edit_cmd
+    fi
 
 
   #echo "*** Please edit the file $ACTA_INPUT!     ***"
@@ -648,7 +659,7 @@ case $job_type in
           for CF in "${CMT_NAMES[@]}"
           do 
 	      CMT_stat=$( grep -A7 "$CF" "$CATALOG" | grep "^status" | sed -s "s/status.*= //" ) 
-	      if [ ! -d "$CMT_stat" ]
+	      if [ ! -d "${CMT_stat% *}" ]
 	      then 
 		  echo "  Catalog entry for ${CF} has no status that indicates its run directory"
 		  echo "  Do not let this happen, run again "

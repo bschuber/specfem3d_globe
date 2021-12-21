@@ -551,14 +551,17 @@ then
     fi
 fi
 
-# now check the ACTA input file again
-DEFAULT='vi'
-echo ''
-echo "*** Please check the ACTA-Py input file \"${ACTA_input}\" directly!     ***"
-edit_cmd=`ask_user_NUM-CHAR " *** Please enter the editor command to use! " vi`
-$edit_cmd "${ACTA_input}"
-echo ''
-sleep 1
+if [ "$DO_ACTA" = "y" ]
+then
+    # now check the ACTA input file again
+    DEFAULT='vi'
+    echo ''
+    echo "*** Please check the ACTA-Py input file \"${ACTA_input}\" directly!     ***"
+    edit_cmd=`ask_user_NUM-CHAR " *** Please enter the editor command to use! " vi`
+    $edit_cmd "${ACTA_input}"
+    echo ''
+    sleep 1
+fi
 
 # update catalog status of CMT files
 if [ "$USE_CATALOG" = "true" ]

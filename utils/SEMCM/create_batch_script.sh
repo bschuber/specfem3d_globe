@@ -283,7 +283,7 @@ echo 'if [ x$DO_ACTA == xy ] '                                                  
 echo 'then'                                                                         >> $JOBFILE
 echo "    source "${SEMCM_UTILS}/shell_scripts/py37.sh impi""                       >> $JOBFILE
 echo "    PYTHONPATH="${ACTA_HOME}:${PYTHONPATH}""                                  >> $JOBFILE
-echo "    source "${ACTA_JF_LOCAL}" \$NPROC"                                        >> $JOBFILE
+echo "    source "${ACTA_JF_LOCAL}" \$NPROC \"\" \"${JOBFILE}\""                    >> $JOBFILE
 echo "    source "${SEMCM_UTILS}/shell_scripts/py37_quit.sh""                       >> $JOBFILE
 echo 'fi'                                                                           >> $JOBFILE
 
