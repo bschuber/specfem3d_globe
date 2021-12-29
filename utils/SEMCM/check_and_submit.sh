@@ -183,11 +183,21 @@ then
      fi
 
      LOCAL_PATH_LINK="${SEM_LOCAL_PATH}/${jobname}"
-     echo " Files for the mesher saved at: LOCAL_PATH_LINK= $LOCAL_PATH_LINK "
+     
+     # if subrun and only solver, try to reuse the mesh from main run directory 
+     if [ "$SUB_RUN" == "true" ] && [ "$job" == "solver" ]
+     then 
+         cp -P "../${LOCAL_PATH}" "${cur_dir}" 
+     else
 
-     mkdir -p "$LOCAL_PATH_LINK"
-     rm -f "$LOCAL_PATH"
-     ln -s "$LOCAL_PATH_LINK" "$LOCAL_PATH"
+	 # this is the usual way to create the mesh directory   
+         mkdir -p "$LOCAL_PATH_LINK"
+         rm -f "$LOCAL_PATH"
+         ln -s "$LOCAL_PATH_LINK" "$LOCAL_PATH"
+     fi
+     
+     echo " Files for the mesher saved at: LOCAL_PATH_LINK= $LOCAL_PATH_LINK "
+     echo ''
 fi
 
 MODEL=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh MODEL )

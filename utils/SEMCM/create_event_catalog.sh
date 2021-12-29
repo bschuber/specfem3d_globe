@@ -112,6 +112,7 @@ then
     echo "MODEL = \"${model}\""                                   >> "$CMT_FILE"              
 fi
 echo "CMT_SRC = \"$( pwd -P ${dir} )\""                           >> "$CMT_FILE"
+echo "STATION_SRC = "                                             >> "$CMT_FILE"
 echo ""                                                           >> "$CMT_FILE"
 
 for f in ${files[@]}

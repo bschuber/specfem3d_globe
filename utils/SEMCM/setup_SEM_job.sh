@@ -277,6 +277,13 @@ then
    exit
 fi
 
+# if using a subrun, it might be easier to save and reuse the mesh under DATABASES_MPI
+if [ "$SUB_RUN" == "true" ] && [ "$job_type" == "solver" ]  
+then 
+    echo ""
+fi
+
+	
 TEXT=" Please specify the job_type              (--inter-active/-i/--batch-job/-b) "
 job_type=`ask_user_NUM-CHAR "$TEXT" $job_type `
 
@@ -285,6 +292,7 @@ then
    echo "   *** Not a valid input for job_type! ***"
    exit
 fi
+
 
 TEXT=" Please specify, which version of MPI should be used            (IBM/INTEL) "
 export MPI_VERSION=`ask_user_NUM-CHAR "$TEXT" $MPI_VERSION `
@@ -333,7 +341,7 @@ NCMT=1
 
 NUMBER_SIM_RUNS=$( "${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh" NUMBER_OF_SIMULTANEOUS_RUNS )
 echo ''
-echo " NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
+echo " *** NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
 
 # for 3D1D runs check that NUMBER_SIM_RUNS is mod 2 = 0
 #if [ "$RUN_3D1D" = "true" ] && [ ! $(( $NUMBER_SIM_RUNS % 2 )) == 0 ]  
@@ -342,9 +350,9 @@ echo " NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
 #    echo ''
 #    exit
 #elif [ "$RUN_3D1D" = "true" ]
-if [ "$RUN_3D1D" = "true" ]
+if [ "$SUB_RUN" = "true" ]
 then 
-    echo " 3D1D_RUN, NUMBER OF CMT LIMITED TO NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS}*n " 
+    echo " SUB_RUN, NUMBER OF CMTs LIMITED TO NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS}*n " 
     echo ''
 fi
 
@@ -408,7 +416,7 @@ then
    
        if [ "$RUN_3D1D" = "true" ]
        then
-           echo " NOTE: Actual number of solver runs is doubled in 3D1D RUNS! "
+           echo " NOTE: 3D1D RUNS active, solver runs might take about 80% more time! "
            run_type="3D1D"            
        else
            if [ "$USE_MCM" = "true" ] && 
@@ -474,7 +482,26 @@ then
 
 fi
 
-$SEM_HOME/utils/SEMCM/get_STATIONS.sh "$dir"
+
+# STATIONS file
+if [ "$USE_CATALOG" == "true" ]
+then
+    TEXT="  Do you want to use the catalog ${CATALOG_NAME} to retrieve STATIONS?  "
+    get_stat_catalog=$( ask_user_LOGICAL "$TEXT" true )
+    echo ''
+else 
+    get_stat_catalog=false	
+fi
+
+# now get the correct STATIONS file
+if [ "$get_stat_catalog" = "true" ]
+then
+    $SEM_HOME/utils/SEMCM/get_STATIONS_from_catalog.sh "$dir" "$CATALOG_NAME"
+else    
+    $SEM_HOME/utils/SEMCM/get_STATIONS.sh "$dir"
+fi
+
+
 
 # get CMT filenames to array
 declare -a CMT_NAMES
