@@ -63,13 +63,16 @@ def main(argv):
    
     # defaults
     manual=False
+    directory=False
+    number=False
     list_usage=["update_catalog_status","update_catalog_submitted","update_catalog_finished",
                 "update_catalog_ACTA_run", "print_catalog_meta",
-                "get_CMTSOLUTIONS_2_submit", "get_CMTSOLUTIONS_finished"]
+                "get_CMTSOLUTIONS_2_submit","get_CMTSOLUTIONS", "get_CMTSOLUTIONS_finished"]
 
     # define input flags
     try:
-        opts, args = getopt.gnu_getopt(argv, "hf:u:n:s:vmc:", [ "help", "file=", "usage=", "number=", "status=", "verbose","manual", "cmts=" ])
+        opts, args = getopt.gnu_getopt(argv, "hf:u:n:s:vmc:", 
+                [ "help", "file=", "usage=", "number=", "status=", "directory=", "verbose","manual", "cmts=" ])
     except getopt.GetoptError:
            sys.exit(2)
 
@@ -88,6 +91,8 @@ def main(argv):
         elif opt in ("-c","--cmts"):
             #cmts = json.loads(arg)
             cmts = [x.strip() for x in arg.split(",")]
+        elif opt in ("-d", "--directory"):
+            directory = os.path.abspath(str(arg))
         elif opt in ("-v", "--verbose"):
             verbose = True
         elif opt in ("-m", "--manual"): # change ONLY A SINGLE catalog entry
@@ -101,7 +106,7 @@ def main(argv):
     now_utc = datetime.utcnow().replace(tzinfo=timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
 
     # load config file to dictionary
-    #if catalog.is_file(): ### pathlib
+    #if catalog.is_file(): ### use with pathlib, not compatible with every python version
     if os.path.isfile(catalog):  
        config.read(catalog)
     else:
@@ -111,10 +116,13 @@ def main(argv):
     #config_dic = {s:dict(config.items(s)) for s in config.sections()}
     config_dic = dict(config)
 
-
     # here define specific task of this script 
     if usage == "get_CMTSOLUTIONS_2_submit": # get CMTSOLUTIONS relevant according to status 
-      
+     
+        if not number:
+            sys.exit(" No number of CMTSOLUTIONS given, please specify how many you want to take, \
+                    with the flag -n/--number ")
+
         if status == "None": 
             search_stat = ["3D1D"]
         elif status == "1D":
@@ -128,11 +136,22 @@ def main(argv):
         out_str  = convert_py_list_2_bash_array(cmt_list)
 
     elif usage  == "get_CMTSOLUTIONS_finished": # get all CMTSOLUTIONS that are finished
-        cmt_list = get_next_CMTSOLUTIONS_catalog(config_dic, number, "finished", status)
+        number = len(config_dic) if not number else number
+        cmt_list = get_next_CMTSOLUTIONS(config_dic, number, "finished", status, directory)
         out_str  = convert_py_list_2_bash_array(cmt_list)
-   
+
+    elif usage  == "get_CMTSOLUTIONS_submitted": # get all CMTSOLUTIONS that are finished
+        number = len(config_dic) if not number else number
+        cmt_list = get_next_CMTSOLUTIONS(config_dic, number, "submitted", status, directory)
+        out_str  = convert_py_list_2_bash_array(cmt_list)
+    
+    elif usage == "get_CMTSOLUTIONS_status": # get all CMTSOLUTIONS with a given status 
+        number = len(config_dic) if not number else number
+        cmt_list = get_CMTSOLUTIONS(config_dic, number, "status", status, directory)
+        out_str  = convert_py_list_2_bash_array(cmt_list)
+
     elif usage == "update_catalog_status": # update catalog with correct job status
-         field = "status"
+        field = "status"
 
     elif usage == "update_catalog_submitted": # update catalog with correct submission status
         field = "submitted"
@@ -217,6 +236,55 @@ def get_next_CMTSOLUTIONS_catalog(dic, number, field, status):
            sys.exit("No files found that are \"%s\", \"%s\"" % (field,status)) 
 
     return found_CMTs 
+#-----------------------------------------------------------------------------
+def get_CMTSOLUTIONS(dic, number, field, status, directory=False):
+
+    # get the next "number" CMTSOLUTIONS from catalog
+    get_CMT=0
+    i=0    
+    found_CMTs = []
+
+    # if directory is given, presort catalog dictionary 
+    if directory: 
+        filt_dic = {cmt_id:info for cmt_id,info in dic.items() if str(info.get("status")).split(' ')[0]==directory}
+        if len(filt_dic)==0:
+            sys.exit(" No CMTSOLUTIONS available in catalog with directory %s", directory)
+        else:   
+            dic = filt_dic
+
+    # get all CMT keys
+    CMTS = [s for s in dic.keys() if "CMTSOLUTION" in s]
+    
+    while get_CMT < number:
+
+        found = dic[CMTS[i]][field]
+        check_stat = dic[CMTS[i]]["status"].split(' ')
+        
+        if len(check_stat)==2:
+            check_dir = check_stat[0]
+            check_stat = check_stat[1]
+        elif len(check_stat)==1:
+            check_dir = check_stat[0] if os.path.isdir(check_stat[0]) else False
+            check_stat = '' if os.path.isdir(check_stat[0]) else check_stat[0]
+        else:
+            sys.exit("You should have 1 or 2 words in this catalog field, something is wrong with your catalog!")
+  
+   
+        if field=="status"  and check_stat==status:
+            found_CMTs.append(CMTS[i])
+            get_CMT+=1
+
+
+        if i == len(CMTS)-1:
+            break
+
+        i+=1
+
+
+    if not found_CMTs:
+           sys.exit("No files found that are \"%s\", \"%s\"" % (field,status)) 
+
+    return found_CMTs
 
 #-----------------------------------------------------------------------------
 def update_catalog(config, cmts, field, status):
