@@ -45,10 +45,6 @@
   use specfem_par_noise
   use specfem_par_movie
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
-#endif
-
   implicit none
 
   ! local parameters
@@ -74,19 +70,19 @@
 
   ! allocates arrays
 #ifdef USE_MCM
-  allocate(displ_crust_mantle(NDIM,NF,NGLOB_CRUST_MANTLE), &
-           veloc_crust_mantle(NDIM,NF,NGLOB_CRUST_MANTLE), &
-           accel_crust_mantle(NDIM,NF,NGLOB_CRUST_MANTLE),stat=ier)
+  allocate(displ_crust_mantle(NDIM,SEM3D_NF,NGLOB_CRUST_MANTLE), &
+           veloc_crust_mantle(NDIM,SEM3D_NF,NGLOB_CRUST_MANTLE), &
+           accel_crust_mantle(NDIM,SEM3D_NF,NGLOB_CRUST_MANTLE),stat=ier)
   if (ier /= 0) stop 'Error allocating displ,veloc,accel in crust_mantle'
 
-  allocate(displ_outer_core(NF,NGLOB_OUTER_CORE), &
-           veloc_outer_core(NF,NGLOB_OUTER_CORE), &
-           accel_outer_core(NF,NGLOB_OUTER_CORE),stat=ier)
+  allocate(displ_outer_core(SEM3D_NF,NGLOB_OUTER_CORE), &
+           veloc_outer_core(SEM3D_NF,NGLOB_OUTER_CORE), &
+           accel_outer_core(SEM3D_NF,NGLOB_OUTER_CORE),stat=ier)
   if (ier /= 0) stop 'Error allocating displ,veloc,accel in outer_core'
 
-  allocate(displ_inner_core(NDIM,NF,NGLOB_INNER_CORE), &
-           veloc_inner_core(NDIM,NF,NGLOB_INNER_CORE), &
-           accel_inner_core(NDIM,NF,NGLOB_INNER_CORE),stat=ier)
+  allocate(displ_inner_core(NDIM,SEM3D_NF,NGLOB_INNER_CORE), &
+           veloc_inner_core(NDIM,SEM3D_NF,NGLOB_INNER_CORE), &
+           accel_inner_core(NDIM,SEM3D_NF,NGLOB_INNER_CORE),stat=ier)
   if (ier /= 0) stop 'Error allocating displ,veloc,accel in inner_core'
 #else
   allocate(displ_crust_mantle(NDIM,NGLOB_CRUST_MANTLE), &

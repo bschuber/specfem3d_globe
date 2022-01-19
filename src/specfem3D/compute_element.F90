@@ -63,12 +63,12 @@
 
   use specfem_par, only: COMPUTE_AND_STORE_STRAIN
 
-#ifdef FORCE_VECTORIZATION
-  use constants, only: NGLLCUBE
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#ifdef FORCE_VECTORIZATION
+  use constants, only: NGLLCUBE
 #endif
 
   implicit none
@@ -86,7 +86,9 @@
 
   ! store anisotropic properties only where needed to save memory
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ,NSPEC),intent(in) :: kappavstore,muvstore
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC),intent(in) :: kappavstore,muvstore
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC),intent(in) :: kappavstore,muvstore
 #endif
@@ -106,10 +108,10 @@
 
   ! element info
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
 
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
@@ -117,12 +119,12 @@
   ! local parameters
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
 
 #else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
@@ -181,7 +183,7 @@
   DO_LOOP_IJK
 #ifdef USE_MCM
     ! layer with no transverse isotropy, use kappav and muv
-   do iwf = 1,NF
+   do iwf = 1,SEM3D_NF
     kappal = kappavstore(iwf,INDEX_IJK,ispec)
     mul = muvstore(iwf,INDEX_IJK,ispec)
 
@@ -227,7 +229,7 @@
   ! define symmetric components of sigma (to be general in case of gravity)
   DO_LOOP_IJK
 #ifdef USE_MCM
-   do iwf = 1,NF
+   do iwf = 1,SEM3D_NF
     sigma_yx(iwf,INDEX_IJK) = sigma_xy(iwf,INDEX_IJK)
     sigma_zx(iwf,INDEX_IJK) = sigma_xz(iwf,INDEX_IJK)
     sigma_zy(iwf,INDEX_IJK) = sigma_yz(iwf,INDEX_IJK)
@@ -286,12 +288,12 @@
 
   use specfem_par, only: COMPUTE_AND_STORE_STRAIN
 
-#ifdef FORCE_VECTORIZATION
-  use constants, only: NGLLCUBE
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#ifdef FORCE_VECTORIZATION
+  use constants, only: NGLLCUBE
 #endif
 
   implicit none
@@ -325,10 +327,10 @@
 
   ! element info
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
 
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
@@ -336,12 +338,14 @@
   ! local parameters
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
@@ -406,7 +410,7 @@
     lambdal = lambdalplus2mul - 2.0_CUSTOM_REAL*mul
 
 #ifdef USE_MCM
-   do iwf = 1,NF
+   do iwf = 1,SEM3D_NF
     ! compute stress sigma
     sigma_xx(iwf,INDEX_IJK) = lambdalplus2mul*duxdxl(iwf,INDEX_IJK) + lambdal*duydyl_plus_duzdzl(iwf,INDEX_IJK)
     sigma_yy(iwf,INDEX_IJK) = lambdalplus2mul*duydyl(iwf,INDEX_IJK) + lambdal*duxdxl_plus_duzdzl(iwf,INDEX_IJK)
@@ -439,7 +443,7 @@
   ! define symmetric components of sigma (to be general in case of gravity)
   DO_LOOP_IJK
 #ifdef USE_MCM
-   do iwf = 1,NF
+   do iwf = 1,SEM3D_NF
     sigma_yx(iwf,INDEX_IJK) = sigma_xy(iwf,INDEX_IJK)
     sigma_zx(iwf,INDEX_IJK) = sigma_xz(iwf,INDEX_IJK)
     sigma_zy(iwf,INDEX_IJK) = sigma_yz(iwf,INDEX_IJK)
@@ -505,12 +509,12 @@
 
   use specfem_par, only: COMPUTE_AND_STORE_STRAIN
 
-#ifdef FORCE_VECTORIZATION
-  use constants, only: NGLLCUBE
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#ifdef FORCE_VECTORIZATION
+  use constants, only: NGLLCUBE
 #endif
 
   implicit none
@@ -547,10 +551,10 @@
 
 #ifdef USE_MCM
   ! element info
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
 
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
@@ -562,12 +566,16 @@
   ! local element arrays
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+
 #else
   ! element info
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
@@ -1139,12 +1147,12 @@
 
   use specfem_par, only: COMPUTE_AND_STORE_STRAIN
 
-#ifdef FORCE_VECTORIZATION
-  use constants, only: NGLLCUBE
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#ifdef FORCE_VECTORIZATION
+  use constants, only: NGLLCUBE
 #endif
 
   implicit none
@@ -1181,10 +1189,10 @@
 
 #ifdef USE_MCM
   ! element info
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
 
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
@@ -1196,12 +1204,16 @@
   ! local element arrays
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+
 #else
   ! element info
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
@@ -1365,12 +1377,12 @@
 
   use specfem_par, only: COMPUTE_AND_STORE_STRAIN
 
-#ifdef FORCE_VECTORIZATION
-  use constants, only: NGLLCUBE
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#ifdef FORCE_VECTORIZATION
+  use constants, only: NGLLCUBE
 #endif
 
   implicit none
@@ -1407,10 +1419,10 @@
 
 #ifdef USE_MCM
   ! element info
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(inout) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: dummyx_loc,dummyy_loc,dummyz_loc
 
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ),intent(inout) :: rho_s_H
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5),intent(inout) :: epsilondev_loc
@@ -1421,12 +1433,16 @@
   ! local element arrays
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl, duydyl, duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+
 #else
   ! element info
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(inout) :: &
@@ -1704,27 +1720,31 @@
 
   use constants, only: CUSTOM_REAL,NGLLX,NGLLY,NGLLZ
 
-#ifdef FORCE_VECTORIZATION
-  use constants, only: NGLLCUBE
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#ifdef FORCE_VECTORIZATION
+  use constants, only: NGLLCUBE
 #endif
 
   implicit none
 
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempx1,tempx2,tempx3
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempy1,tempy2,tempy3
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempz1,tempz2,tempz3
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempx1,tempx2,tempx3
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempy1,tempy2,tempy3
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: tempz1,tempz2,tempz3
 
   real(kind=CUSTOM_REAL), dimension(9,NGLLX,NGLLY,NGLLZ),intent(in) :: deriv_loc
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(out) :: jacobianl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: duxdxl,duydyl,duzdzl
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl, &
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(out) :: duxdxl,duydyl,duzdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(out) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl, &
     duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+
 #else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: tempx1,tempx2,tempx3
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: tempy1,tempy2,tempy3
@@ -1771,7 +1791,7 @@
     jacobianl(INDEX_IJK) = 1.0_CUSTOM_REAL / jacobian
 
 #ifdef USE_MCM
-   do iwf = 1,NF
+   do iwf = 1,SEM3D_NF
     x1 = tempx1(iwf,INDEX_IJK)
     x2 = tempx2(iwf,INDEX_IJK)
     x3 = tempx3(iwf,INDEX_IJK)
@@ -1950,12 +1970,12 @@
 
   use constants, only: CUSTOM_REAL,NGLLX,NGLLY,NGLLZ
 
-#ifdef FORCE_VECTORIZATION
-  use constants, only: NGLLCUBE
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+#ifdef FORCE_VECTORIZATION
+  use constants, only: NGLLCUBE
 #endif
 
   implicit none
@@ -1964,12 +1984,16 @@
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: jacobianl
 
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xx,sigma_yy,sigma_zz
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xx,sigma_yy,sigma_zz
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempx1,tempx2,tempx3
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempy1,tempy2,tempy3
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempz1,tempz2,tempz3
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempx1,tempx2,tempx3
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempy1,tempy2,tempy3
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ),intent(out) :: tempz1,tempz2,tempz3
+
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+
 #else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xx,sigma_yy,sigma_zz
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: sigma_xy,sigma_xz,sigma_yz,sigma_yx,sigma_zx,sigma_zy
@@ -2008,7 +2032,7 @@
     fac = jacobianl(INDEX_IJK)
 
 #ifdef USE_MCM
-   do iwf = 1,NF
+   do iwf = 1,SEM3D_NF
     sxx = sigma_xx(iwf,INDEX_IJK)
     syy = sigma_yy(iwf,INDEX_IJK)
     szz = sigma_zz(iwf,INDEX_IJK)

@@ -30,10 +30,6 @@
   use specfem_par
   use specfem_par_crustmantle, only: accel_crust_mantle,ibool_crust_mantle
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
   ! local parameters
@@ -45,6 +41,11 @@
   double precision, dimension(NSOURCES) :: stf_pre_compute
 
   double precision, external :: get_stf_viscoelastic
+
+#ifdef USE_MCM
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+#endif
 
   ! checks if anything to do for noise simulation
   if (NOISE_TOMOGRAPHY /= 0) return
@@ -90,7 +91,7 @@
             do i = 1,NGLLX
               iglob = ibool_crust_mantle(i,j,k,ispec)
 #ifdef USE_MCM
-             do iwf = 1,NF
+             do iwf = 1,SEM3D_NF
 !$OMP ATOMIC
               accel_crust_mantle(1,iwf,iglob) = accel_crust_mantle(1,iwf,iglob) + sourcearrays(1,i,j,k,isource)*stf_used
 !$OMP ATOMIC

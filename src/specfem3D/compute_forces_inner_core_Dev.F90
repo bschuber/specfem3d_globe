@@ -72,16 +72,16 @@
 
   use specfem_par, only: wgllwgll_xy_3D,wgllwgll_xz_3D,wgllwgll_yz_3D
 
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
+#endif
+
 #ifdef FORCE_VECTORIZATION
   use specfem_par_innercore, only: &
     ibool_inv_tbl => ibool_inv_tbl_inner_core, &
     ibool_inv_st => ibool_inv_st_inner_core, &
     num_globs => num_globs_inner_core, &
     phase_iglob => phase_iglob_inner_core
-#endif
-
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
 #endif
 
   implicit none
@@ -93,8 +93,10 @@
 
   ! displacement and acceleration
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB) :: displ_inner_core
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB) :: accel_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB) :: displ_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB) :: accel_inner_core
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB) :: displ_inner_core
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB) :: accel_inner_core
@@ -120,7 +122,7 @@
 
   ! work array with contributions
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE),intent(out) :: sum_terms
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE),intent(out) :: sum_terms
 #else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE),intent(out) :: sum_terms
 #endif
@@ -131,13 +133,13 @@
   ! local parameters
   ! Deville
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: &
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: &
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: &
     newtempx1,newtempx2,newtempx3,newtempy1,newtempy2,newtempy3,newtempz1,newtempz2,newtempz3
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: dummyx_loc,dummyy_loc,dummyz_loc
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: dummyx_loc,dummyy_loc,dummyz_loc
 #else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: &
     tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
@@ -230,7 +232,7 @@
           iglob = ibool(i,j,k,ispec)
 
 #ifdef USE_MCM
-          do iwf = 1,NF
+          do iwf = 1,SEM3D_NF
           dummyx_loc(iwf,i,j,k) = displ_inner_core(1,iwf,iglob)
           dummyy_loc(iwf,i,j,k) = displ_inner_core(2,iwf,iglob)
           dummyz_loc(iwf,i,j,k) = displ_inner_core(3,iwf,iglob)
@@ -305,7 +307,7 @@
       fac2 = wgllwgll_xz_3D(INDEX_IJK)
       fac3 = wgllwgll_xy_3D(INDEX_IJK)
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       sum_terms(1,iwf,INDEX_IJK,ispec) = - (fac1*newtempx1(iwf,INDEX_IJK) + fac2*newtempx2(iwf,INDEX_IJK) + fac3*newtempx3(iwf,INDEX_IJK))
       sum_terms(2,iwf,INDEX_IJK,ispec) = - (fac1*newtempy1(iwf,INDEX_IJK) + fac2*newtempy2(iwf,INDEX_IJK) + fac3*newtempy3(iwf,INDEX_IJK))
       sum_terms(3,iwf,INDEX_IJK,ispec) = - (fac1*newtempz1(iwf,INDEX_IJK) + fac2*newtempz2(iwf,INDEX_IJK) + fac3*newtempz3(iwf,INDEX_IJK))
@@ -426,7 +428,7 @@
     DO_LOOP_IJK
       iglob = ibool(INDEX_IJK,ispec)
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
 #ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
 !$OMP ATOMIC
 #endif
@@ -500,17 +502,15 @@
   use my_libxsmm, only: libxsmm_smm_5_25_5
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
   integer,intent(in) :: n1,n3
 #ifdef USE_MCM
   real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(NF,5,n3),intent(in) :: B1,B2,B3
-  real(kind=CUSTOM_REAL),dimension(NF,n1,n3),intent(out) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,5,n3),intent(in) :: B1,B2,B3
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n3),intent(out) :: C1,C2,C3
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
   real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B1,B2,B3
@@ -536,7 +536,7 @@
 !dir$ SIMD
     do i = 1,n1
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       C1(iwf,i,j) =  A(i,1) * B1(iwf,1,j) &
                + A(i,2) * B1(iwf,2,j) &
                + A(i,3) * B1(iwf,3,j) &
@@ -600,17 +600,15 @@
   use my_libxsmm, only: libxsmm_smm_25_5_5
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
   integer,intent(in) :: n1,n3
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(NF,n1,5),intent(in) :: A1,A2,A3
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,5),intent(in) :: A1,A2,A3
   real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(NF,n1,n3),intent(out) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n3),intent(out) :: C1,C2,C3
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A1,A2,A3
   real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
@@ -636,7 +634,7 @@
 !dir$ SIMD
     do i = 1,n1
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       C1(iwf,i,j) =  A1(iwf,i,1) * B(1,j) &
                + A1(iwf,i,2) * B(2,j) &
                + A1(iwf,i,3) * B(3,j) &
@@ -702,17 +700,15 @@
   use my_libxsmm, only: libxsmm_smm_5_5_5
 #endif
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
   integer,intent(in) :: n1,n2,n3
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(NF,n1,5,n3),intent(in) :: A1,A2,A3
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,5,n3),intent(in) :: A1,A2,A3
   real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(NF,n1,n2,n3),intent(out) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n2,n3),intent(out) :: C1,C2,C3
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL),dimension(n1,5,n3),intent(in) :: A1,A2,A3
   real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
@@ -760,7 +756,7 @@
 !dir$ SIMD
       do i = 1,n1
 #ifdef USE_MCM
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         C1(iwf,i,j,k) =  A1(iwf,i,1,k) * B(1,j) &
                    + A1(iwf,i,2,k) * B(2,j) &
                    + A1(iwf,i,3,k) * B(3,j) &

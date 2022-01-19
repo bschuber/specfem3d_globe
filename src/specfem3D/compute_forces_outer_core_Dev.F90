@@ -62,16 +62,16 @@
 
   use specfem_par, only: wgllwgll_xy_3D,wgllwgll_xz_3D,wgllwgll_yz_3D
 
+#ifdef USE_MCM
+  use constants, only: SEM3D_NF
+#endif
+
 #ifdef FORCE_VECTORIZATION
   use specfem_par_outercore, only: &
     ibool_inv_tbl => ibool_inv_tbl_outer_core, &
     ibool_inv_st => ibool_inv_st_outer_core, &
     num_globs => num_globs_outer_core, &
     phase_iglob => phase_iglob_outer_core
-#endif
-
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
 #endif
 
   implicit none
@@ -88,13 +88,16 @@
 
 #ifdef USE_MCM
   ! displacement and acceleration
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB),intent(in) :: displfluid
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB),intent(inout) :: accelfluid
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB),intent(in) :: displfluid
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB),intent(inout) :: accelfluid
 
   ! divergence of displacement
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE_3DMOVIE),intent(out) :: div_displfluid
 
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE),intent(out) :: sum_terms
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE),intent(out) :: sum_terms
+
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 
 #else
   ! displacement and acceleration
@@ -125,13 +128,13 @@
   real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
 
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: dpotentialdxl,dpotentialdyl,dpotentialdzl
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: dpotentialdxl,dpotentialdyl,dpotentialdzl
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
 
   ! Deville
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: chi_elem
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: temp1,temp2,temp3
-  real(kind=CUSTOM_REAL), dimension(NF,NGLLX,NGLLY,NGLLZ) :: newtemp1,newtemp2,newtemp3
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: chi_elem
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: temp1,temp2,temp3
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: newtemp1,newtemp2,newtemp3
 #else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: dpotentialdxl,dpotentialdyl,dpotentialdzl
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
@@ -224,7 +227,7 @@
           iglob = ibool(i,j,k,ispec)
           ! gets "displacement"
 #ifdef USE_MCM
-         do iwf = 1,NF
+         do iwf = 1,SEM3D_NF
           chi_elem(iwf,i,j,k) = displfluid(iwf,iglob)
          enddo
 #else
@@ -286,7 +289,7 @@
                                              + xizl*(etaxl*gammayl-etayl*gammaxl))
 
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       dpotentialdxl(iwf,INDEX_IJK) = xixl*temp1(iwf,INDEX_IJK) + etaxl*temp2(iwf,INDEX_IJK) + gammaxl*temp3(iwf,INDEX_IJK)
       dpotentialdyl(iwf,INDEX_IJK) = xiyl*temp1(iwf,INDEX_IJK) + etayl*temp2(iwf,INDEX_IJK) + gammayl*temp3(iwf,INDEX_IJK)
       dpotentialdzl(iwf,INDEX_IJK) = xizl*temp1(iwf,INDEX_IJK) + etazl*temp2(iwf,INDEX_IJK) + gammazl*temp3(iwf,INDEX_IJK)
@@ -403,7 +406,7 @@
 
         ! grad(rho)/rho in Cartesian components
 #ifdef USE_MCM
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         dpotentialdxl(iwf,INDEX_IJK) = dpotentialdxl(iwf,INDEX_IJK) + chi_elem(iwf,INDEX_IJK) * vec_x
         dpotentialdyl(iwf,INDEX_IJK) = dpotentialdyl(iwf,INDEX_IJK) + chi_elem(iwf,INDEX_IJK) * vec_y
         dpotentialdzl(iwf,INDEX_IJK) = dpotentialdzl(iwf,INDEX_IJK) + chi_elem(iwf,INDEX_IJK) * vec_z
@@ -429,7 +432,7 @@
       gammazl = deriv(9,INDEX_IJK,ispec)
 
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       temp1(iwf,INDEX_IJK) = jacobianl(INDEX_IJK) * &
                          (xixl*dpotentialdxl(iwf,INDEX_IJK) + xiyl*dpotentialdyl(iwf,INDEX_IJK) + xizl*dpotentialdzl(iwf,INDEX_IJK))
       temp2(iwf,INDEX_IJK) = jacobianl(INDEX_IJK) * &
@@ -484,7 +487,7 @@
     ! sum contributions from each element to the global mesh and add gravity term
     DO_LOOP_IJK
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       sum_terms(iwf,INDEX_IJK,ispec) = - ( wgllwgll_yz_3D(INDEX_IJK)*newtemp1(iwf,INDEX_IJK) &
                                          + wgllwgll_xz_3D(INDEX_IJK)*newtemp2(iwf,INDEX_IJK) &
                                          + wgllwgll_xy_3D(INDEX_IJK)*newtemp3(iwf,INDEX_IJK))
@@ -556,7 +559,7 @@
       iglob = ibool(INDEX_IJK,ispec)
 !$OMP ATOMIC
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       accelfluid(iwf,iglob) = accelfluid(iwf,iglob) + sum_terms(iwf,INDEX_IJK,ispec)
      enddo
 #else
@@ -647,17 +650,22 @@
   use my_libxsmm, only: libxsmm_smm_5_25_5,libxsmm_smm_25_5_5
 #endif
 
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 
   implicit none
 
   integer,intent(in) :: n1,n3
   real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(NF,5,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(NF,n1,n3),intent(out) :: C
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,5,n3),intent(in) :: B
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n3),intent(out) :: C
 
   ! local parameters
   integer :: i,j
+
+#ifdef USE_MCM
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+#endif
 
 ! note: on CPUs like Haswell or Sandy Bridge, the following will slow down computations
 !       however, on Intel Phi (KNC) it is still helpful
@@ -678,7 +686,7 @@
   ! matrix-matrix multiplication
   do j = 1,n3
     do i = 1,n1
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       C(iwf,i,j) =  A(i,1) * B(iwf,1,j) &
               + A(i,2) * B(iwf,2,j) &
               + A(i,3) * B(iwf,3,j) &
@@ -702,17 +710,22 @@
   use my_libxsmm, only: libxsmm_smm_5_25_5,libxsmm_smm_25_5_5
 #endif
 
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 
   implicit none
 
   integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(NF,n1,5),intent(in) :: A
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,5),intent(in) :: A
   real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(NF,n1,n3),intent(out) :: C
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n3),intent(out) :: C
 
   ! local parameters
   integer :: i,j
+
+#ifdef USE_MCM
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+#endif
 
 ! note: on CPUs like Haswell or Sandy Bridge, the following will slow down computations
 !       however, on Intel Phi (KNC) it is still helpful
@@ -733,7 +746,7 @@
   ! matrix-matrix multiplication
   do j = 1,n3
     do i = 1,n1
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       C(iwf,i,j) =  A(iwf,i,1) * B(1,j) &
               + A(iwf,i,2) * B(2,j) &
               + A(iwf,i,3) * B(3,j) &
@@ -860,16 +873,16 @@
 #endif
 
 #ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 #endif
 
   implicit none
 
   integer,intent(in) :: n1,n2,n3
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(NF,n1,5,n3),intent(in) :: A
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,5,n3),intent(in) :: A
   real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(NF,n1,n2,n3),intent(out) :: C
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n2,n3),intent(out) :: C
 #else
   real(kind=CUSTOM_REAL),dimension(n1,5,n3),intent(in) :: A
   real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
@@ -878,6 +891,11 @@
 
   ! local parameters
   integer :: i,j,k
+
+#ifdef USE_MCM
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+#endif
 
 #if defined(XSMM_FORCE_EVEN_IF_SLOWER) || ( defined(XSMM) && defined(__MIC__) )
   ! matrix-matrix multiplication C = alpha A * B + beta C
@@ -902,7 +920,7 @@
       ! for efficiency it is better to leave this loop on k inside, it leads to slightly faster code
       do k = 1,n3
 #ifdef USE_MCM
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         C(iwf,i,j,k) =  A(iwf,i,1,k) * B(1,j) &
                   + A(iwf,i,2,k) * B(2,j) &
                   + A(iwf,i,3,k) * B(3,j) &

@@ -73,10 +73,6 @@
   use specfem_par_innercore
   use specfem_par_outercore
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
-#endif
-
   implicit none
 
   ! local parameters
@@ -122,9 +118,9 @@
     !       as it will crash when using OpenMP and operating systems with small stack sizes
     !       e.g. see http://stackoverflow.com/questions/22649827/illegal-instruction-error-when-running-openmp-in-gfortran-mac
 #ifdef USE_MCM
-    allocate(sum_terms_crust_mantle(NDIM,NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
-             sum_terms_inner_core(NDIM,NF,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE), &
-             sum_terms_outer_core(NF,NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE), &
+    allocate(sum_terms_crust_mantle(NDIM,SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+             sum_terms_inner_core(NDIM,SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE), &
+             sum_terms_outer_core(SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE), &
              stat=ier)
     if (ier /= 0) stop 'Error allocating sum_terms arrays'
     sum_terms_crust_mantle(:,:,:,:,:,:) = 0._CUSTOM_REAL

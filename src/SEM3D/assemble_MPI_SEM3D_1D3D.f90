@@ -37,9 +37,7 @@
 
 ! blocking send/receive
 
-  use constants, only: CUSTOM_REAL,itag
-
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: CUSTOM_REAL,itag, SEM3D_NF
 
   implicit none
 
@@ -47,7 +45,7 @@
   integer, intent(in) :: nglob
 
   ! array to assemble
-  real(kind=CUSTOM_REAL), dimension(NF,nglob), intent(inout) :: array_val
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,nglob), intent(inout) :: array_val
 
   integer, intent(in) :: num_interfaces,max_nibool_interfaces
   integer, dimension(num_interfaces), intent(in) :: nibool_interfaces,my_neighbors
@@ -61,16 +59,16 @@
 
   integer :: ipoin,iinterface,ier
 
-  integer k
+  integer k,iwf
 
 ! here we have to assemble all the contributions between partitions using MPI
 
   ! assemble only if more than one partition
   if (NPROC > 1) then
 
-    allocate(buffer_send_scalar(NF*max_nibool_interfaces,num_interfaces),stat=ier)
+    allocate(buffer_send_scalar(SEM3D_NF*max_nibool_interfaces,num_interfaces),stat=ier)
     if (ier /= 0 ) stop 'Error allocating array buffer_send_scalar'
-    allocate(buffer_recv_scalar(NF*max_nibool_interfaces,num_interfaces),stat=ier)
+    allocate(buffer_recv_scalar(SEM3D_NF*max_nibool_interfaces,num_interfaces),stat=ier)
     if (ier /= 0 ) stop 'Error allocating array buffer_recv_scalar'
     allocate(request_send_scalar(num_interfaces),stat=ier)
     if (ier /= 0 ) stop 'Error allocating array request_send_scalar'
@@ -81,7 +79,7 @@
     do iinterface = 1, num_interfaces
       k = 0
       do ipoin = 1, nibool_interfaces(iinterface)
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         k = k + 1
         !buffer_send_scalar(ipoin,iinterface) = array_val(ibool_interfaces(ipoin,iinterface)) ! original
         buffer_send_scalar(k,iinterface) = array_val(iwf,ibool_interfaces(ipoin,iinterface))
@@ -92,14 +90,14 @@
     ! send messages
     do iinterface = 1, num_interfaces
       ! non-blocking synchronous send request
-      call isend_cr(buffer_send_scalar(1:NF*nibool_interfaces(iinterface),iinterface), &
-                    NF*nibool_interfaces(iinterface), &
+      call isend_cr(buffer_send_scalar(1:SEM3D_NF*nibool_interfaces(iinterface),iinterface), &
+                    SEM3D_NF*nibool_interfaces(iinterface), &
                     my_neighbors(iinterface), &
                     itag,request_send_scalar(iinterface) )
 
       ! receive request
-      call irecv_cr(buffer_recv_scalar(1:NF*nibool_interfaces(iinterface),iinterface), &
-                    NF*nibool_interfaces(iinterface), &
+      call irecv_cr(buffer_recv_scalar(1:SEM3D_NF*nibool_interfaces(iinterface),iinterface), &
+                    SEM3D_NF*nibool_interfaces(iinterface), &
                     my_neighbors(iinterface), &
                     itag,request_recv_scalar(iinterface) )
     enddo
@@ -113,7 +111,7 @@
     do iinterface = 1, num_interfaces
       k = 0
       do ipoin = 1, nibool_interfaces(iinterface)
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         k = k + 1
         !array_val(ibool_interfaces(ipoin,iinterface)) = &
         !     array_val(ibool_interfaces(ipoin,iinterface)) + buffer_recv_scalar(ipoin,iinterface) ! original
@@ -156,7 +154,7 @@
 
   use constants, only: CUSTOM_REAL,itag
 
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 
   implicit none
 
@@ -165,9 +163,9 @@
   integer, intent(in) :: num_interfaces,max_nibool_interfaces
 
   ! array to send
-  real(kind=CUSTOM_REAL), dimension(NF,nglob) :: array_val
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,nglob) :: array_val
 
-  real(kind=CUSTOM_REAL), dimension(NF*max_nibool_interfaces,num_interfaces) :: buffer_send_scalar,buffer_recv_scalar
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF*max_nibool_interfaces,num_interfaces) :: buffer_send_scalar,buffer_recv_scalar
 
   integer, dimension(num_interfaces),intent(in) :: nibool_interfaces,my_neighbors
   integer, dimension(max_nibool_interfaces,num_interfaces),intent(in) :: ibool_interfaces
@@ -178,6 +176,8 @@
 
   integer k
 
+  integer iwf
+
 ! sends only if more than one partition
   if (NPROC > 1) then
 
@@ -185,7 +185,7 @@
     do iinterface = 1, num_interfaces
       k = 0
       do ipoin = 1, nibool_interfaces(iinterface)
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         k = k + 1
         buffer_send_scalar(k,iinterface) = array_val(iwf,ibool_interfaces(ipoin,iinterface))
        enddo
@@ -195,14 +195,14 @@
     ! send messages
     do iinterface = 1, num_interfaces
       ! non-blocking synchronous send request
-      call isend_cr(buffer_send_scalar(1:NF*nibool_interfaces(iinterface),iinterface), &
-                    NF*nibool_interfaces(iinterface), &
+      call isend_cr(buffer_send_scalar(1:SEM3D_NF*nibool_interfaces(iinterface),iinterface), &
+                    SEM3D_NF*nibool_interfaces(iinterface), &
                     my_neighbors(iinterface), &
                     itag,request_send_scalar(iinterface))
 
       ! receive request
-      call irecv_cr(buffer_recv_scalar(1:NF*nibool_interfaces(iinterface),iinterface), &
-                    NF*nibool_interfaces(iinterface), &
+      call irecv_cr(buffer_recv_scalar(1:SEM3D_NF*nibool_interfaces(iinterface),iinterface), &
+                    SEM3D_NF*nibool_interfaces(iinterface), &
                     my_neighbors(iinterface), &
                     itag,request_recv_scalar(iinterface))
     enddo
@@ -227,7 +227,7 @@
 
   use constants, only: myrank,CUSTOM_REAL,itag,DO_ORDERED_ASSEMBLY
 
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 
   implicit none
 
@@ -235,9 +235,9 @@
   integer,intent(in) :: nglob
   integer,intent(in) :: num_interfaces,max_nibool_interfaces
 ! array to assemble
-  real(kind=CUSTOM_REAL), dimension(NF,nglob) :: array_val
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,nglob) :: array_val
 
-  real(kind=CUSTOM_REAL), dimension(NF*max_nibool_interfaces,num_interfaces) :: buffer_recv_scalar
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF*max_nibool_interfaces,num_interfaces) :: buffer_recv_scalar
 
   integer, dimension(num_interfaces),intent(in) :: nibool_interfaces
   integer, dimension(max_nibool_interfaces,num_interfaces),intent(in) :: ibool_interfaces
@@ -249,10 +249,12 @@
   integer :: ipoin,iinterface
   integer :: iglob
   ! ordered assembly
-  real(kind=CUSTOM_REAL), dimension(NF*max_nibool_interfaces,num_interfaces) :: mybuffer
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF*max_nibool_interfaces,num_interfaces) :: mybuffer
   logical :: need_add_my_contrib
 
   integer k
+  
+  integer iwf
 
 ! assemble only if more than one partition
   if (NPROC > 1) then
@@ -267,7 +269,7 @@
         k = 0
         do ipoin = 1, nibool_interfaces(iinterface)
          iglob = ibool_interfaces(ipoin,iinterface)
-         do iwf = 1,NF
+         do iwf = 1,SEM3D_NF
           k = k + 1
           mybuffer(k,iinterface) = array_val(iwf,iglob)
           array_val(iwf,iglob) = 0._CUSTOM_REAL
@@ -295,7 +297,7 @@
         k = 0
         do ipoin = 1, nibool_interfaces(iinterface)
          iglob = ibool_interfaces(ipoin,iinterface)
-         do iwf = 1,NF
+         do iwf = 1,SEM3D_NF
           k = k + 1
           array_val(iwf,iglob) = array_val(iwf,iglob) + buffer_recv_scalar(k,iinterface)
          enddo
@@ -309,7 +311,7 @@
         k = 0
         do ipoin = 1, nibool_interfaces(iinterface)
          iglob = ibool_interfaces(ipoin,iinterface)
-         do iwf = 1,NF
+         do iwf = 1,SEM3D_NF
           k = k + 1
           array_val(iwf,iglob) = array_val(iwf,iglob) + buffer_recv_scalar(k,iinterface)
          enddo
@@ -334,7 +336,7 @@
       k = 0
       do my_ipoin = 1, nibool_interfaces(my_iinterface)
         iglob = ibool_interfaces(my_ipoin,my_iinterface)
-        do iwf = 1,NF
+        do iwf = 1,SEM3D_NF
          k = k + 1
          array_val(iwf,iglob) = array_val(iwf,iglob) + mybuffer(k,my_iinterface)
         enddo
@@ -357,7 +359,7 @@
 
   use constants, only: CUSTOM_REAL,NDIM,itag
 
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 
   implicit none
 
@@ -365,7 +367,7 @@
   integer,intent(in) :: NGLOB_AB
 
 ! array to assemble
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_AB) :: array_val
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_AB) :: array_val
 
   integer,intent(in) :: num_interfaces,max_nibool_interfaces
   integer, dimension(num_interfaces),intent(in) :: nibool_interfaces,my_neighbors
@@ -385,14 +387,16 @@
 
   integer k
 
+  integer iwf
+
 ! here we have to assemble all the contributions between partitions using MPI
 
   ! assemble only if more than one partition
   if (NPROC > 1) then
 
-    allocate(buffer_send_vector(NDIM,NF*max_nibool_interfaces,num_interfaces),stat=ier)
+    allocate(buffer_send_vector(NDIM,SEM3D_NF*max_nibool_interfaces,num_interfaces),stat=ier)
     if (ier /= 0 ) stop 'Error allocating array buffer_send_vector'
-    allocate(buffer_recv_vector(NDIM,NF*max_nibool_interfaces,num_interfaces),stat=ier)
+    allocate(buffer_recv_vector(NDIM,SEM3D_NF*max_nibool_interfaces,num_interfaces),stat=ier)
     if (ier /= 0 ) stop 'Error allocating array buffer_recv_vector'
     allocate(request_send_vector(num_interfaces),stat=ier)
     if (ier /= 0 ) stop 'Error allocating array request_send_vector'
@@ -403,7 +407,7 @@
     do iinterface = 1, num_interfaces
       k = 0
       do ipoin = 1, nibool_interfaces(iinterface)
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         k = k + 1
         buffer_send_vector(:,k,iinterface) = array_val(:,iwf,ibool_interfaces(ipoin,iinterface))
        enddo
@@ -413,13 +417,13 @@
     ! send messages
     do iinterface = 1, num_interfaces
       call isend_cr(buffer_send_vector(1,1,iinterface), &
-                    NDIM*NF*nibool_interfaces(iinterface), &
+                    NDIM*SEM3D_NF*nibool_interfaces(iinterface), &
                     my_neighbors(iinterface), &
                     itag, &
                     request_send_vector(iinterface))
 
       call irecv_cr(buffer_recv_vector(1,1,iinterface), &
-                    NDIM*NF*nibool_interfaces(iinterface), &
+                    NDIM*SEM3D_NF*nibool_interfaces(iinterface), &
                     my_neighbors(iinterface), &
                     itag, &
                     request_recv_vector(iinterface) )
@@ -434,7 +438,7 @@
     do iinterface = 1, num_interfaces
       k = 0
       do ipoin = 1, nibool_interfaces(iinterface)
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         k = k + 1
         array_val(:,iwf,ibool_interfaces(ipoin,iinterface)) = &
              array_val(:,iwf,ibool_interfaces(ipoin,iinterface)) + buffer_recv_vector(:,k,iinterface)
@@ -475,7 +479,7 @@
 
   use constants, only: CUSTOM_REAL,NDIM,itag
 
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 
   implicit none
 
@@ -483,11 +487,11 @@
   integer,intent(in) :: nglob
 
   ! array to assemble
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,nglob) :: array_val
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,nglob) :: array_val
 
   integer,intent(in) :: num_interfaces,max_nibool_interfaces
 
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF*max_nibool_interfaces,num_interfaces) :: buffer_send_vector,buffer_recv_vector
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF*max_nibool_interfaces,num_interfaces) :: buffer_send_vector,buffer_recv_vector
 
   integer, dimension(num_interfaces),intent(in) :: nibool_interfaces,my_neighbors
   integer, dimension(max_nibool_interfaces,num_interfaces),intent(in) :: ibool_interfaces
@@ -498,6 +502,8 @@
 
   integer k
 
+  integer iwf
+
   ! here we have to assemble all the contributions between partitions using MPI
 
   ! assemble only if more than one partition
@@ -507,7 +513,7 @@
      do iinterface = 1, num_interfaces
         k = 0
         do ipoin = 1, nibool_interfaces(iinterface)
-         do iwf = 1,NF
+         do iwf = 1,SEM3D_NF
            k = k + 1
            buffer_send_vector(:,k,iinterface) = array_val(:,iwf,ibool_interfaces(ipoin,iinterface))
          enddo
@@ -517,13 +523,13 @@
      ! send messages
      do iinterface = 1, num_interfaces
         call isend_cr(buffer_send_vector(1,1,iinterface), &
-                      NDIM*NF*nibool_interfaces(iinterface), &
+                      NDIM*SEM3D_NF*nibool_interfaces(iinterface), &
                       my_neighbors(iinterface), &
                       itag, &
                       request_send_vector(iinterface))
 
         call irecv_cr(buffer_recv_vector(1,1,iinterface), &
-                      NDIM*NF*nibool_interfaces(iinterface), &
+                      NDIM*SEM3D_NF*nibool_interfaces(iinterface), &
                       my_neighbors(iinterface), &
                       itag, &
                       request_recv_vector(iinterface))
@@ -549,7 +555,7 @@
 
   use constants, only: myrank,CUSTOM_REAL,NDIM,itag,DO_ORDERED_ASSEMBLY
 
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 
   implicit none
 
@@ -557,11 +563,11 @@
   integer,intent(in) :: nglob
 
   ! array to assemble
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,nglob) :: array_val
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,nglob) :: array_val
 
   integer,intent(in) :: num_interfaces,max_nibool_interfaces
 
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF*max_nibool_interfaces,num_interfaces) :: buffer_recv_vector
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF*max_nibool_interfaces,num_interfaces) :: buffer_recv_vector
 
   integer, dimension(num_interfaces),intent(in) :: nibool_interfaces
   integer, dimension(max_nibool_interfaces,num_interfaces),intent(in) :: ibool_interfaces
@@ -573,10 +579,12 @@
   integer :: ipoin,iinterface
   integer :: iglob
   ! ordered assembly
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF*max_nibool_interfaces,num_interfaces) :: mybuffer
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF*max_nibool_interfaces,num_interfaces) :: mybuffer
   logical :: need_add_my_contrib
 
   integer k
+
+  integer iwf
 
 ! here we have to assemble all the contributions between partitions using MPI
 
@@ -593,7 +601,7 @@
         k = 0
         do ipoin = 1, nibool_interfaces(iinterface)
          iglob = ibool_interfaces(ipoin,iinterface)
-         do iwf = 1,NF
+         do iwf = 1,SEM3D_NF
           k = k + 1
           mybuffer(:,k,iinterface) = array_val(:,iwf,iglob)
           array_val(:,iwf,iglob) = 0._CUSTOM_REAL
@@ -621,7 +629,7 @@
         k = 0
         do ipoin = 1, nibool_interfaces(iinterface)
          iglob = ibool_interfaces(ipoin,iinterface)
-         do iwf = 1,NF
+         do iwf = 1,SEM3D_NF
           k = k + 1
           array_val(:,iwf,iglob) = array_val(:,iwf,iglob) + buffer_recv_vector(:,k,iinterface)
          enddo
@@ -635,7 +643,7 @@
         k = 0
         do ipoin = 1, nibool_interfaces(iinterface)
          iglob = ibool_interfaces(ipoin,iinterface)
-         do iwf = 1,NF
+         do iwf = 1,SEM3D_NF
           k = k + 1
           array_val(:,iwf,iglob) = array_val(:,iwf,iglob) + buffer_recv_vector(:,k,iinterface)
          enddo
@@ -660,7 +668,7 @@
       k = 0
       do my_ipoin = 1, nibool_interfaces(my_iinterface)
         iglob = ibool_interfaces(my_ipoin,my_iinterface)
-        do iwf = 1,NF
+        do iwf = 1,SEM3D_NF
           k = k + 1
           array_val(:,iwf,iglob) = array_val(:,iwf,iglob) + mybuffer(:,k,my_iinterface)
         enddo

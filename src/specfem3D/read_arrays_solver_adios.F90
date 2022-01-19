@@ -50,7 +50,7 @@ subroutine read_arrays_solver_adios(iregion_code, &
   use manager_adios
 
 #ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
 #endif
 
   implicit none

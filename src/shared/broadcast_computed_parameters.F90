@@ -31,7 +31,7 @@
   use shared_parameters
 
 #ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D, NF => SEM3D_NF ! BS BS MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
 #endif
 
   implicit none
