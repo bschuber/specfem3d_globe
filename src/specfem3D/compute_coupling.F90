@@ -184,15 +184,11 @@
 
   use constants_solver
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
   integer,intent(in) :: NGLOB_OC
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB_OC),intent(inout) :: accel_outer_core
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB_OC),intent(inout) :: accel_outer_core
 #else
   real(kind=CUSTOM_REAL), dimension(NGLOB_OC),intent(inout) :: accel_outer_core
 #endif
@@ -202,7 +198,9 @@
 
   integer,intent(in) :: NGLOB_CM
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM),intent(in) :: displ_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_CM),intent(in) :: displ_crust_mantle
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM),intent(in) :: displ_crust_mantle
 #endif
@@ -211,7 +209,7 @@
 
   integer,intent(in) :: NGLOB_IC
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC),intent(in) :: displ_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_IC),intent(in) :: displ_inner_core
 #else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC),intent(in) :: displ_inner_core
 #endif
@@ -264,7 +262,7 @@
         ! get global point number
         iglob_oc = ibool_outer_core(i,j,k,ispec)
 
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         displ_x = displ_crust_mantle(1,iwf,iglob_cm)
         displ_y = displ_crust_mantle(2,iwf,iglob_cm)
         displ_z = displ_crust_mantle(3,iwf,iglob_cm)
@@ -334,7 +332,7 @@
         ! get global point number
         iglob_oc = ibool_outer_core(i,j,k,ispec)
 
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         displ_x = displ_inner_core(1,iwf,iglob_ic)
         displ_y = displ_inner_core(2,iwf,iglob_ic)
         displ_z = displ_inner_core(3,iwf,iglob_ic)
@@ -749,15 +747,11 @@
 
   use constants_solver
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
   integer :: NGLOB_OC
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB_OC) :: accel_outer_core
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB_OC) :: accel_outer_core
 #else
   real(kind=CUSTOM_REAL), dimension(NGLOB_OC) :: accel_outer_core
 #endif
@@ -768,7 +762,9 @@
   ! crust/mantel
   integer :: NGLOB_CM
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM) :: displ_crust_mantle,accel_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_CM) :: displ_crust_mantle,accel_crust_mantle
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM) :: displ_crust_mantle,accel_crust_mantle
 #endif
@@ -778,7 +774,7 @@
   ! inner core
   integer :: NGLOB_IC
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC) :: displ_inner_core,accel_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_IC) :: displ_inner_core,accel_inner_core
 #else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC) :: displ_inner_core,accel_inner_core
 #endif
@@ -804,6 +800,7 @@
   ! local parameters
   real(kind=CUSTOM_REAL) :: pressure,nx,ny,nz,weight
   integer :: i,j,k,k_corresp,ispec,ispec2D,iglob,iglob_mantle,iglob_inner_core,ispec_selected
+
 
   ! for surface elements exactly on the CMB
 
@@ -857,7 +854,7 @@
 !$OMP ATOMIC
         accel_crust_mantle(3,iglob_mantle) = accel_crust_mantle(3,iglob_mantle) + weight*nz*pressure
 #else
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
         pressure = - RHO_TOP_OC * accel_outer_core(iwf,iglob)
 
 !$OMP ATOMIC
@@ -919,7 +916,7 @@
 
 #else
 
-       do iwf = 1,NF
+       do iwf = 1,SEM3D_NF
           pressure = - RHO_BOTTOM_OC * accel_outer_core(iwf,iglob)
 !$OMP ATOMIC
         accel_inner_core(1,iwf,iglob_inner_core) = accel_inner_core(1,iwf,iglob_inner_core) - weight*nx*pressure

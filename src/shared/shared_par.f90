@@ -332,6 +332,10 @@
   logical :: REGIONAL_MOHO_MESH = EARTH_REGIONAL_MOHO_MESH
   logical :: HONOR_DEEP_MOHO = EARTH_HONOR_DEEP_MOHO
 
+  !SEM3D BS BS
+  ! flag whether we are simulating two wavefields (1-D and 3-D)
+  logical SEM3D_1D_PLUS_3D
+
   end module shared_compute_parameters
 
 !

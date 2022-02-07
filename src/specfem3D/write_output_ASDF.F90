@@ -34,7 +34,7 @@
   use asdf_data, only: asdf_container
 
 #ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
 #endif
 
   implicit none
@@ -104,7 +104,8 @@
   use asdf_data, only: asdf_container
 
 #ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D, NF => SEM3D_NF ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
 #endif
 
   implicit none
@@ -113,7 +114,7 @@
   character(len=4),intent(in) :: chn
   integer,intent(in) :: irec_local, irec, iorientation
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(5,NF,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(in) :: seismogram_tmp
+  real(kind=CUSTOM_REAL),dimension(5,SEM3D_NF,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(in) :: seismogram_tmp
 #else
   real(kind=CUSTOM_REAL),dimension(5,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(in) :: seismogram_tmp
 #endif
@@ -168,7 +169,7 @@
     asdf_container%records_1D(i)%record(:) = 0.0
   
     ! seismogram as real data
-    asdf_container%records_1D(i)%record(1:seismo_current) = real(seismogram_tmp(iorientation, NF, 1:seismo_current),kind=4)
+    asdf_container%records_1D(i)%record(1:seismo_current) = real(seismogram_tmp(iorientation, SEM3D_NF, 1:seismo_current),kind=4)
   endif
 #else
 
@@ -191,7 +192,7 @@
   use asdf_data, only: asdf_container
 
 #ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
 #endif
 
   implicit none
@@ -241,7 +242,8 @@
     event_name_SAC,OUTPUT_FILES,WRITE_SEISMOGRAMS_BY_MAIN
 
 #ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D, NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
 #endif
 
   implicit none
@@ -315,6 +317,9 @@
 #ifdef USE_MCM
   ! Output file name for easier handling in case of SEM3D_1D_PLUS_3D
   character(len=ASDF_MAX_TIME_STRING_LENGTH) :: soutfile
+
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #endif
 
   ! alias MPI communicator
@@ -485,7 +490,7 @@
   soutfile = "synthetic.h5"
 
 #ifdef USE_MCM
-  do iwf = 1,NF
+  do iwf = 1,SEM3D_NF
     if (SEM3D_1D_PLUS_3D .and. iwf == 2) soutfile = "synthetic_1D.h5"
 #endif
 

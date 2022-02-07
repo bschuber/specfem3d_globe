@@ -15,6 +15,8 @@ subroutine set_model_MCM_params_SEM3D()
     ANISOTROPIC_INNER_CORE, &
     NCHUNKS
 
+  use shared_parameters, only: SEM3D_1D_PLUS_3D
+
   use model_MCM_params
 
   implicit none

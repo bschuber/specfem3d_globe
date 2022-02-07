@@ -60,7 +60,7 @@
     nglob_xy
 
 #ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D ! BS BS MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
 
   use regions_mesh_par2, only: rho1Dstore
 #endif

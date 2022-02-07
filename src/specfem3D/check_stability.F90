@@ -37,10 +37,6 @@
   use specfem_par_innercore
   use specfem_par_outercore
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
 ! if one wants to detect slow nodes compared to a reference time on normal nodes on a given cluster

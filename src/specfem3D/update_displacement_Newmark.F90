@@ -217,16 +217,19 @@
   use constants_solver, only: CUSTOM_REAL,NDIM,FORCE_VECTORIZATION_VAL
 
 #ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 #endif
 
   implicit none
 
   integer,intent(in) :: NGLOB_CM,NGLOB_IC,NGLOB_OC
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(NDIM,NF,NGLOB_CM),intent(inout) :: displ_cm,veloc_cm,accel_cm
-  real(kind=CUSTOM_REAL),dimension(NDIM,NF,NGLOB_IC),intent(inout) :: displ_ic,veloc_ic,accel_ic
-  real(kind=CUSTOM_REAL),dimension(NF,NGLOB_OC),intent(inout) :: displ_oc,veloc_oc,accel_oc
+  real(kind=CUSTOM_REAL),dimension(NDIM,SEM3D_NF,NGLOB_CM),intent(inout) :: displ_cm,veloc_cm,accel_cm
+  real(kind=CUSTOM_REAL),dimension(NDIM,SEM3D_NF,NGLOB_IC),intent(inout) :: displ_ic,veloc_ic,accel_ic
+  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,NGLOB_OC),intent(inout) :: displ_oc,veloc_oc,accel_oc
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+
 #else
   real(kind=CUSTOM_REAL),dimension(NDIM,NGLOB_CM),intent(inout) :: displ_cm,veloc_cm,accel_cm
   real(kind=CUSTOM_REAL),dimension(NDIM,NGLOB_IC),intent(inout) :: displ_ic,veloc_ic,accel_ic
@@ -296,7 +299,7 @@
 !$OMP DO
     do i = 1,NGLOB_CM
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       displ_cm(:,iwf,i) = displ_cm(:,iwf,i) + deltat * veloc_cm(:,iwf,i) + deltatsqover2 * accel_cm(:,iwf,i)
       veloc_cm(:,iwf,i) = veloc_cm(:,iwf,i) + deltatover2 * accel_cm(:,iwf,i)
       accel_cm(:,iwf,i) = 0._CUSTOM_REAL
@@ -313,7 +316,7 @@
 !$OMP DO
     do i = 1,NGLOB_IC
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       displ_ic(:,iwf,i) = displ_ic(:,iwf,i) + deltat * veloc_ic(:,iwf,i) + deltatsqover2 * accel_ic(:,iwf,i)
       veloc_ic(:,iwf,i) = veloc_ic(:,iwf,i) + deltatover2 * accel_ic(:,iwf,i)
       accel_ic(:,iwf,i) = 0._CUSTOM_REAL
@@ -330,7 +333,7 @@
 !$OMP DO
     do i = 1,NGLOB_OC
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       displ_oc(iwf,i) = displ_oc(iwf,i) + deltat * veloc_oc(iwf,i) + deltatsqover2 * accel_oc(iwf,i)
       veloc_oc(iwf,i) = veloc_oc(iwf,i) + deltatover2 * accel_oc(iwf,i)
       accel_oc(iwf,i) = 0._CUSTOM_REAL
@@ -454,7 +457,7 @@
   use constants_solver, only: CUSTOM_REAL
 
 #ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 #endif
 
   implicit none
@@ -463,7 +466,9 @@
 
   ! velocity potential
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB) :: veloc_outer_core,accel_outer_core
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB) :: veloc_outer_core,accel_outer_core
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   real(kind=CUSTOM_REAL), dimension(NGLOB) :: veloc_outer_core,accel_outer_core
 #endif
@@ -484,7 +489,7 @@
 !$OMP DO
   do i = 1,NGLOB
 #ifdef USE_MCM
-   do iwf = 1,NF
+   do iwf = 1,SEM3D_NF
     veloc_outer_core(iwf,i) = veloc_outer_core(iwf,i) + deltatover2 * accel_outer_core(iwf,i)
    enddo
 #else
@@ -569,7 +574,7 @@
   use constants_solver, only: CUSTOM_REAL,NDIM,FORCE_VECTORIZATION_VAL
 
 #ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 #endif
 
   implicit none
@@ -579,9 +584,11 @@
   ! acceleration & velocity
 #ifdef USE_MCM
   ! crust/mantle region
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM),intent(inout) :: veloc_crust_mantle,accel_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_CM),intent(inout) :: veloc_crust_mantle,accel_crust_mantle
   ! inner core
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC),intent(inout) :: veloc_inner_core,accel_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_IC),intent(inout) :: veloc_inner_core,accel_inner_core
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
 #else
   ! crust/mantle region
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM),intent(inout) :: veloc_crust_mantle,accel_crust_mantle
@@ -642,7 +649,7 @@
 !$OMP DO
     do i = 1,NGLOB_CM
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       veloc_crust_mantle(:,iwf,i) = veloc_crust_mantle(:,iwf,i) + deltatover2*accel_crust_mantle(:,iwf,i)
      enddo
 #else
@@ -655,7 +662,7 @@
 !$OMP DO
     do i = 1,NGLOB_IC
 #ifdef USE_MCM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       veloc_inner_core(:,iwf,i) = veloc_inner_core(:,iwf,i) + deltatover2*accel_inner_core(:,iwf,i)
      enddo
 #else

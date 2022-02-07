@@ -33,10 +33,6 @@
   use specfem_par_outercore
   use specfem_par_movie, only: div_displ_outer_core
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
   ! local parameters
@@ -475,7 +471,7 @@
   use specfem_par_outercore, only: sum_terms_outer_core
 
 #ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF
 #endif
 
   implicit none
@@ -492,8 +488,8 @@
 
   ! displacement and acceleration
 #ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB),intent(in) :: displfluid
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB),intent(inout) :: accelfluid
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB),intent(in) :: displfluid
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB),intent(inout) :: accelfluid
 #else
   real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: displfluid
   real(kind=CUSTOM_REAL), dimension(NGLOB),intent(inout) :: accelfluid

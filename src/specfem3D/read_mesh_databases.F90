@@ -158,7 +158,7 @@
   use specfem_par_crustmantle
 
 #ifdef USE_MCM
-  use model_MCM_params, only: SEM3D_1D_PLUS_3D, NF => SEM3D_NF ! BS BS MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
 #endif
 
  implicit none
@@ -211,7 +211,7 @@
 
 #ifdef USE_MCM
   ! Allocate double the size of the matrix in case of MCM and SEM3D_1D_PLUS_3D
-  allocate(rmassz_crust_mantle(NF,NGLOB_CRUST_MANTLE),stat=ier)
+  allocate(rmassz_crust_mantle(SEM3D_NF,NGLOB_CRUST_MANTLE),stat=ier)
   if (ier /= 0) stop 'Error allocating rmassz (MCM) in crust_mantle'
   rmassz_crust_mantle(:,:) = 0.0_CUSTOM_REAL
 
@@ -221,16 +221,16 @@
   rmassy_dummy(:) = 0.0_CUSTOM_REAL
 
   ! allocates mass matrices
-  allocate(rmassx_crust_mantle(NF,NGLOB_XY_CM), &
-           rmassy_crust_mantle(NF,NGLOB_XY_CM),stat=ier)
+  allocate(rmassx_crust_mantle(SEM3D_NF,NGLOB_XY_CM), &
+           rmassy_crust_mantle(SEM3D_NF,NGLOB_XY_CM),stat=ier)
   if (ier /= 0) stop 'Error allocating rmassx, rmassy in crust_mantle'
   rmassx_crust_mantle(:,:) = 0.0_CUSTOM_REAL
   rmassy_crust_mantle(:,:) = 0.0_CUSTOM_REAL
 
   ! b_rmassx and b_rmassy will be different to rmassx and rmassy
   ! needs new arrays
-  allocate(b_rmassx_crust_mantle(NF,NGLOB_XY_CM), &
-           b_rmassy_crust_mantle(NF,NGLOB_XY_CM),stat=ier)
+  allocate(b_rmassx_crust_mantle(SEM3D_NF,NGLOB_XY_CM), &
+           b_rmassy_crust_mantle(SEM3D_NF,NGLOB_XY_CM),stat=ier)
   if (ier /= 0) stop 'Error allocating b_rmassx, b_rmassy in crust_mantle'
   b_rmassx_crust_mantle(:,:) = 0.0_CUSTOM_REAL
   b_rmassy_crust_mantle(:,:) = 0.0_CUSTOM_REAL
@@ -297,9 +297,9 @@
 
 #ifdef USE_MCM
   ! Allocate double the size of the matrix in case of MCM and SEM3D_1D_PLUS_3D
-  allocate(rhostore_crust_mantle(NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
-           kappavstore_crust_mantle(NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
-           muvstore_crust_mantle(NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
+  allocate(rhostore_crust_mantle(SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           kappavstore_crust_mantle(SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), &
+           muvstore_crust_mantle(SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE),stat=ier)
   if (ier /= 0) stop 'Error allocating arrays rhostore_crust_mantle,..'
   rhostore_crust_mantle(:,:,:,:,:) = 0.0_CUSTOM_REAL
   kappavstore_crust_mantle(:,:,:,:,:) = 0.0_CUSTOM_REAL
@@ -1341,10 +1341,6 @@
   use specfem_par_innercore
   use specfem_par_outercore
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
-#endif
-
   implicit none
 
   ! local parameters
@@ -1401,8 +1397,8 @@
   enddo
 
 #ifdef USE_MCM
-  allocate(buffer_send_vector_crust_mantle(NDIM,NF,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
-           buffer_recv_vector_crust_mantle(NDIM,NF,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
+  allocate(buffer_send_vector_crust_mantle(NDIM,SEM3D_NF,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
+           buffer_recv_vector_crust_mantle(NDIM,SEM3D_NF,max_nibool_interfaces_cm,num_interfaces_crust_mantle), &
            request_send_vector_cm(num_interfaces_crust_mantle), &
            request_recv_vector_cm(num_interfaces_crust_mantle), &
            stat=ier)
@@ -1477,8 +1473,8 @@
   enddo
 
 #ifdef USE_MCM
-  allocate(buffer_send_scalar_outer_core(NF,max_nibool_interfaces_oc,num_interfaces_outer_core), &
-           buffer_recv_scalar_outer_core(NF,max_nibool_interfaces_oc,num_interfaces_outer_core), &
+  allocate(buffer_send_scalar_outer_core(SEM3D_NF,max_nibool_interfaces_oc,num_interfaces_outer_core), &
+           buffer_recv_scalar_outer_core(SEM3D_NF,max_nibool_interfaces_oc,num_interfaces_outer_core), &
            request_send_scalar_oc(num_interfaces_outer_core), &
            request_recv_scalar_oc(num_interfaces_outer_core), &
            stat=ier)
@@ -1553,8 +1549,8 @@
   enddo
 
 #ifdef USE_MCM
-  allocate(buffer_send_vector_inner_core(NDIM,NF,max_nibool_interfaces_ic,num_interfaces_inner_core), &
-           buffer_recv_vector_inner_core(NDIM,NF,max_nibool_interfaces_ic,num_interfaces_inner_core), &
+  allocate(buffer_send_vector_inner_core(NDIM,SEM3D_NF,max_nibool_interfaces_ic,num_interfaces_inner_core), &
+           buffer_recv_vector_inner_core(NDIM,SEM3D_NF,max_nibool_interfaces_ic,num_interfaces_inner_core), &
            request_send_vector_ic(num_interfaces_inner_core), &
            request_recv_vector_ic(num_interfaces_inner_core), &
            stat=ier)

@@ -69,9 +69,11 @@
     OCEANS
 
 #ifdef USE_MCM
+  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
   use model_MCM_params ! BS BS MCM
   use meshfem3D_par, only: REFERENCE_MODEL_MCM
   use meshfem3D_models_par, only: REFERENCE_1D_MODEL
+  use regions_mesh_par2, only: kappav1Dstore,muv1Dstore,rho1Dstore
 #endif
 
 #ifdef USE_CEM
@@ -103,10 +105,6 @@
     nglob_oceans,rmass_ocean_load, &
     iMPIcut_xi,iMPIcut_eta, &
     ispec_is_tiso
-
-#ifdef USE_MCM
-    use regions_mesh_par2, only: kappav1Dstore,muv1Dstore,rho1Dstore
-#endif
 
   ! absorb
   use regions_mesh_par2, only: iboun, nimin, nimax, njmin, njmax, nkmin_xi,nkmin_eta

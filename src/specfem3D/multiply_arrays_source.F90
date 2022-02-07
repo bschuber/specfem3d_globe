@@ -51,7 +51,7 @@
   use constants_solver, only: CUSTOM_REAL,NDIM,ROTATION_VAL
 
 #ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 #endif
 
   implicit none
@@ -62,18 +62,21 @@
   ! crust/mantle
   integer,intent(in) :: NGLOB_CM
   ! velocity & acceleration
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM),intent(in) :: veloc_cm
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_CM),intent(inout) :: accel_cm
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_CM),intent(in) :: veloc_cm
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_CM),intent(inout) :: accel_cm
   ! mass matrices
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB_CM),intent(in) :: rmassx_cm,rmassy_cm,rmassz_cm
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB_CM),intent(in) :: rmassx_cm,rmassy_cm,rmassz_cm
 
   ! inner core
   integer,intent(in) :: NGLOB_IC
   ! velocity & acceleration
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC),intent(in) :: veloc_ic
-  real(kind=CUSTOM_REAL), dimension(NDIM,NF,NGLOB_IC),intent(inout) :: accel_ic
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_IC),intent(in) :: veloc_ic
+  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB_IC),intent(inout) :: accel_ic
   ! mass matrices
   real(kind=CUSTOM_REAL), dimension(NGLOB_IC),intent(in) :: rmassx_ic,rmassy_ic,rmassz_ic
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+
 #else
   ! crust/mantle
   integer,intent(in) :: NGLOB_CM
@@ -155,7 +158,7 @@
     ! crust/mantle
 !$OMP DO
     do i = 1,NGLOB_CM
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       accel_cm(1,iwf,i) = accel_cm(1,iwf,i)*rmassx_cm(iwf,i)
       accel_cm(2,iwf,i) = accel_cm(2,iwf,i)*rmassy_cm(iwf,i)
       accel_cm(3,iwf,i) = accel_cm(3,iwf,i)*rmassz_cm(iwf,i)
@@ -168,7 +171,7 @@
     ! Note that structure in the core is the same for the 1-D and 3-D MCM.
     ! Therefore, we can use the same mass matrix for both wavefields
     do i = 1,NGLOB_IC
-     do iwf = 1,NF
+     do iwf = 1,SEM3D_NF
       accel_ic(1,iwf,i) = accel_ic(1,iwf,i)*rmassx_ic(i)
       accel_ic(2,iwf,i) = accel_ic(2,iwf,i)*rmassy_ic(i)
       accel_ic(3,iwf,i) = accel_ic(3,iwf,i)*rmassz_ic(i)
@@ -218,7 +221,7 @@
   use constants_solver, only: CUSTOM_REAL
 
 #ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
+  use constants, only: SEM3D_NF ! BS BS MCM
 #endif
 
   implicit none
@@ -228,7 +231,10 @@
   ! velocity & acceleration
 #ifdef USE_MCM
   ! crust/mantle region
-  real(kind=CUSTOM_REAL), dimension(NF,NGLOB) :: accel
+  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB) :: accel
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+
 #else
   ! crust/mantle region
   real(kind=CUSTOM_REAL), dimension(NGLOB) :: accel
@@ -251,7 +257,7 @@
 !$OMP DO
   do i = 1,NGLOB
 #ifdef USE_MCM
-   do iwf = 1,NF
+   do iwf = 1,SEM3D_NF
     ! Note that structure in the core is the same for the 1-D and 3-D MCM.
     ! Therefore, we can use the same mass matrix for both wavefields
     accel(iwf,i) = accel(iwf,i)*rmass(i)

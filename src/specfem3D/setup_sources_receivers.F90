@@ -1680,10 +1680,6 @@
 
   use specfem_par
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
-#endif
-
   implicit none
 
   ! local parameters
@@ -1744,7 +1740,7 @@
     ! allocates seismogram array
     if (SIMULATION_TYPE == 1 .or. SIMULATION_TYPE == 3) then
 #ifdef USE_MCM
-      allocate(seismograms(NCMP,NF,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
+      allocate(seismograms(NCMP,SEM3D_NF,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
 #else
       allocate(seismograms(NCMP,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
       if (ier /= 0) stop 'Error while allocating seismograms'
@@ -1779,7 +1775,7 @@
     ! allocates dummy array since we need it to pass as argument e.g. in write_seismograms() routine
     ! note: nrec_local is zero, Fortran 90/95 should allow zero-sized array allocation...
 #ifdef USE_MCM
-    allocate(seismograms(NCMP,NF,0,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
+    allocate(seismograms(NCMP,SEM3D_NF,0,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
 #else
     allocate(seismograms(NCMP,0,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
 #endif

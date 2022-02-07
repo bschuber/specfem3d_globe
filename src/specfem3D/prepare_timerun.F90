@@ -230,10 +230,6 @@
   use specfem_par_innercore
   use specfem_par_outercore
 
-#ifdef USE_MCM
-  use model_MCM_params, only: MCM_V ! BS BS MCM
-#endif
-
   implicit none
 
   if (myrank == 0) then
@@ -353,10 +349,6 @@
   use specfem_par_crustmantle
   use specfem_par_innercore
   use specfem_par_outercore
-
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF ! BS BS MCM
-#endif
 
   implicit none
 

@@ -660,6 +660,13 @@
   ! Number of time steps between dumping the forward run
   integer, parameter :: NSTEP_FOR_EXACT_UNDOING = 500
 
+! SEM3D BS BS
+  ! number of wavefields to be used (e.g., 2 in case of SEM3D_1D_PLUS_3D)
+  integer, parameter :: SEM3D_NF = 2 ! In case it is set to non-parameter status,
+                                     ! make sure to broadcast the parameter in
+                                     ! SEM3D/src/shared/broadcast_computed_parameters.F90
+
+
 !------------------------------------------------------
 !----------- do not modify anything below -------------
 !------------------------------------------------------

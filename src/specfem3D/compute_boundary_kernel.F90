@@ -34,10 +34,6 @@
   use specfem_par_innercore
   use specfem_par_outercore
 
-#ifdef USE_MCM
-  use model_MCM_params, only: NF => SEM3D_NF, iwf ! BS BS MCM
-#endif
-
   implicit none
 
   ! local parameters
@@ -53,6 +49,11 @@
   integer :: ier
   integer :: iregion_code
   integer :: k_top,k_bot
+
+#ifdef USE_MCM
+  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
+  integer iwf
+#endif
 
   ! checks if anything to do
   if (.not. SAVE_KERNELS_BOUNDARY) return
@@ -132,7 +133,7 @@
               tempx2l = 0._CUSTOM_REAL
               tempx3l = 0._CUSTOM_REAL
 #ifdef USE_MCM
-             do iwf = 1,NF
+             do iwf = 1,SEM3D_NF
               do l = 1,NGLLX
                 tempx1l = tempx1l + accel_outer_core(iwf,ibool_outer_core(l,j,k,ispec)) * hprime_xx(i,l)
               enddo
@@ -167,7 +168,7 @@
               tempx2l = 0._CUSTOM_REAL
               tempx3l = 0._CUSTOM_REAL
 #ifdef USE_MCM
-             do iwf = 1,NF
+             do iwf = 1,SEM3D_NF
               do l = 1,NGLLX
                 tempx1l = tempx1l + displ_outer_core(iwf,ibool_outer_core(l,j,k,ispec)) * hprime_xx(i,l)
               enddo
