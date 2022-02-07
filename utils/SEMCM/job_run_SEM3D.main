@@ -26,17 +26,22 @@ source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
 
 source $SEMCM_SETUP/setup_ASDF.sh
 
-# get 1D or 3D value in MCM.in
-#source "${STD_IDIR}/MCM.in"
-MODEL=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh MODEL )
-if [ "$MODEL" = "MCM" ]; then  MCM_3D=$( grep "MCM_3D" "${STD_IDIR}/MCM.in" | cut -d "=" -f 2 ); fi
-case "$MCM_3D" in
-      true) MCM_TAG="3D" ;;
-      false) MCM_TAG="1D" ;;
-      *) MCM_TAG="${MODEL}" ;;
-esac
-output_name="synthetic_${MCM_TAG}"
-
+if [ "$RUN_TYPE" = "3D1D" ]
+then
+    #MCM_TAG="3D1D"	
+    output_name="synthetic"
+else
+    # get 1D or 3D value in MCM.in
+    #source "${STD_IDIR}/MCM.in"
+    #MODEL=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh MODEL )
+    #if [ "$MODEL" = "MCM" ]; then  MCM_3D=$( grep "MCM_3D" "${STD_IDIR}/MCM.in" | cut -d "=" -f 2 ); fi
+    #case "$MCM_3D" in
+    #    true) MCM_TAG="3D" ;;
+    #    false) MCM_TAG="1D" ;;
+    #    *) MCM_TAG="${MODEL}" ;;
+    #esac
+    output_name="synthetic_${RUN_TYPE}"
+fi
 
 # get CMT files and CMT file names
 CMTS=( DATA/CMTSOLUTION_* )
@@ -109,13 +114,26 @@ then
 	if [ $? -eq 0 ]
 	then
             #mv $i DATA/finished_`basename $i`
-	    ln -sf `basename $i` ${i}_finished_SEM3D_${RUN_TYPE}
+	    if [ "$RUN_TYPE" = "3D1D" ]
+            then 
+	        ln -sf `basename $i` ${i}_finished_SEM3D_3D
+	        ln -sf `basename $i` ${i}_finished_SEM3D_1D
+	    else 
+	        ln -sf `basename $i` ${i}_finished_SEM3D_${RUN_TYPE}
+	    fi
+
 	    mv ${STD_ODIR}/output_solver.txt ${STD_ODIR}/output_solver_${RUN_TYPE}.txt_${EV_NAME}
             
 	    if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
             then
-                mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
-                
+		if [ "$RUN_TYPE" = "3D1D" ]
+		then
+		    mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}_3D.h5_${EV_NAME}" \
+		        && mv "${STD_ODIR}/synthetic_1D.h5" "${STD_ODIR}/${output_name}_1D.h5_${EV_NAME}"
+	        else 
+		    mv "${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}.h5_${EV_NAME}"
+		fi
+
 		# important step, update catalog status failed 
                 if [ $? -ne 0 ]
 	        then

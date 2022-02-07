@@ -58,7 +58,7 @@ def main(argv):
    
     #print(argv) 
     # check number of arguments
-    if len(argv) < 2:
+    if len(argv) < 2 and argv[1] not in ["-h","--help"]:
        sys.exit("Not enough input parameters for %s, exit" % sys.argv[0]) 
    
     # defaults
@@ -67,7 +67,8 @@ def main(argv):
     number=False
     list_usage=["update_catalog_status","update_catalog_submitted","update_catalog_finished",
                 "update_catalog_ACTA_run", "print_catalog_meta",
-                "get_CMTSOLUTIONS_2_submit","get_CMTSOLUTIONS", "get_CMTSOLUTIONS_finished"]
+                "get_CMTSOLUTIONS_2_submit","get_CMTSOLUTIONS", "get_CMTSOLUTIONS_finished",
+                "get_CMTSOLUTIONS_submitted"]
 
     # define input flags
     try:
