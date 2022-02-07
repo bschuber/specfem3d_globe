@@ -146,7 +146,7 @@ then
 
             ## repeat solver runs up to 3 times in case of node failure / mpi issues, 
 	    ## probably in 3 repetitions the solver should work at least once
-	    for repeat in ( $( seq 1 3 ) )    
+	    for repeat in $( seq 1 3 )     
 	    do
 
                 ### start solver
