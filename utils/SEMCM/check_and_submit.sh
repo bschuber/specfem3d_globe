@@ -144,6 +144,16 @@ export stat=0
 
 NUMBER_SIM_RUNS=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
 
+# check that DATA/STATIONS exists
+if [ ! -f "DATA/STATIONS" ]
+then
+    echo " ERROR: DATA/STATIONS is missing! "
+    echo ''
+    echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+    echo ''
+    exit
+fi
+
 # create directories for simultaneous runs if necessary
 if [ "$NUMBER_SIM_RUNS" -gt 1 ] 
 then
@@ -157,20 +167,25 @@ then
         mkdir -p "run${i}/DATA"
         mkdir -p "run${i}/OUTPUT_FILES" 
         
-        # copy STATIONS file to run dirs
-        if [ ! -f "run${i}/DATA/STATIONS" ]
+        # check that STATIONS file is consistent with subdirectories
+        if [[ -f "run${i}/DATA/STATIONS" ]] && \
+              [ -n "$( cmp "DATA/STATIONS" "run${i}/DATA/STATIONS" )" ]
+        then
+            echo " ERROR: STATIONS file is not consistent "
+            echo "        between root directory and runXXXX subdirs, "
+            echo "        please make sure STATIONS file is correct and  "
+            echo "        change or delete \"run${i}/DATA/STATIONS\"! "
+	    echo ''
+            echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
+	    echo ''
+	    exit  
+        
+	# copy STATIONS file to run dirs
+        elif [ ! -f "run${i}/DATA/STATIONS" ]
         then 
             cp DATA/STATIONS "run${i}/DATA/STATIONS"   
-        
-        # check also that STATIONS is consistent
-        elif [[ -f "run${i}/DATA/STATIONS" ]] && \
-             [[ $( cmp -s DATA/STATIONS "run${i}/DATA/STATIONS" ) ]]
-        then
-            echo "STATIONS file is not consistent between directory and runXXXX dirs "
-            exit  
         fi
     done
-    #echo " runXXXX directories created or exist already "
 fi
 
 LOCAL_PATH=$( grep "LOCAL_PATH" "DATA/Par_file" | sed 's/.*= //' )

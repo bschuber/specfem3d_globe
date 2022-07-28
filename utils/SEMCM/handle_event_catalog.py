@@ -138,17 +138,22 @@ def main(argv):
 
     elif usage  == "get_CMTSOLUTIONS_finished": # get all CMTSOLUTIONS that are finished
         number = len(config_dic) if not number else number
-        cmt_list = get_next_CMTSOLUTIONS(config_dic, number, "finished", status, directory)
+        cmt_list = get_CMTSOLUTIONS(config_dic, number, "finished", status, directory)
         out_str  = convert_py_list_2_bash_array(cmt_list)
 
-    elif usage  == "get_CMTSOLUTIONS_submitted": # get all CMTSOLUTIONS that are finished
+    elif usage  == "get_CMTSOLUTIONS_submitted": # get all CMTSOLUTIONS that are submitted
         number = len(config_dic) if not number else number
-        cmt_list = get_next_CMTSOLUTIONS(config_dic, number, "submitted", status, directory)
+        cmt_list = get_CMTSOLUTIONS(config_dic, number, "submitted", status, directory)
         out_str  = convert_py_list_2_bash_array(cmt_list)
     
     elif usage == "get_CMTSOLUTIONS_status": # get all CMTSOLUTIONS with a given status 
         number = len(config_dic) if not number else number
         cmt_list = get_CMTSOLUTIONS(config_dic, number, "status", status, directory)
+        out_str  = convert_py_list_2_bash_array(cmt_list)
+
+    elif usage == "get_CMTSOLUTIONS_ACTA_run": # get ACTA_run CMTs
+        number = len(config_dic) if not number else number
+        cmt_list = get_CMTSOLUTIONS(config_dic, number, "ACTA_run", status, directory)
         out_str  = convert_py_list_2_bash_array(cmt_list)
 
     elif usage == "update_catalog_status": # update catalog with correct job status
@@ -259,7 +264,8 @@ def get_CMTSOLUTIONS(dic, number, field, status, directory=False):
     while get_CMT < number:
 
         found = dic[CMTS[i]][field]
-        check_stat = dic[CMTS[i]]["status"].split(' ')
+        #check_stat = dic[CMTS[i]]["status"].split(' ')
+        check_stat = dic[CMTS[i]][field].split(' ')
         
         if len(check_stat)==2:
             check_dir = check_stat[0]
@@ -270,8 +276,12 @@ def get_CMTSOLUTIONS(dic, number, field, status, directory=False):
         else:
             sys.exit("You should have 1 or 2 words in this catalog field, something is wrong with your catalog!")
   
-   
-        if field=="status"  and check_stat==status:
+  
+        #print("field, check_stat, status:")
+        #print(field, check_stat, status)
+
+        #if field=="status"  and check_stat==status:
+        if check_stat==status:
             found_CMTs.append(CMTS[i])
             get_CMT+=1
 
@@ -323,8 +333,8 @@ def update_catalog(config, cmts, field, status):
 
 
 
-    if field == "ACTA_run":
-        update_catalog(config,cmts,"status","completed")
+    #if field == "ACTA_run":
+    #    update_catalog(config,cmts,"status","completed")
 
     if field == "submitted" and status in ["1D","3D","3D1D"]:
         update_catalog(config,cmts,"status","queuing")
