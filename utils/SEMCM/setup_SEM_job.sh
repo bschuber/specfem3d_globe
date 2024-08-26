@@ -2,6 +2,12 @@
 
 cur_dir=(`pwd`)
 
+echo ''
+echo '*********************************************************************************'
+echo '    setup_SEM_job: preconfiguration '
+echo '*********************************************************************************'
+echo ''
+
 case $1 in 
        ''|-h|--help)
        echo " Usage: $0 <Simulation_directory_name> "
@@ -45,6 +51,7 @@ do_make_SEM3D=true
 # first check if there exists a root directory that is also a SEM_RUN directory
 if [ -f "${cur_dir}/${STD_IDIR}/${STD_IFILE}" ] && [ -f "${cur_dir}/${STD_DDIR}/Par_file" ]
 then
+    echo ''
     echo " Current directory is already a SEM_RUN directory: "
     SUB_RUN=`ask_user_LOGICAL " Inherit directory basename, \"${STD_IDIR}\" and \"${STD_DDIR}/Par_file\" from current directory?" true`
 else 
@@ -236,7 +243,7 @@ RUN_3D1D=false
 if $USE_MCM
 then
     TEXT=" Do you want to calculate both 3D- and 1D-MCM wave fields in this job?        "
-    RUN_3D1D=$( ask_user_LOGICAL "$TEXT" false )   
+    RUN_3D1D=$( ask_user_LOGICAL "$TEXT" true )   
 
     if ( ! "$SUB_RUN" )
     then
@@ -244,7 +251,9 @@ then
         called_from_script=true
         ${SEMCM_UTILS}/shell_scripts/setup_MCM.sh "${called_from_script}"
     else 
-        echo "This is a SEM job in a sub-directory, INPUT copied from \"${SETUP_DIR}\""
+	echo ''
+        echo " *** This is a SEM job in a sub-directory, INPUT copied from \"${SETUP_DIR}\" ***"
+	echo ''
     fi
 
     source "${STD_IDIR}/${STD_IFILE}"   
@@ -280,7 +289,7 @@ fi
 # if using a subrun, it might be easier to save and reuse the mesh under DATABASES_MPI
 if [ "$SUB_RUN" == "true" ] && [ "$job_type" == "solver" ]  
 then 
-    echo ""
+    echo "  SUBRUN \"true\" and job is \"solver\": DATABASES_MPI will be reused"
 fi
 
 	
@@ -327,7 +336,11 @@ fi
 $SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir_name $create_Par_file_type $USE_MCM
 
 # only continue if Par_file correctly created 
-if [ $? -ne 0 ]; then exit; fi
+if [ $? -ne 0 ]
+then 
+   echo "    *** Error from \"${SEM_HOME}/utils/SEMCM/create_SEM_Par_file.sh\", exit. ***"
+   exit
+fi
 
 fi # if ( ! "$SUB_RUN" )
 
@@ -342,6 +355,7 @@ NCMT=1
 NUMBER_SIM_RUNS=$( "${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh" NUMBER_OF_SIMULTANEOUS_RUNS )
 echo ''
 echo " *** NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
+echo ''
 
 # for 3D1D runs check that NUMBER_SIM_RUNS is mod 2 = 0
 #if [ "$RUN_3D1D" = "true" ] && [ ! $(( $NUMBER_SIM_RUNS % 2 )) == 0 ]  
@@ -357,7 +371,9 @@ then
 fi
 
 # ask about using a catalog to facilitate computing larger event sets
-USE_CATALOG=`ask_user_LOGICAL " Do you want to use a .ini-catalog to get CMT files" true`
+catalog_retrieval=" Do you want to use a .ini-catalog to get CMT files,\
+ or create one if not existing yet"
+USE_CATALOG=`ask_user_LOGICAL "${catalog_retrieval}" true`
     echo''   
  
 if [ "$USE_CATALOG" = "true" ]
@@ -370,7 +386,7 @@ then
        
        if [ ${#ini_files[@]} -eq 0 ]
        then
-           echo " Error! No .ini-catalog in ${CATALOG_DIR}"
+           echo " Error! No .ini-catalog yet available in ${CATALOG_DIR}"
            
            CREATE_CATALOG=$( ask_user_LOGICAL " Create an .ini-catalog from CMT_DATABASE?" false )
            echo ''
@@ -405,9 +421,10 @@ then
        else
            CATALOG_NAME="${ini_files[0]}"
        fi
-       
+      
        echo " Use .ini-catalog: ${CATALOG_NAME} "
-
+       echo ''
+       echo ''
 
 
        TEXT=" How many solver runs with NUMBER_OF_SIMULTANEOUS_RUNS = ${NUMBER_SIM_RUNS}?"
@@ -486,7 +503,8 @@ fi
 # STATIONS file
 if [ "$USE_CATALOG" == "true" ]
 then
-    TEXT="  Do you want to use the catalog ${CATALOG_NAME} to retrieve STATIONS?  "
+    echo ''
+    TEXT="  Do you want to use the catalog ${CATALOG_NAME} to retrieve the STATIONS file?  "
     get_stat_catalog=$( ask_user_LOGICAL "$TEXT" true )
     echo ''
 else 
@@ -550,7 +568,7 @@ then
 
     if [ "$SUB_RUN" = "false" ]  
     then
-        echo " Why do you already have ${ACTA_input}?"
+        echo " Why do you already have ${ACTA_input}? Exit!"
         exit
     fi
 
@@ -596,11 +614,12 @@ then
     printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}" 
     python "${SEM_HOME}/utils/SEMCM/handle_event_catalog.py" \
            -f "${CATALOG_NAME}" --cmts "${CMT_NAMES%,}" \
-	   -u "update_catalog_status" -s "$(pwd -P)"
+	   -u "update_catalog_directory" -s "$(pwd -P)"
 
     echo ''
     echo "***In case, use this to revert submission status (e.g. when deleting and recreating the directory):"
-    echo " python \"${SEM_HOME}/utils/SEMCM/handle_event_catalog.py\" -f \"${CATALOG_NAME}\" --cmts \"${CMT_NAMES%,}\" -u \"update_catalog_status\" -s \"idle\" -m" 
+    #echo " python \"${SEM_HOME}/utils/SEMCM/handle_event_catalog.py\" -f \"${CATALOG_NAME}\" --cmts \"${CMT_NAMES%,}\" -u \"update_catalog_status\" -s \"idle\" -m" 
+    echo " python \"${SEM_HOME}/utils/SEMCM/handle_event_catalog.py\" -f \"${CATALOG_NAME}\" --cmts \"${CMT_NAMES%,}\" -u \"update_catalog_directory\" -s \"$(pwd -P)\" -m" 
 fi
 
 echo ''
@@ -611,6 +630,9 @@ if [ "$CHECK_AND_SUBMIT" = "false" ]
 then
     echo ''	
     echo " DRY RUN, JOB WILL NOT BE SUBMITTED"
+    echo " TO SUBMIT USE:"
+    echo "    ${SEM_HOME}/utils/SEMCM/check_and_submit.sh ${job} ${job_type} true true ${jobfile}"
+    echo ''	
 else
     $SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile  #$src_version
 fi

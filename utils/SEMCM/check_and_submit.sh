@@ -630,7 +630,7 @@ case $job_type in
     nproc_batch=$( grep "$MPIRUN_NPROC" "$jobfile" )
   fi
 
-  if [ "$nproc_batch" -ne "$(( $nproc * $NUMBER_SIM_RUNS ))" ]
+  if [ "$nproc_batch" -ne "$(( $nproc * $NUMBER_SIM_RUNS ))" ] && [ "$job" = "both" ]
   then
     echo ''
     echo ' NPROC in Par_file and job_SEM_'$job' are not the same '

@@ -19,7 +19,7 @@ SUB_RUN="$6"
 RUN_TYPE="$7"
 #
 
-projectID=${8:-pr48ca}
+projectID=${8:-pn25xe}
 
 do_ACTA_default=n
 
@@ -143,6 +143,7 @@ then
     echo '# Number of nodes and MPI tasks per node:'                                >> $JOBFILE
     echo "#SBATCH --nodes=$num_nodes"                                               >> $JOBFILE
     echo "#SBATCH --ntasks=$nproc"                                                  >> $JOBFILE
+    echo "#SBATCH --ear=off"               	                                    >> $JOBFILE
     echo ''                                                                         >> $JOBFILE
     echo '#constraints are optional'                                                >> $JOBFILE
     echo '#--constraint="scratch&work"'                                             >> $JOBFILE
