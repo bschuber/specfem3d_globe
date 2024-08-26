@@ -118,6 +118,7 @@ echo ""                                                           >> "$CMT_FILE"
 for f in ${files[@]}
 do
     echo "[${f}]"                                                 >> "$CMT_FILE"
+    echo "directory = None"                                       >> "$CMT_FILE"
     echo "status = idle"                                          >> "$CMT_FILE"
     echo "time_status = ${date}"                                  >> "$CMT_FILE"
     echo "submitted = None"                                       >> "$CMT_FILE"
