@@ -683,7 +683,7 @@ case $job_type in
           # important to check that status includes the directory of the run's CMT files
           for CF in "${CMT_NAMES[@]}"
           do 
-	      CMT_stat=$( grep -A7 "$CF" "$CATALOG" | grep "^status" | sed -s "s/status.*= //" ) 
+	      CMT_stat=$( grep -A7 "$CF" "$CATALOG" | grep "^directory" | sed -s "s/directory.*= //" ) 
 	      if [ ! -d "${CMT_stat% *}" ]
 	      then 
 		  echo "  Catalog entry for ${CF} has no status that indicates its run directory"

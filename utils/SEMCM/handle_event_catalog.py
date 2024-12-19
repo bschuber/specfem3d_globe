@@ -259,8 +259,10 @@ def get_CMTSOLUTIONS(dic, number, field, status, directory=False):
     # if directory is given, presort catalog dictionary
     if directory:
 
+        #filt_dic = {cmt_id:info for cmt_id,info in dic.items() \
+        #        if str(info.get("status")).split(' ')[0]==directory}
         filt_dic = {cmt_id:info for cmt_id,info in dic.items() \
-                if str(info.get("status")).split(' ')[0]==directory}
+                if str(info.get("directory")).split(' ')[0]==directory}
 
         if len(filt_dic)==0:
             sys.exit(" No CMTSOLUTIONS available in catalog with directory %s" %  directory)

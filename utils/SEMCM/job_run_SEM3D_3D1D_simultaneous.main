@@ -88,17 +88,18 @@ fi
 
 if [ $RUN_SOLVER == true ] 
 then
-    if [[  $(( ${NUM_SOLVER_RUNS}*${NUMBER_SIM_RUNS} )) -ne ${#CMTS[@]} ]]
-    then
-        echo "#CMTS / number of simultaneous runs is not an integer, solver can not use this"
-   
-    	if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
-        then
-            python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
-                       --usage "update_catalog_status" --status "failed" --cmts "${CMT_NAMES%,}"
-        fi
-	exit 80
-    fi
+    # temporarily disable
+    #if [[  $(( ${NUM_SOLVER_RUNS}*${NUMBER_SIM_RUNS} )) -ne ${#CMTS[@]} ]]
+    #then
+    #    echo "#CMTS / number of simultaneous runs is not an integer, solver can not use this"
+    # 
+    #	if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
+    #    then
+    #        python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+    #                   --usage "update_catalog_status" --status "failed" --cmts "${CMT_NAMES%,}"
+    #    fi
+    #	exit 80
+    #fi
     
     k=0
     ### loop over CMTSOLUTIONs
