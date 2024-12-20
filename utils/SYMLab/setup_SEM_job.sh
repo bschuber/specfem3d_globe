@@ -79,39 +79,45 @@ fi
 
 SETUP_DIR="$cur_dir" 
 
+commit_ID_file=$dir/$STD_LOGDIR/commit_IDs.txt
 if ( ! test -d "${SETUP_DIR}/${dir}" )
 then
-    #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src_COMMON/ $SEM_HOME/src/`
-    if [ `cd $SEM_HOME/src; git status -s -uno . | wc -l` -ne 0 ] || [ `cd $SEMCM_SRC; git status -s -uno . | wc -l` -ne 0 ]
+  mkdir -p "${SETUP_DIR}/${dir}"
+  cp -RL ${SEM3D_HOME}/RUNS/RUN_TEMPLATE/* "${SETUP_DIR}/${dir}/"
+  mkdir -p ${SETUP_DIR}/${dir}/$STD_LOGDIR
+  rm -f $commit_ID_file
+
+  for SRC in $SEM3D_HOME/src $SYMLAB_SRC
+  do
+    if [ `cd $SRC; git status -s -uno . | wc -l` -ne 0 ] 
     then
 
         echo ' '
-        echo " Local modifications exist in \$SEM_HOME/src or \$SEMCM_SRC that are not yet committed!"
+        echo -e " Local modifications exist in $SRC \n that are not yet committed!"
         TEXT=" Continue anyway? "
         USE_unclean_git=`ask_user_LOGICAL "$TEXT" $USE_unclean_git `
 
         if ! $USE_unclean_git
         then
             echo ' '
-            echo " Please clean up $SEM_HOME/src manually and then re-run this script."
+            echo " Please clean up $SRC manually and then re-run this script."
             echo ' '
             exit
         fi
 
     fi
 
-  mkdir -p "${SETUP_DIR}/${dir}"
-  cp -RL ${SEM_HOME}/RUNS/RUN_TEMPLATE/* "${SETUP_DIR}/${dir}/"
+    echo $SRC >> $commit_ID_file
+    echo `cd $SRC; git log | head -1; cd -` | grep commit | awk '{print $1,$2}' >> $commit_ID_file
   
-  echo `cd $SEMCM_HOME; git log | head -1; cd -` | grep commit | awk '{print $1,$2}' > $dir/src/commit_ID_of_local_src.txt
+    if $USE_unclean_git
+    then
+        echo ' with additional uncommitted modifications!' >> $commit_ID_file
+    fi
+  done
 
-  if $USE_unclean_git
-  then
-      echo ' with additional uncommitted modifications!' >> $dir/src/commit_ID_of_local_src.txt
-  fi
 
-
-  for li in $SEM_HOME/DATA/*
+  for li in $SEM3D_HOME/DATA/*
   do
     if test -L "$li"
     then
@@ -120,78 +126,83 @@ then
   done
 
 else
-    TEXT=" Do you want to update the directory $dir/src and synchronize with $SEM_HOME/src? "
+    TEXT=" Do you want to update the directory $dir/src and synchronize with $SEM3D_HOME/src? "
     update_src=`ask_user_LOGICAL "$TEXT" $update_src `
 
     if $update_src
     then
 
-        #if test `cd $SEMCM_HOME; git status -s -uno $SEMCM_HOME/src/ $SEM_HOME/src/`
-        if [ `cd $SEMCM_HOME; git status -s -uno | wc -l` -ne 0 ]
+        if [ `cd $SEM3D_HOME; git status -s -uno | wc -l` -ne 0 ]
         then
 
-            TEXT=" The directory $SEM_HOME/src contains modifications that are not yet committed/pushed! Continue anyway? "
+            TEXT=" The directory $SEM3D_HOME/src contains modifications that are not yet committed/pushed! Continue anyway? "
             USE_unclean_git=`ask_user_LOGICAL "$TEXT" $USE_unclean_git `
 
             if ! $USE_unclean_git
             then
                 echo ' '
-                echo " Please clean up $SEM_HOME/src manually and then re-run this script."
+                echo " Please clean up $SEM3D_HOME/src manually and then re-run this script."
                 echo ' '
                 exit
             fi
 
         fi
 
-        if test "`$SEMCM_UTILS/shell_scripts/compare_dirs.sh $dir/src $SEM_HOME/src "Only in $dir/src" | grep -v commit_ID_of_local_src`"
+        if test "`$SYMLAB_UTILS/scripts/compare_dirs.sh $dir/src $SEM3D_HOME/src "Only in $dir/src" | grep -v commit_IDs`"
         then
 
             echo ' '
             echo " The directory $dir/src contains local modifications!"
-            echo " Please synchronize $dir/src and $SEM_HOME/src manually and then re-run this script."
+            echo " Please synchronize $dir/src and $SEM3D_HOME/src manually and then re-run this script."
             echo ' '
             exit
 
         else
             rm -R ${dir}/src
-            cp -RL $SEM_HOME/RUNS/RUN_TEMPLATE/src $dir/
-            echo `cd $SEMCM_HOME; git log | head -1; cd -` | grep commit | awk '{print $1,$2}' > $dir/src/commit_ID_of_local_src.txt
-            if $USE_unclean_git
-            then
-                echo ' with additional uncommitted modifications!' >> $dir/src/commit_ID_of_local_src.txt
-            fi
+            cp -RL $SEM3D_HOME/RUNS/RUN_TEMPLATE/src $dir/
+            rm -f $commit_ID_file
+            for SRC in $SEM3D_HOME/src $SYMLAB_SRC
+            do
+               echo $SRC >> $commit_ID_file
+               echo `cd $SRC; git log | head -1; cd -` | grep commit | awk '{print $1,$2}' >> $commit_ID_file
+             
+               if $USE_unclean_git
+               then
+                   echo ' with additional uncommitted modifications!' >> $commit_ID_file
+               fi
+            done
         fi
     fi
 
 # Directory DATA is not a link any more now
 #  if (! test -L $SETUP_DIR/$dir/DATA )
 #  then
-#    ln -s $SEM_HOME/DATA $SETUP_DIR/$dir/DATA
+#    ln -s $SEM3D_HOME/DATA $SETUP_DIR/$dir/DATA
 #  fi
 fi
 
-if ( test -L $SEM_HOME/RUNS/$dir )
+if ( test -L $SEM3D_HOME/RUNS/$dir )
 then
-	rm $SEM_HOME/RUNS/$dir
+	rm $SEM3D_HOME/RUNS/$dir
 fi
-ln -sf `pwd $SETUP_DIR/$dir` $SEM_HOME/RUNS/
+ln -sf `pwd $SETUP_DIR/$dir` $SEM3D_HOME/RUNS/
 
-#cd $SEM_HOME/RUNS/$dir
+#cd $SEM3D_HOME/RUNS/$dir
 cd "${SETUP_DIR}/${dir}"
 
 dir_name=`basename $PWD`
 
 # Make sure that the input, output and visualization directories exist
 # since we skip the MCM setup here, also create DATA
-# in DATA, create links to $SEMCM_DATA_PATH and the Par_file
+# in DATA, create links to $SYMLAB_DATA_PATH and the Par_file
 if [ "$SUB_RUN" = "true" ]
 then
-    #ln -s "${SETUP_DIR}/INPUT_FILES" "INPUT_FILES"
-    cp -r "${SETUP_DIR}/INPUT_FILES" "INPUT_FILES"
+    #ln -s "${SETUP_DIR}/INPUT" "INPUT"
+    cp -r "${SETUP_DIR}/INPUT" "INPUT"
     ln -s "${SETUP_DIR}/Visualization" "Visualization"
     mkdir -p DATA
     cd DATA/
-    for i in $SEMCM_DATA_PATH/*
+    for i in $SYMLAB_DATA_PATH/*
     do
        if ! test -L $( basename "$i" )
        then
@@ -206,12 +217,12 @@ then
     ln -sf "${SETUP_DIR}/src" "src"
 
 else
-    mkdir -p INPUT_FILES # for MCM.in, etc.
+    mkdir -p INPUT # for SYM.in, etc.
     mkdir -p Visualization
 fi
 
 mkdir -p DATA/FINISHED_CMTS
-mkdir -p OUTPUT_FILES
+mkdir -p OUTPUT
 
 #cp Makefile_$MACHINE Makefile
 
@@ -233,7 +244,7 @@ echo '**************************************************************************
 
 
 # First get information on the model to decide whether we need to call setup_MCM.sh
-# skip creating MCM.in for SUBRUNS
+# skip creating SYM.in for SUBRUNS
 
 TEXT=" Do you want to run SEM3D for a mantle convection model (MCM)?          "
 USE_MCM=$( ask_user_LOGICAL "$TEXT" $USE_MCM )
@@ -249,7 +260,7 @@ then
     then
         # new version
         called_from_script=true
-        ${SEMCM_UTILS}/shell_scripts/setup_MCM.sh "${called_from_script}"
+        ${SYMLAB_SETUP}/SYM_prepare_input.sh "${called_from_script}"
     else 
 	echo ''
         echo " *** This is a SEM job in a sub-directory, INPUT copied from \"${SETUP_DIR}\" ***"
@@ -305,7 +316,7 @@ fi
 
 TEXT=" Please specify, which version of MPI should be used            (IBM/INTEL) "
 export MPI_VERSION=`ask_user_NUM-CHAR "$TEXT" $MPI_VERSION `
-source $SEMCM_SETUP/setup_MPI.sh
+source $SYMLAB_SU_SCRIPTS/setup_MPI.sh
 
 # LE end
 
@@ -333,12 +344,12 @@ fi
 
 
 # Now start script to create the SEM3D Par_file
-$SEM_HOME/utils/SEMCM/create_SEM_Par_file.sh $dir_name $create_Par_file_type $USE_MCM
+$SEM3D_HOME/utils/SYMLab/create_SEM_Par_file.sh $dir_name $create_Par_file_type $USE_MCM
 
 # only continue if Par_file correctly created 
 if [ $? -ne 0 ]
 then 
-   echo "    *** Error from \"${SEM_HOME}/utils/SEMCM/create_SEM_Par_file.sh\", exit. ***"
+   echo "    *** Error from \"${SEM3D_HOME}/utils/SYMLab/create_SEM_Par_file.sh\", exit. ***"
    exit
 fi
 
@@ -352,7 +363,7 @@ fi # if ( ! "$SUB_RUN" )
 add_event=true #'y'
 NCMT=1
 
-NUMBER_SIM_RUNS=$( "${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh" NUMBER_OF_SIMULTANEOUS_RUNS )
+NUMBER_SIM_RUNS=$( "${SEM3D_HOME}/utils/SYMLab/get_SEM_Par_file_value.sh" NUMBER_OF_SIMULTANEOUS_RUNS )
 echo ''
 echo " *** NUMBER_OF_SIMULTANEOUS_RUNS in Par_file = ${NUMBER_SIM_RUNS}"
 echo ''
@@ -400,9 +411,9 @@ then
            # create an event catalog from within this setup script 
            CATALOG_NAME=$( ask_user_NUM-CHAR " Propose a file name for the catalog: " "catalog.ini" ) 
            echo ''
-           #source "${STD_IDIR}/MCM.in" # get variable $MCM_MODEL          
+           #source "${STD_IDIR}/SYM.in" # get variable $MCM_MODEL          
            from_script=true       
-           ${SEM_HOME}/utils/SEMCM/create_event_catalog.sh "DATA/CMT_DATABASE" "${CATALOG_NAME}" \
+           ${SEM3D_HOME}/utils/SYMLab/create_event_catalog.sh "DATA/CMT_DATABASE" "${CATALOG_NAME}" \
                                                            "${MCM_MODEL}" "my_comment" \
                                                            "${from_script}"
            
@@ -447,14 +458,14 @@ then
        
        echo " Simulate ${NCMT} earthquakes in this job" 
  
-       "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_catalog.sh" "${CATALOG_DIR}" "${NCMT}" \
+       "${SEM3D_HOME}/utils/SYMLab/get_CMTSOLUTION_from_catalog.sh" "${CATALOG_DIR}" "${NCMT}" \
                                                                  "${CATALOG_NAME}" "${run_type}" 
 
        if [ $? -eq 0 ]
        then 
            echo " CMTSOLUTIONS RETRIEVED FROM CATALOG"
        else
-           echo "${SEM_HOME}/utils/SEMCM/get_CMTSOLUTION_from_catalog.sh failed for some reason"
+           echo "${SEM3D_HOME}/utils/SYMLab/get_CMTSOLUTION_from_catalog.sh failed for some reason"
            exit
        fi 
 
@@ -466,7 +477,7 @@ else
 	do
 
 	#NCMT=$(($NCMT+1)) # now we check how many CMTSOLUTION files do already exist in DATA/
-	$SEM_HOME/utils/SEMCM/get_CMTSOLUTION.sh
+	$SEM3D_HOME/utils/SYMLab/get_CMTSOLUTION.sh
 	NCMT=$( ls DATA/CMTSOLUTION?* | wc -l )
 
         TEXT=" Do you want to add another source? "
@@ -514,9 +525,9 @@ fi
 # now get the correct STATIONS file
 if [ "$get_stat_catalog" = "true" ]
 then
-    $SEM_HOME/utils/SEMCM/get_STATIONS_from_catalog.sh "$dir" "$CATALOG_NAME"
+    $SEM3D_HOME/utils/SYMLab/get_STATIONS_from_catalog.sh "$dir" "$CATALOG_NAME"
 else    
-    $SEM_HOME/utils/SEMCM/get_STATIONS.sh "$dir"
+    $SEM3D_HOME/utils/SYMLab/get_STATIONS.sh "$dir"
 fi
 
 
@@ -533,13 +544,13 @@ done
 
 ## The checking for LOCAL_PATH is now done in check_and_submit.sh
 
-## The checking for OUTPUT_FILES_seismograms* is now done in check_and_submit.sh
+## The checking for OUTPUT_seismograms* is now done in check_and_submit.sh
 
 case $job_type in
         -b|--batch-job)
-	      nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+	      nproc=`$SEM3D_HOME/utils/SYMLab/get_SEM_nproc.sh`
 
-        ${SEM_HOME}/utils/SEMCM/create_batch_script.sh $jobfile $dir_name $nproc $job \
+        ${SEM3D_HOME}/utils/SYMLab/create_batch_script.sh $jobfile $dir_name $nproc $job \
                                                      $CATALOG_NAME $SUB_RUN $RUN_TYPE # NCMT>1 multiple source in one run
         ;;
 esac
@@ -612,14 +623,14 @@ fi
 if [ "$USE_CATALOG" = "true" ]
 then
     printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}" 
-    python "${SEM_HOME}/utils/SEMCM/handle_event_catalog.py" \
+    python "${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py" \
            -f "${CATALOG_NAME}" --cmts "${CMT_NAMES%,}" \
 	   -u "update_catalog_directory" -s "$(pwd -P)"
 
     echo ''
     echo "***In case, use this to revert submission status (e.g. when deleting and recreating the directory):"
-    #echo " python \"${SEM_HOME}/utils/SEMCM/handle_event_catalog.py\" -f \"${CATALOG_NAME}\" --cmts \"${CMT_NAMES%,}\" -u \"update_catalog_status\" -s \"idle\" -m" 
-    echo " python \"${SEM_HOME}/utils/SEMCM/handle_event_catalog.py\" -f \"${CATALOG_NAME}\" --cmts \"${CMT_NAMES%,}\" -u \"update_catalog_directory\" -s \"$(pwd -P)\" -m" 
+    #echo " python \"${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py\" -f \"${CATALOG_NAME}\" --cmts \"${CMT_NAMES%,}\" -u \"update_catalog_status\" -s \"idle\" -m" 
+    echo " python \"${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py\" -f \"${CATALOG_NAME}\" --cmts \"${CMT_NAMES%,}\" -u \"update_catalog_directory\" -s \"$(pwd -P)\" -m" 
 fi
 
 echo ''
@@ -631,10 +642,10 @@ then
     echo ''	
     echo " DRY RUN, JOB WILL NOT BE SUBMITTED"
     echo " TO SUBMIT USE:"
-    echo "    ${SEM_HOME}/utils/SEMCM/check_and_submit.sh ${job} ${job_type} true true ${jobfile}"
+    echo "    ${SEM3D_HOME}/utils/SYMLab/check_and_submit.sh ${job} ${job_type} true true ${jobfile}"
     echo ''	
 else
-    $SEM_HOME/utils/SEMCM/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile  #$src_version
+    $SEM3D_HOME/utils/SYMLab/check_and_submit.sh $job $job_type $do_configure_SEM3D $do_make_SEM3D $jobfile  #$src_version
 fi
 
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-source $SEMCM_SETUP/bash_calculator
+source $SYMLAB_UTILS/scripts/bash_calculator
 
 CORES_PER_NODE=$1
 

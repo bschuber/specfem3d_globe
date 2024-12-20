@@ -1,7 +1,7 @@
 #!/bin/bash
 
 #source ~/.bashrc
-source $SEMCM_SETUP/bash_calculator
+source $SYMLAB_UTILS/scripts/bash_calculator.sh
 
 job="$1"
 job_type="$2"
@@ -21,7 +21,7 @@ BINDIR="./${STD_BDIR}"
 
 CHECK_INPUT_LOG=${STD_LOGDIR}/check_input.log
 
-NPROC=$( $SEM_HOME/utils/SEMCM/get_SEM_nproc.sh )
+NPROC=$( $SEM3D_HOME/utils/SYMLab/get_SEM_nproc.sh )
 
 MACHINE_FILE=
 
@@ -115,8 +115,8 @@ else
     jobname=$(basename `pwd`)
 fi
 
-source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
-source $SEMCM_SETUP/setup_ASDF.sh
+source $SYMLAB_SU_SCRIPTS/set_MPIRUN_NPROC.sh $NPROC $MACHINE_FILE
+source $SYMLAB_SU_ADDONS/setup_ASDF.sh
 
 echo MPI command = $MPIRUN_NPROC
 
@@ -142,7 +142,7 @@ fi
 
 export stat=0
 
-NUMBER_SIM_RUNS=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
+NUMBER_SIM_RUNS=$( ${SEM3D_HOME}/utils/SYMLab/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
 
 # check that DATA/STATIONS exists
 if [ ! -f "DATA/STATIONS" ]
@@ -165,7 +165,7 @@ then
         mkdir -p "run${i}"
         #if [ "$i" == "0001" ]; then cp -av "DATABASES_MPI" "run0001/DATABASES_MPI"; fi
         mkdir -p "run${i}/DATA"
-        mkdir -p "run${i}/OUTPUT_FILES" 
+        mkdir -p "run${i}/OUTPUT" 
         
         # check that STATIONS file is consistent with subdirectories
         if [[ -f "run${i}/DATA/STATIONS" ]] && \
@@ -215,23 +215,23 @@ then
      echo ''
 fi
 
-MODEL=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh MODEL )
+MODEL=$( ${SEM3D_HOME}/utils/SYMLab/get_SEM_Par_file_value.sh MODEL )
 
 if [ x${MODEL:0:3} == xMCM ]
 then
-    if ! test -d INPUT_FILES
+    if ! test -d INPUT
     then
         echo ''
-        echo ' You are trying to run SEM3D for a MCM, but directory INPUT_FILES is missing!'
+        echo ' You are trying to run SEM3D for a MCM, but directory INPUT is missing!'
         echo ''
         echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
         echo ''
         exit
     fi
-    if ! test -s INPUT_FILES/MCM.in
+    if ! test -s INPUT/SYM.in
     then
         echo ''
-        echo ' You are trying to run SEM3D for a MCM, but input file INPUT_FILES/MCM.in is missing!'
+        echo ' You are trying to run SEM3D for a MCM, but input file INPUT/SYM.in is missing!'
         echo ''
         echo ' *** JOB HAS NOT BEEN SUBMITTED! *** ' 
         echo ''
@@ -276,8 +276,8 @@ do
   else
     if [ `isequal $hdur 0.0` != 0 ]
     then
-      MOVIE_S=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_SURFACE`
-      MOVIE_V=`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MOVIE_VOLUME`
+      MOVIE_S=`$SEM3D_HOME/utils/SYMLab/get_SEM_Par_file_value.sh MOVIE_SURFACE`
+      MOVIE_V=`$SEM3D_HOME/utils/SYMLab/get_SEM_Par_file_value.sh MOVIE_VOLUME`
   
       if [ x$MOVIE_S == x.false. ] && [ x$MOVIE_V == x.false. ]
       then
@@ -321,12 +321,12 @@ do
 
   EV_NAME=$( grep 'event name' $CMTs | awk '{print $3}' )
 
-  if [ x`$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == x.true. ]
+  if [ x`$SEM3D_HOME/utils/SYMLab/check_SEM_generate_seismo_subdir.sh` == x.true. ]
   then
-    mkdir -p OUTPUT_FILES/seismograms_$EV_NAME
+    mkdir -p OUTPUT/seismograms_$EV_NAME
     for ((j=0;j<$NPROC;j++))
     do
-      mkdir -p OUTPUT_FILES/seismograms_$EV_NAME/proc_`printf %06i $j`
+      mkdir -p OUTPUT/seismograms_$EV_NAME/proc_`printf %06i $j`
     done
   fi
 
@@ -340,10 +340,10 @@ do
     ln -s "${CMTSOLUTION}" CMTSOLUTION 
     cd - > /dev/null
   
-    if [ x`$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == x.true. ]
+    if [ x`$SEM3D_HOME/utils/SYMLab/check_SEM_generate_seismo_subdir.sh` == x.true. ]
     then
-      rm -f OUTPUT_FILES/seismograms
-      ln -sv seismograms_$EV_NAME OUTPUT_FILES/seismograms
+      rm -f OUTPUT/seismograms
+      ln -sv seismograms_$EV_NAME OUTPUT/seismograms
     fi
   fi
 
@@ -386,7 +386,7 @@ then
         echo "*** Copied $ACTA_window_df to $ACTA_window! ***"
         echo ''
     fi
-    #$SEM_HOME/utils/SEMCM/setup_ACTA-Py.sh
+    #$SEM3D_HOME/utils/SYMLab/setup_ACTA-Py.sh
     if [ ! -s "$ACTA_INPUT" ]
     then
         cp $ACTA_INPUT_EX $ACTA_INPUT
@@ -430,7 +430,7 @@ fi
 
 if $do_config
 then
-    #if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh MODEL` == xMCM ]
+    #if [ x`$SEM3D_HOME/utils/SYMLab/get_SEM_Par_file_value.sh MODEL` == xMCM ]
     if [ x$MODEL == xMCM ]
     then
         MCM_conf="--with-mcm MCM_LIBS=$MCMLIB MCM_FCFLAGS=$MCMINC"
@@ -438,7 +438,7 @@ then
         MCM_conf=""
     fi
 
-    if [ x`$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == x.true. ]
+    if [ x`$SEM3D_HOME/utils/SYMLab/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == x.true. ]
     then
       #ASDF_conf="--with-asdf ASDF_LIBS='$ASDF_LIBS $HDF5_LDFLAGS' FCFLAGS=$HDF5_FCFLAGS"
       export ASDF_LIBS="$ASDF_LIB $HDF5_LDFLAGS" # Do this to avoid problems in configure with second variable
@@ -482,16 +482,16 @@ this_path=(`pwd`)
 if $do_compile
 then 
 
-  # Test whether we need the MCM library and whether it exists. 
+  # Test whether we need the SYM library and whether it exists. 
   if [ x$MODEL == xMCM ]
   then
-    cd $SEMCM_SRC
+    cd $SYMLAB_LIBDIR
     echo ''
-    if ! test -s $MCMLIB
+    if ! test -s $SYMLIB
     then 
-        echo '# MCM library does not yet exist -> we need to compile it...' 
+        echo '# SYM library does not yet exist -> we need to compile it...' 
     fi
-    echo "# Compile '$MCMLIB' ..."
+    echo "# Compile '$SYMLIB' ..."
     make realclean 
     make shlib
     echo ''
@@ -595,7 +595,7 @@ then
   exit
 fi
 
-nproc=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+nproc=`$SEM3D_HOME/utils/SYMLab/get_SEM_nproc.sh`
 
 if [ $nproc_check_input -ne $nproc ]
 then
@@ -694,7 +694,7 @@ case $job_type in
 
           ### mark job as submitted and queuing
           printf -v "CMT_NAMES" '%s,' "${CMT_NAMES[@]}"
-          python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+          python ${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py --file "${CATALOG}" \
                  --usage "update_catalog_submitted" --status "${RUN_TYPE}" --cmts "${CMT_NAMES%,}"
       fi
 

@@ -10,7 +10,7 @@ echo ''
 
 ssh bernhard@sshproxy.geophysik.uni-muenchen.de "if ! test -d DATA/SIM_MCM/$ev; then mkdir -v DATA/SIM_MCM/$ev; fi; mkdir -v DATA/SIM_MCM/$ev/$dir"
 
-cd $SEM_HOME/RUNS/$dir
+cd $SEM3D_HOME/RUNS/$dir
 
 echo ''
 echo 'Please wait and enter password'

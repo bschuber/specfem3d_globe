@@ -28,9 +28,9 @@ else
 	export MPI_VERSION=IBM
 fi
 
-$include $SEMCM_SETUP/setup_MPI.sh
+$include $SYMLAB_SU_SCRIPTS/setup_MPI.sh
 
 export SEM_TASK=both
 
-$include $SEM_HOME/utils/SEMCM/job_run_SEM3D.main
+$include $SEM3D_HOME/utils/SYMLab/job_run_SEM3D.main
 

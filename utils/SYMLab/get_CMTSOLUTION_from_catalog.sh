@@ -1,6 +1,6 @@
 #!/bin/bash
 # retrieve CMTSOLUTIONS from a .ini-file that was created 
-# by SEM3D/utils/SEMCM/create_event_catalog.sh
+# by SEM3D/utils/SYMLab/create_event_catalog.sh
 # CMTSOLUTIONS are copied to ${dir} where the catalog .ini-file exists
 # $1= directory path; $2= number of CMTSOLUTIONS to copy; $3= catalog file;
 # $4= input for python script to handle catalog, should be "1D" "3D" or "3D1D" 
@@ -16,7 +16,7 @@ run_type="$4"
 echo ''
 echo '            *** GET CMTSOLUTION FROM CATALOG***   '  
 
-CMT_dir=${SEM_HOME}/DATA/CMT_DATABASE/
+CMT_dir=${SEM3D_HOME}/DATA/CMT_DATABASE/
 cur_dir=$( pwd )
 
 echo ' Make sure to get the correct database:'
@@ -64,7 +64,7 @@ fi
 
 
 # get CMT file names from catalog
-CMT_files=($( python "${SEM_HOME}/utils/SEMCM/handle_event_catalog.py" \
+CMT_files=($( python "${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py" \
              -f "${catalog}" -n "${NCMT}" \
              -u "get_CMTSOLUTIONS_2_submit" -s "${run_type}" )) 
        

@@ -24,7 +24,7 @@ run_dir=$( pwd )
 shopt -s nullglob # allow globbing to yield empty arrays
 if [ "$from_script" = "true" ]
 then  
-	CMT_dir=${SEM_HOME}/DATA/CMT_DATABASE/
+	CMT_dir=${SEM3D_HOME}/DATA/CMT_DATABASE/
 
 	adirs=`find DATA/CMT_DATABASE/  -maxdepth 1 -mindepth 1 -type d`;
 

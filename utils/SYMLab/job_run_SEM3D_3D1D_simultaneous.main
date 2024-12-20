@@ -19,15 +19,15 @@ RUN_SOLVER=false # default
 # Make sure to unload any python modules
 module unload python
 
-NPROC=$( ${SEM_HOME}/utils/SEMCM/get_SEM_nproc.sh )
+NPROC=$( ${SEM3D_HOME}/utils/SYMLab/get_SEM_nproc.sh )
 
 ### for simultaneous runs 
-NUMBER_SIM_RUNS=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
+NUMBER_SIM_RUNS=$( ${SEM3D_HOME}/utils/SYMLab/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
 NPROC=$(( ${NUMBER_SIM_RUNS}*${NPROC} ))
 
 ### get mpi and asdf setup correct
-source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
-source $SEMCM_SETUP/setup_ASDF.sh
+source $SYMLAB_SU_SCRIPTS/set_MPIRUN_NPROC.sh $NPROC
+source $SYMLAB_SU_SCRIPTS/setup_ASDF.sh
 
 CMT_ARC="DATA/FINISHED_CMTS"
 # CMT names
@@ -48,7 +48,7 @@ mkdir -p "$CMT_ARC"
 # update catalog status running
 if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
 then
-    python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+    python ${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py --file "${CATALOG}" \
            --usage "update_catalog_status" --status "running" --cmts "${CMT_NAMES%,}"
 fi
 
@@ -71,7 +71,7 @@ then
     then
         if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
         then
-            python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+            python ${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py --file "${CATALOG}" \
                    --usage "update_catalog_status" --status "failed" --cmts "${CMT_NAMES%,}"
         fi
         exit 71
@@ -95,7 +95,7 @@ then
     # 
     #	if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
     #    then
-    #        python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+    #        python ${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py --file "${CATALOG}" \
     #                   --usage "update_catalog_status" --status "failed" --cmts "${CMT_NAMES%,}"
     #    fi
     #	exit 80
@@ -132,7 +132,7 @@ then
             printf -v "CMT_CAT" '%s,' "${CMT_CATALOG[@]}"
 
 
-            if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+            if [ `$SEM3D_HOME/utils/SYMLab/check_SEM_generate_seismo_subdir.sh` == .true. ]
             then
 	        rm -f "${STD_ODIR}/seismograms"
 	        mkdir -p "${STD_ODIR}/seismograms_${EV_NAME}"
@@ -179,7 +179,7 @@ then
 
 		mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver_3D1D.txt_${EV_NAME}"
  
-                if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+                if [ `$SEM3D_HOME/utils/SYMLab/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
                 then
                     mv "${run_dir}/${STD_ODIR}/synthetic.h5" "${STD_ODIR}/${output_name}_3D.h5_${EV_NAME}" \
                        && mv "${run_dir}/${STD_ODIR}/synthetic_1D.h5" "${STD_ODIR}/${output_name}_1D.h5_${EV_NAME}"
@@ -190,7 +190,7 @@ then
                     then
                     if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
                     then
-                        python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                        python ${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py --file "${CATALOG}" \
                            --usage "update_catalog_status" --status "failed" --cmts "${run_cmt}"
                     fi
                     else 
@@ -206,7 +206,7 @@ then
                 # update catalog status finished
                 if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
                 then
-                python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                python ${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py --file "${CATALOG}" \
                       --usage "update_catalog_finished" --status "3D1D" --cmts "${CMT_CAT%,}"
                 fi
 
@@ -219,7 +219,7 @@ then
 		
 		mv "${run_dir}/${STD_ODIR}/output_solver.txt" "${STD_ODIR}/output_solver.txt_`printf %02i $k`_crashed"
 
-                if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+                if [ `$SEM3D_HOME/utils/SYMLab/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
                 then
                 if [ ! -f "${run_dir}/${STD_ODIR}/synthetic.h5" ] || [ ! -f "${run_dir}/${STD_ODIR}/synthetic_1D.h5" ]
                 then
@@ -232,7 +232,7 @@ then
                 # update catalog status failed
                 if [ ! "$CATALOG" = "false" ] && [ -f "${CATALOG}" ]
                 then
-                python ${SEM_HOME}/utils/SEMCM/handle_event_catalog.py --file "${CATALOG}" \
+                python ${SEM3D_HOME}/utils/SYMLab/handle_event_catalog.py --file "${CATALOG}" \
                        --usage "update_catalog_status" --status "failed" --cmts "${CMT_CAT%,}"
                 fi
 

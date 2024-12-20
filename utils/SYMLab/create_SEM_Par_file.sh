@@ -15,12 +15,12 @@ name=$1
 
 USE_MCM=${3:-false}
 
-Pfile_default=$SEM_HOME/DATA/Par_file_default
+Pfile_default=$SEM3D_HOME/DATA/Par_file_default
 Pfile=DATA/Par_file_$name
 
 # Get the defaults!
 
-$SEM_HOME/utils/SEMCM/create_SEM_Par_file_defaults.sh $Pfile_default Par_file_defaults_tmp.sh
+$SEM3D_HOME/utils/SYMLab/create_SEM_Par_file_defaults.sh $Pfile_default Par_file_defaults_tmp.sh
 
 source Par_file_defaults_tmp.sh
 
@@ -82,7 +82,7 @@ echo ""
 
   if $USE_MCM
   then
-    source $STD_IDIR/MCM.in
+    source $STD_IDIR/SYM.in
     MODEL='MCM'
     ATTENUATION=$MCM_ATTENUATION
   fi

@@ -81,7 +81,7 @@ ev_nr=`ask_user_NUM-CHAR " Give number of event you want to use! -1 if none " 0`
 #      case $cmt_name in '') cmt_name=new; esac
 cmt_name=`ask_user_NUM-CHAR " Please specify a name for the chosen CMTSOLUTION " new`
 
-if test -f $SEM_HOME/DATA_SEMCM/CMT_DATABASE/CMTSOLUTION_$cmt_name
+if test -f $SEM3D_HOME/DATA/CMT_DATABASE/CMTSOLUTION_$cmt_name
 then
 echo ''
 echo ' A file called CMTSOLUTION_'$cmt_name' already exist! '
@@ -93,12 +93,12 @@ fi
 
 cp CMT_tmp/CMTSOLUTION_$ev_nr DATA/CMTSOLUTION_$cmt_name
 cp DATA/CMTSOLUTION_$cmt_name DATA/CMTSOLUTION
-cp DATA/CMTSOLUTION_$cmt_name $SEM_HOME/DATA_SEMCM/CMT_DATABASE
+cp DATA/CMTSOLUTION_$cmt_name $SEM3D_HOME/DATA/CMT_DATABASE
 
-svn add $SEM_HOME/DATA_SEMCM/CMT_DATABASE/CMTSOLUTION_$cmt_name
+svn add $SEM3D_HOME/DATA/CMT_DATABASE/CMTSOLUTION_$cmt_name
 
 echo ''
-echo ' *** Created CMTSOLUTION_'$cmt_name' in '$SEM_HOME'/DATA_SEMCM/CMT_DATABASE *** '
+echo ' *** Created CMTSOLUTION_'$cmt_name' in '$SEM3D_HOME'/DATA/CMT_DATABASE *** '
 echo ''
 echo ' *** and copied it to DATA/CMTSOLUTION!                         *** '
 

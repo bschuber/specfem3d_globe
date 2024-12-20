@@ -1,6 +1,6 @@
 #!/bin/bash
 
-MCM_Par_file=$STD_IDIR/'MCM.in'
+MCM_Par_file=$STD_IDIR/'SYM.in'
 
 MCM_MODEL=$1
 
@@ -38,5 +38,5 @@ echo "CRUST1D=$CRUST1D"                                                        >
 echo ""                                                                        >> $MCM_Par_file
 echo "TAUP_MODEL=\$TAUP_MODEL_PATH/'MCM_'\$MP_MODEL'_'\$CRUST1D'_'\$MCM'.npz'" >> $MCM_Par_file
 echo "EARTH_FLATTENING=$EARTH_FLATTENING"                                      >> $MCM_Par_file
-echo "R_EARTH_KM=$R_EARTH_KM"                                                  >> $MCM_Par_file # R_EARTH_KM is defined in $SEMCM_HOME/SETUP/bash_profile
+echo "R_EARTH_KM=$R_EARTH_KM"                                                  >> $MCM_Par_file # R_EARTH_KM is defined in $SYMLAB_SETUP/default.conf
 echo ""                                                                        >> $MCM_Par_file

@@ -85,7 +85,7 @@ then
 fi
 
 nproc2="$nproc"
-NUMBER_SIM_RUNS=$( ${SEM_HOME}/utils/SEMCM/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
+NUMBER_SIM_RUNS=$( ${SEM3D_HOME}/utils/SYMLab/get_SEM_Par_file_value.sh NUMBER_OF_SIMULTANEOUS_RUNS )
 nproc=$(( "$nproc"*"$NUMBER_SIM_RUNS" ))
 
 if [ x$MACHINE == x$MACHINE_GEO ]
@@ -250,7 +250,7 @@ then
     echo ' sed -i"_tmp" "s/^LOCAL_PATH.*$/&_${SLURM_JOB_ID}/g" DATA/Par_file'       >> $JOBFILE
     echo ' export LOCAL_PATH=$( grep "LOCAL_PATH" "DATA/Par_file" | sed "s/.*= //" ) ' >> $JOBFILE
     echo ' echo "LOCAL_PATH = ${LOCAL_PATH}" '                                      >> $JOBFILE
-    echo " PATH=${SEMCM_BINDIR}:\${PATH} "                                          >> $JOBFILE
+    echo " PATH=${SYMLAB_BINDIR}:\${PATH} "                                          >> $JOBFILE
     echo ''    
 
 
@@ -259,21 +259,21 @@ then
     #echo 'mkdir -p "${SEM_RUNS}/${jobname}"'                                        >> $JOBFILE
     echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} \'         >> $JOBFILE
     echo '"mkdir -p ${LOCAL_PATH} && \'                                             >> $JOBFILE
-    echo 'mkdir -p ${LOCAL_PATH}/OUTPUT_FILES "'                                    >> $JOBFILE
+    echo 'mkdir -p ${LOCAL_PATH}/OUTPUT "'                                          >> $JOBFILE
 
-    echo "    source "${SEMCM_UTILS}/shell_scripts/py37.sh impi""                   >> $JOBFILE
+    echo "    source "${SYMLAB_SU_SCRIPTS}/py37.sh impi""                           >> $JOBFILE
 fi
 
 echo ''                                                                             >> $JOBFILE     
 if [ "$NUMBER_SIM_RUNS" = 1 ]
 then 
-    echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main'                          >> $JOBFILE
+    echo 'source $SEM3D_HOME/utils/SYMLab/job_run_SEM3D.main'                          >> $JOBFILE
 elif [ "$NUMBER_SIM_RUNS" -gt 1 ] && [ ! "$RUN_TYPE" = "3D1D" ]
 then
-    echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D_simultaneous.main'             >> $JOBFILE	
+    echo 'source $SEM3D_HOME/utils/SYMLab/job_run_SEM3D_simultaneous.main'             >> $JOBFILE	
 elif [ "$NUMBER_SIM_RUNS" -gt 1 ] && [ "$RUN_TYPE" = "3D1D" ]
 then
-    echo 'source $SEM_HOME/utils/SEMCM/job_run_SEM3D_3D1D_simultaneous.main'        >> $JOBFILE	
+    echo 'source $SEM3D_HOME/utils/SYMLab/job_run_SEM3D_3D1D_simultaneous.main'        >> $JOBFILE	
 else
     echo "NUMBER_OF_SIMULTANEOUS_RUNS not recognized"                              
     exit 12 
@@ -282,17 +282,17 @@ echo ''                                                                         
 
 echo 'if [ x$DO_ACTA == xy ] '                                                      >> $JOBFILE
 echo 'then'                                                                         >> $JOBFILE
-echo "    source "${SEMCM_UTILS}/shell_scripts/py37.sh impi""                       >> $JOBFILE
+echo "    source "${SYMLAB_SU_SCRIPTS}/py37.sh impi""                               >> $JOBFILE
 echo "    PYTHONPATH="${ACTA_HOME}:${PYTHONPATH}""                                  >> $JOBFILE
 echo "    source "${ACTA_JF_LOCAL}" \$NPROC \"\" \"${JOBFILE}\""                    >> $JOBFILE
-echo "    source "${SEMCM_UTILS}/shell_scripts/py37_quit.sh""                       >> $JOBFILE
+echo "    source "${SYMLAB_SU_SCRIPTS}/py37_quit.sh""                               >> $JOBFILE
 echo 'fi'                                                                           >> $JOBFILE
 
 
 if [ x$MACHINE == x$MACHINE_TETHYS_2G ]
 then
    echo ''                                                                          >> $JOBFILE 
-echo "    source "${SEMCM_UTILS}/shell_scripts/py37_quit.sh""                       >> $JOBFILE
+echo "    source "${SYMLAB_SU_SCRIPTS}/py37_quit.sh""                               >> $JOBFILE
    echo ''                                                                          >> $JOBFILE
    echo 'pdsh -R ssh -f ${SLURM_JOB_NUM_NODES} -w ${SLURM_JOB_NODELIST} "\'         >> $JOBFILE
    echo 'rm -rf ${LOCAL_PATH} "'                                                    >> $JOBFILE

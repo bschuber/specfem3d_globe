@@ -33,9 +33,9 @@ else
 	export MPI_VERSION=IBM
 fi
 
-source $SEMCM_SETUP/setup_MPI.sh
+source $SYMLAB_SU_SCRIPTS/setup_MPI.sh
 
-source $SEM_HOME/utils/SEMCM/job_run_SEM3D.main
+source $SEM3D_HOME/utils/SYMLab/job_run_SEM3D.main
 
 if [ $DO_DTAM == y ]
 then

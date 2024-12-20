@@ -21,10 +21,10 @@ COPYDIR=$BASEDIR_COPY/$NAME_COPY
 
 mkdir -p $COPYDIR
 
-#cp -RLv $SEM_HOME/RUNS/RUN_TEMPLATE $COPYDIR
-#rsync -rcptuLv --exclude=\.svn --exclude=DATA --exclude=DATA $SEM_HOME/RUNS/RUN_TEMPLATE/* $COPYDIR
+#cp -RLv $SEM3D_HOME/RUNS/RUN_TEMPLATE $COPYDIR
+#rsync -rcptuLv --exclude=\.svn --exclude=DATA --exclude=DATA $SEM3D_HOME/RUNS/RUN_TEMPLATE/* $COPYDIR
 
-rsync -rcptuLv --exclude=\.git --exclude=DATA --exclude=DATA --exclude=DATABASES_MPI/ --exclude=OUTPUT_FILES $INDIR/* $COPYDIR
+rsync -rcptuLv --exclude=\.git --exclude=DATA --exclude=DATA --exclude=DATABASES_MPI/ --exclude=OUTPUT $INDIR/* $COPYDIR
 
 rm -Rf $COPYDIR/DATA
 
@@ -41,8 +41,8 @@ if [ $? -eq 0 ]
 then
 	cd $COPYDIR
 
-	ln -s $SEM_HOME/DATA .
-	mkdir -p OUTPUT_FILES
+	ln -s $SEM3D_HOME/DATA .
+	mkdir -p OUTPUT
 	rm -f log-files/*
 
 	cdir=`pwd`
@@ -67,7 +67,7 @@ then
 
 	cp -v DATA/Par_file_$NAME_COPY DATA/Par_file
 
-	cd $SEM_HOME/RUNS/
+	cd $SEM3D_HOME/RUNS/
 	
         ln -s $cdir .
 	

@@ -4,7 +4,7 @@ search=y
 database=y
 finished=1
 
-CMT_dir=${SEM_HOME}/DATA/CMT_DATABASE/
+CMT_dir=${SEM3D_HOME}/DATA/CMT_DATABASE/
 
 echo ''
 echo '            *** GET CMTSOLUTION ***       '
@@ -236,7 +236,7 @@ echo $url
 
 wget -q -O CMTsearch.out $url
 
-$SEM_HOME/utils/SEMCM/extract_CMTSOLUTION.sh CMTsearch.out
+$SEM3D_HOME/utils/SYMLab/extract_CMTSOLUTION.sh CMTsearch.out
 
 if [ $? -eq 0 ]
 then

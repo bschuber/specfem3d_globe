@@ -4,7 +4,7 @@ search=y
 database=y
 finished=-1
 
-STATIONS_dir=$SEM_HOME/DATA/STATIONS_DATABASE/
+STATIONS_dir=$SEM3D_HOME/DATA/STATIONS_DATABASE/
 
 echo ''
 echo '            *** GET STATIONS ***       '
