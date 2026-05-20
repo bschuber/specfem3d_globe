@@ -1,8 +1,8 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -73,6 +73,7 @@ FC_FUNC_(show_adios2_all_variables,SHOW_ADIOS2_ALL_VARIABLES)(adios2_io **adios_
   printf("variables: %i\n",(int)nvars);
   for (int i = 0; i < nvars; i++){
     adios2_variable *var = adios_vars[i];
+    if (var == NULL) continue;
 
     size_t len;
     ret = adios2_variable_name(NULL, &len, var);
@@ -140,5 +141,21 @@ FC_FUNC_(show_adios2_all_attributes,SHOW_ADIOS2_ALL_ATTRIBUTES)(adios2_io **adio
 
 }
 
+/* ------------------------------------------------------------- */
+
+void
+FC_FUNC_(get_adios2_version_numbers,GET_ADIOS2_VERSION_NUMBERS)(int* major, int* minor) {
+
+// this routine can be called in fortran code to determine the compiled ADIOS2 version.
+//
+// adios header files define in include/adios2/common/ADIOSConfig.h :
+// #define ADIOS2_VERSION_STR   "2.8.3"
+// #define ADIOS2_VERSION_MAJOR 2
+// #define ADIOS2_VERSION_MINOR 8
+
+  *major = ADIOS2_VERSION_MAJOR;
+  *minor = ADIOS2_VERSION_MINOR;
+
+}
 #endif
 

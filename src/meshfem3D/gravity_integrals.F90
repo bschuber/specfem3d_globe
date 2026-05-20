@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -35,9 +35,13 @@
 
 ! initializes integrals
 
-  use constants
+  use constants, only: myrank,IMAIN,ZERO,CUSTOM_REAL,SIZE_DOUBLE, &
+    GRAVITY_INTEGRALS,REUSE_EXISTING_OBSERVATION_SURF, &
+    ONLY_COMPUTE_CENTER_OF_MASS,COMPUTE_CRUST_CONTRIB_ONLY,SHIFT_TO_THIS_CENTER_OF_MASS, &
+    NX_OBSERVATION,NY_OBSERVATION, &
+    x_shift,y_shift,z_shift
 
-  use meshfem3D_par, only: g_x,g_y,g_z,G_xx,G_yy,G_zz,G_xy,G_xz,G_yz
+  use meshfem_par, only: g_x,g_y,g_z,G_xx,G_yy,G_zz,G_xy,G_xz,G_yz
 
   implicit none
 
@@ -102,14 +106,14 @@
 
   use shared_parameters, only: R_PLANET
 
-  use meshfem3D_par, only: x_observation,y_observation,z_observation, &
+  use meshfem_par, only: x_observation,y_observation,z_observation, &
                            lon_observation,lat_observation,ELLIPTICITY,TOPOGRAPHY,OUTPUT_FILES
 
-  use meshfem3D_models_par, only: nspl,rspl,ellipicity_spline,ellipicity_spline2,ibathy_topo
+  use meshfem_models_par, only: nspl_ellip,rspl_ellip,ellipicity_spline,ellipicity_spline2,ibathy_topo
 
   implicit none
 
-! local variables
+  ! local variables
   integer :: ix,iy,ichunk,ier
 
   double precision :: gamma,x,y,rgt
@@ -118,12 +122,12 @@
 
   double precision :: r,lat,lon,elevation
 
-! the observation surface is always above the whole Earth, thus each mesh chunk has a size of PI / 2 in each direction
+  ! the observation surface is always above the whole Earth, thus each mesh chunk has a size of PI / 2 in each direction
   double precision, parameter :: ANGULAR_WIDTH_XI_RAD = PI_OVER_TWO, ANGULAR_WIDTH_ETA_RAD = PI_OVER_TWO
 
-! reuse an existing observation surface created in another run and stored to disk,
-! so that we are sure that they are exactly the same (for instance when comparing results for a reference ellipsoidal Earth
-! and results for a 3D Earth with topography)
+  ! reuse an existing observation surface created in another run and stored to disk,
+  ! so that we are sure that they are exactly the same (for instance when comparing results for a reference ellipsoidal Earth
+  ! and results for a 3D Earth with topography)
   if (REUSE_EXISTING_OBSERVATION_SURF) then
 
     if (myrank == 0) then
@@ -131,7 +135,7 @@
            status='old',action='read',iostat=ier)
       if (ier /= 0 ) call exit_mpi(myrank,'Error opening file for REUSE_EXISTING_OBSERVATION_SURF')
 
-!     loop on all the chunks and then on all the observation nodes in each chunk
+      ! loop on all the chunks and then on all the observation nodes in each chunk
       do ichunk = 1,NCHUNKS_MAX
         do iy = 1,NY_OBSERVATION
           do ix = 1,NX_OBSERVATION
@@ -144,12 +148,12 @@
 
     endif
 
-!   implicitly converts the 3D to 1D arrays
+    ! implicitly converts the 3D to 1D arrays
     call bcast_all_dp(x_observation, NX_OBSERVATION * NY_OBSERVATION * NCHUNKS_MAX)
     call bcast_all_dp(y_observation, NX_OBSERVATION * NY_OBSERVATION * NCHUNKS_MAX)
     call bcast_all_dp(z_observation, NX_OBSERVATION * NY_OBSERVATION * NCHUNKS_MAX)
 
-!   loop on all the chunks and then on all the observation nodes in each chunk
+    ! loop on all the chunks and then on all the observation nodes in each chunk
     do ichunk = 1,NCHUNKS_MAX
       do iy = 1,NY_OBSERVATION
         do ix = 1,NX_OBSERVATION
@@ -159,7 +163,7 @@
           z_top = z_observation(ix,iy,ichunk)
 
           ! converts geocentric coordinates x/y/z to geographic radius/latitude/longitude (in degrees)
-          call xyz_2_rlatlon_dble(x_top,y_top,z_top,r,lat,lon)
+          call xyz_2_rlatlon_dble(x_top,y_top,z_top,r,lat,lon,ELLIPTICITY)
 
           ! store the values obtained for future display with GMT
           if (lon > 180.0d0 ) lon = lon - 360.0d0
@@ -179,7 +183,7 @@
                                                                                                  action='write')
   endif
 
-! loop on all the chunks and then on all the observation nodes in each chunk
+  ! loop on all the chunks and then on all the observation nodes in each chunk
   do ichunk = 1,NCHUNKS_MAX
     do iy = 1,NY_OBSERVATION
       do ix = 1,NX_OBSERVATION
@@ -195,11 +199,11 @@
 
       gamma = ONE / sqrt(ONE + x*x + y*y)
 
-! first compute the position of the points exactly at the free surface of the Earth (without the oceans)
-! keeping in mind that the code non-dimensionalizes the radius of the spherical Earth to one
-      rgt = R_UNIT_SPHERE*gamma
+      ! first compute the position of the points exactly at the free surface of the Earth (without the oceans)
+      ! keeping in mind that the code non-dimensionalizes the radius of the spherical Earth to one
+      rgt = R_UNIT_SPHERE * gamma
 
-    ! define the mesh points on the top and the bottom in the six regions of the cubed sphere
+      ! define the mesh points on the top and the bottom in the six regions of the cubed sphere
       select case (ichunk)
 
         case (CHUNK_AB)
@@ -244,10 +248,10 @@
       end select
 
       ! add ellipticity
-      if (ELLIPTICITY) call get_ellipticity_single_point(x_top,y_top,z_top,nspl,rspl,ellipicity_spline,ellipicity_spline2)
+      if (ELLIPTICITY) call add_ellipticity(x_top,y_top,z_top,nspl_ellip,rspl_ellip,ellipicity_spline,ellipicity_spline2)
 
       ! converts geocentric coordinates x/y/z to geographic radius/latitude/longitude (in degrees)
-      call xyz_2_rlatlon_dble(x_top,y_top,z_top,r,lat,lon)
+      call xyz_2_rlatlon_dble(x_top,y_top,z_top,r,lat,lon,ELLIPTICITY)
 
       ! compute elevation at current point
       if (TOPOGRAPHY) then
@@ -310,7 +314,7 @@
 
   use constants
 
-  use meshfem3D_par, only: OUTPUT_FILES,NCHUNKS, &
+  use meshfem_par, only: OUTPUT_FILES,NCHUNKS, &
     x_observation,y_observation,z_observation,g_x,g_y,g_z,G_xx,G_yy,G_zz,G_xy,G_xz,G_yz
 
   implicit none
@@ -402,7 +406,7 @@
           y_meshpoint = ystore(i,j,k,ispec)
           z_meshpoint = zstore(i,j,k,ispec)
 
-!! DK DK for gravity integral calculations we may want to shift the reference frame to a pre-computed center of mass
+          ! for gravity integral calculations we may want to shift the reference frame to a pre-computed center of mass
           if (SHIFT_TO_THIS_CENTER_OF_MASS) then
             x_meshpoint = x_meshpoint - x_shift
             y_meshpoint = y_meshpoint - y_shift
@@ -518,8 +522,9 @@
 
   subroutine finalize_gravity_integrals()
 
-  use meshfem3D_par
-  use meshfem3D_models_par
+  use constants, only: SI_UNITS_TO_EOTVOS,IXR,IYR,ICHUNKR,ONLY_COMPUTE_CENTER_OF_MASS
+  use meshfem_par
+  use meshfem_models_par
 
   implicit none
 

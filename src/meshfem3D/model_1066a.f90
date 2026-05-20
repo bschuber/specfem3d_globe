@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -34,6 +34,8 @@
 !--------------------------------------------------------------------------------------------------
 
   module model_1066a_par
+
+  implicit none
 
   ! number of layers in DATA/1066a/1066a.dat
   integer, parameter :: NR_1066A = 160

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -45,7 +45,7 @@ module AVS_DX_global_mod
     real(kind=4), dimension(:), allocatable :: x_adios, y_adios, z_adios
     integer(kind=4), dimension(:), allocatable :: idoubling, iglob1, iglob2, &
         iglob3, iglob4, iglob5, iglob6, iglob7, iglob8
-  endtype
+  endtype avs_dx_global_t
 
 contains
 
@@ -74,21 +74,21 @@ subroutine define_AVS_DX_global_data_adios(nspec, ibool, &
   integer(kind=8) :: local_dim
 
   ! Dummy arrays for type inference inside adios helpers
-  real(kind=4), dimension(1) :: dummy_real1d
-  integer(kind=4), dimension(1) :: dummy_int1d
+  real(kind=4), dimension(:), allocatable :: dummy_real1d
+  integer(kind=4), dimension(:), allocatable :: dummy_int1d
 
   mask_ibool(:) = .false.
 
   ! mark global AVS or DX points
   do ispec = 1,nspec
-    iglob1=ibool(1,1,1,ispec)
-    iglob2=ibool(NGLLX,1,1,ispec)
-    iglob3=ibool(NGLLX,NGLLY,1,ispec)
-    iglob4=ibool(1,NGLLY,1,ispec)
-    iglob5=ibool(1,1,NGLLZ,ispec)
-    iglob6=ibool(NGLLX,1,NGLLZ,ispec)
-    iglob7=ibool(NGLLX,NGLLY,NGLLZ,ispec)
-    iglob8=ibool(1,NGLLY,NGLLZ,ispec)
+    iglob1 = ibool(1,1,1,ispec)
+    iglob2 = ibool(NGLLX,1,1,ispec)
+    iglob3 = ibool(NGLLX,NGLLY,1,ispec)
+    iglob4 = ibool(1,NGLLY,1,ispec)
+    iglob5 = ibool(1,1,NGLLZ,ispec)
+    iglob6 = ibool(NGLLX,1,NGLLZ,ispec)
+    iglob7 = ibool(NGLLX,NGLLY,NGLLZ,ispec)
+    iglob8 = ibool(1,NGLLY,NGLLZ,ispec)
     mask_ibool(iglob1) = .true.
     mask_ibool(iglob2) = .true.
     mask_ibool(iglob3) = .true.
@@ -132,6 +132,14 @@ subroutine define_AVS_DX_global_data_adios(nspec, ibool, &
   allocate(avs_dx_adios%iglob8(nspec), stat=ierr)
   if (ierr /= 0) call exit_MPI(myrank, "Error allocating iglob8.")
 
+  allocate(dummy_real1d(npoin), stat=ierr)
+  if (ierr /= 0) call exit_MPI(myrank, "Error allocating dummy_real.")
+  dummy_real1d(:) = 0.0
+
+  allocate(dummy_int1d(nspec), stat=ierr)
+  if (ierr /= 0) call exit_MPI(myrank, "Error allocating dummy_real.")
+  dummy_int1d(:) = 0
+
   !--- Variables for '...AVS_DXpoints.txt'
   local_dim = npoin
   call define_adios_global_array1D(myadios_group, group_size_inc, local_dim, &
@@ -162,6 +170,8 @@ subroutine define_AVS_DX_global_data_adios(nspec, ibool, &
                                    '', "elements/num_ibool_AVS_DX_iglob7", dummy_int1d)
   call define_adios_global_array1D(myadios_group, group_size_inc, local_dim, &
                                    '', "elements/num_ibool_AVS_DX_iglob8", dummy_int1d)
+
+  deallocate(dummy_real1d,dummy_int1d)
 
 end subroutine define_AVS_DX_global_data_adios
 
@@ -205,14 +215,14 @@ end subroutine define_AVS_DX_global_data_adios
 
 ! mark global AVS or DX points
   do ispec = 1,nspec
-    iglob1=ibool(1,1,1,ispec)
-    iglob2=ibool(NGLLX,1,1,ispec)
-    iglob3=ibool(NGLLX,NGLLY,1,ispec)
-    iglob4=ibool(1,NGLLY,1,ispec)
-    iglob5=ibool(1,1,NGLLZ,ispec)
-    iglob6=ibool(NGLLX,1,NGLLZ,ispec)
-    iglob7=ibool(NGLLX,NGLLY,NGLLZ,ispec)
-    iglob8=ibool(1,NGLLY,NGLLZ,ispec)
+    iglob1 = ibool(1,1,1,ispec)
+    iglob2 = ibool(NGLLX,1,1,ispec)
+    iglob3 = ibool(NGLLX,NGLLY,1,ispec)
+    iglob4 = ibool(1,NGLLY,1,ispec)
+    iglob5 = ibool(1,1,NGLLZ,ispec)
+    iglob6 = ibool(NGLLX,1,NGLLZ,ispec)
+    iglob7 = ibool(NGLLX,NGLLY,NGLLZ,ispec)
+    iglob8 = ibool(1,NGLLY,NGLLZ,ispec)
     mask_ibool(iglob1) = .true.
     mask_ibool(iglob2) = .true.
     mask_ibool(iglob3) = .true.
@@ -232,14 +242,14 @@ end subroutine define_AVS_DX_global_data_adios
   ! fill the structure with global AVS or DX points
   numpoin = 0
   do ispec = 1,nspec
-    iglob1=ibool(1,1,1,ispec)
-    iglob2=ibool(NGLLX,1,1,ispec)
-    iglob3=ibool(NGLLX,NGLLY,1,ispec)
-    iglob4=ibool(1,NGLLY,1,ispec)
-    iglob5=ibool(1,1,NGLLZ,ispec)
-    iglob6=ibool(NGLLX,1,NGLLZ,ispec)
-    iglob7=ibool(NGLLX,NGLLY,NGLLZ,ispec)
-    iglob8=ibool(1,NGLLY,NGLLZ,ispec)
+    iglob1 = ibool(1,1,1,ispec)
+    iglob2 = ibool(NGLLX,1,1,ispec)
+    iglob3 = ibool(NGLLX,NGLLY,1,ispec)
+    iglob4 = ibool(1,NGLLY,1,ispec)
+    iglob5 = ibool(1,1,NGLLZ,ispec)
+    iglob6 = ibool(NGLLX,1,NGLLZ,ispec)
+    iglob7 = ibool(NGLLX,NGLLY,NGLLZ,ispec)
+    iglob8 = ibool(1,NGLLY,NGLLZ,ispec)
     if (.not. mask_ibool(iglob1)) then
       numpoin = numpoin + 1
       num_ibool_AVS_DX(iglob1) = numpoin
@@ -313,14 +323,14 @@ end subroutine define_AVS_DX_global_data_adios
 
   ! AVS or DX elements
   do ispec = 1,nspec
-    iglob1=ibool(1,1,1,ispec)
-    iglob2=ibool(NGLLX,1,1,ispec)
-    iglob3=ibool(NGLLX,NGLLY,1,ispec)
-    iglob4=ibool(1,NGLLY,1,ispec)
-    iglob5=ibool(1,1,NGLLZ,ispec)
-    iglob6=ibool(NGLLX,1,NGLLZ,ispec)
-    iglob7=ibool(NGLLX,NGLLY,NGLLZ,ispec)
-    iglob8=ibool(1,NGLLY,NGLLZ,ispec)
+    iglob1 = ibool(1,1,1,ispec)
+    iglob2 = ibool(NGLLX,1,1,ispec)
+    iglob3 = ibool(NGLLX,NGLLY,1,ispec)
+    iglob4 = ibool(1,NGLLY,1,ispec)
+    iglob5 = ibool(1,1,NGLLZ,ispec)
+    iglob6 = ibool(NGLLX,1,NGLLZ,ispec)
+    iglob7 = ibool(NGLLX,NGLLY,NGLLZ,ispec)
+    iglob8 = ibool(1,NGLLY,NGLLZ,ispec)
 
     avs_dx_adios%iglob1 = num_ibool_AVS_DX(iglob1)
     avs_dx_adios%iglob2 = num_ibool_AVS_DX(iglob2)

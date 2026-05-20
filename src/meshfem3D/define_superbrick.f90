@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -26,7 +26,7 @@
 !=====================================================================
 
 ! define the superbrick that implements the symmetric four-to-two mesh doubling.
-! Generated automatically by a script: UTILS/doubling_brick/define_superbrick.pl
+! Generated automatically by a script: utils/small_utilities/doubling_brick/define_superbrick.pl
 
   subroutine define_superbrick(x_superbrick,y_superbrick,z_superbrick,ibool_superbrick,iboun_sb)
 

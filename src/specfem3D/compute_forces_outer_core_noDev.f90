@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -30,7 +30,8 @@
                                              A_array_rotation,B_array_rotation, &
                                              A_array_rotation_lddrk,B_array_rotation_lddrk, &
                                              displfluid,accelfluid, &
-                                             div_displfluid,iphase)
+                                             div_displfluid,iphase, &
+                                             pgrav_outer_core)
 
   use constants_solver
 
@@ -49,6 +50,10 @@
     phase_ispec_inner => phase_ispec_inner_outer_core, &
     nspec_outer => nspec_outer_outer_core, &
     nspec_inner => nspec_inner_outer_core
+
+  ! full gravity
+  use specfem_par_full_gravity, only: &
+    gravity_rho_g_over_kappa => gravity_rho_g_over_kappa_outer_core
 
   implicit none
 
@@ -71,6 +76,9 @@
 
   ! inner/outer element run flag
   integer,intent(in) :: iphase
+
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: pgrav_outer_core
 
   ! local parameters
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: tempx1,tempx2,tempx3
@@ -96,7 +104,7 @@
 !   big loop over all spectral elements in the fluid
 ! ****************************************************
 
-  if (MOVIE_VOLUME .and. NSPEC_OUTER_CORE_3DMOVIE /= 1 .and. (iphase == 1)) then
+  if (MOVIE_VOLUME .and. NSPEC_OUTER_CORE_3DMOVIE > 1 .and. (iphase == 1)) then
     div_displfluid(:,:,:,:) = 0._CUSTOM_REAL
   endif
 
@@ -130,7 +138,7 @@
             tempx3l = tempx3l + displfluid(ibool(i,j,l,ispec)) * hprime_zz(k,l)
           enddo
 
-          ! get derivatives of velocity potential with respect to x, y and z
+          ! get derivatives of potential with respect to x, y and z
           xixl = xix(i,j,k,ispec)
           xiyl = xiy(i,j,k,ispec)
           xizl = xiz(i,j,k,ispec)
@@ -250,11 +258,17 @@
                                    + dpotentialdy_with_rot * vec_y &
                                    + dpotentialdzl         * vec_z)
 
+            ! full gravity contribution
+            if (FULL_GRAVITY_VAL .and. .not. DISCARD_GCONTRIB) then
+              gravity_term(i,j,k) = gravity_term(i,j,k) &
+                    - gravity_rho_g_over_kappa(iglob) * jacobianl * wgll_cube(i,j,k) * pgrav_outer_core(iglob)
+            endif
+
             ! divergence of displacement field with gravity on
             ! note: these calculations are only considered for SIMULATION_TYPE == 1 .and. SAVE_FORWARD
             !          and one has set MOVIE_VOLUME_TYPE == 4 when MOVIE_VOLUME is .true.;
             !         in case of SIMULATION_TYPE == 3, it gets overwritten by compute_kernels_outer_core()
-            if (MOVIE_VOLUME .and. NSPEC_OUTER_CORE_3DMOVIE /= 1) then
+            if (MOVIE_VOLUME .and. NSPEC_OUTER_CORE_3DMOVIE > 1) then
               div_displfluid(i,j,k,ispec) = dpotentialdx_with_rot * vec_x &
                                           + dpotentialdy_with_rot * vec_y &
                                           + dpotentialdzl * vec_z

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -27,10 +27,12 @@
 
   module constants
 
+  implicit none
+
   include "constants.h"
 
   ! proc number for MPI process
-  integer :: myrank
+  integer :: myrank = 0
 
   ! a negative initial value is a convention that indicates that groups
   ! (i.e. sub-communicators, one per run) are off by default
@@ -59,13 +61,13 @@
 
   ! seismograms
   integer :: NTSTEP_BETWEEN_OUTPUT_SEISMOS,NTSTEP_BETWEEN_READ_ADJSRC,NTSTEP_BETWEEN_FRAMES, &
-             NTSTEP_BETWEEN_OUTPUT_INFO
+             NTSTEP_BETWEEN_OUTPUT_INFO,NTSTEP_BETWEEN_OUTPUT_SAMPLE
 
   double precision :: RECORD_LENGTH_IN_MINUTES
 
   logical :: RECEIVERS_CAN_BE_BURIED
   logical :: OUTPUT_SEISMOS_ASCII_TEXT,OUTPUT_SEISMOS_SAC_ALPHANUM,OUTPUT_SEISMOS_SAC_BINARY, &
-             OUTPUT_SEISMOS_ASDF, &
+             OUTPUT_SEISMOS_ASDF,OUTPUT_SEISMOS_3D_ARRAY,OUTPUT_SEISMOS_HDF5, &
              ROTATE_SEISMOGRAMS_RT,WRITE_SEISMOGRAMS_BY_MAIN, &
              SAVE_ALL_SEISMOS_IN_ONE_FILE,USE_BINARY_FOR_LARGE_FILE,READ_ADJSRC_ASDF
 
@@ -74,6 +76,7 @@
 
   ! sources
   logical :: USE_FORCE_POINT_SOURCE
+  logical :: USE_SINSQ_STF = .false.
   logical :: USE_MONOCHROMATIC_CMT_SOURCE,PRINT_SOURCE_TIME_FUNCTION
 
   ! checkpointing/restart
@@ -100,6 +103,19 @@
   logical :: ELLIPTICITY,GRAVITY,ROTATION,TOPOGRAPHY,OCEANS, &
              ATTENUATION
 
+  ! full gravity support
+  logical :: FULL_GRAVITY = .false.
+  integer :: POISSON_SOLVER = 0   ! 0 == builtin / 1 == PETSc solver
+
+  ! regional mesh cut-off
+  logical :: REGIONAL_MESH_CUTOFF = .false.
+  ! regional mesh cut-off depth (in km)
+  ! possible selections: 24.4d0, 80.d0, 220.d0, 400.d0, 600.d0, 670.d0, 771.d0
+  double precision :: REGIONAL_MESH_CUTOFF_DEPTH = 400.d0
+  ! regional mesh cut-off w/ a second doubling layer below 220km interface
+  logical :: REGIONAL_MESH_ADD_2ND_DOUBLING = .false.
+
+  ! absorbing boundary conditions
   logical :: ABSORBING_CONDITIONS
 
   ! absorbing sponge layer
@@ -161,6 +177,60 @@
   double precision :: USER_DT = -1.0  ! negative values will be ignored by default
   integer :: USER_NSTEP = -1          ! negative to ignore by default
 
+  ! (optional) local mesh parameters
+  ! for regional cutoff meshes (REGIONAL_MESH_CUTOFF must be .true. in Par_file)
+  ! this will create a local mesh, i.e., doesn't honor Moho/R80/R220, but creates a crust & mantle mesh
+  ! separated at the fictitious moho depth (at 40 or 35 km), down to the REGIONAL_MESH_CUTOFF value.
+  !
+  ! Additionally, this local mesh can have up to 5 doubling layers;
+  ! with the doubling layer index specified by the NZ_DOUBLING_* values.
+  !
+  ! flag to switch on local mesh
+  logical :: USE_LOCAL_MESH = .false.
+
+  ! total number of mesh layers for local mesh
+  ! (moho used will be the fictitious moho depth, i.e., at 40 or 35 km depth depending on EARTH_RMOHO_STRETCH_ADJUSTMENT)
+  integer :: LOCAL_MESH_NUMBER_OF_LAYERS_CRUST = 4
+  integer :: LOCAL_MESH_NUMBER_OF_LAYERS_MANTLE = 8
+
+  ! number of doubling layers
+  integer :: NDOUBLINGS = 2
+  ! position of doubling layer (counted from top down)
+  integer :: NZ_DOUBLING_1 = 2
+  integer :: NZ_DOUBLING_2 = 5
+  integer :: NZ_DOUBLING_3 = 0
+  integer :: NZ_DOUBLING_4 = 0
+  integer :: NZ_DOUBLING_5 = 0
+
+  ! (optional) scattering perturbations
+  logical :: ADD_SCATTERING_PERTURBATIONS = .false.
+  double precision :: SCATTERING_STRENGTH = 0.d0
+  double precision :: SCATTERING_CORRELATION = 1.d0
+
+  ! (optional) simultaneous run execution shifts
+  logical :: SHIFT_SIMULTANEOUS_RUNS = .false.
+  double precision :: FILESYSTEM_IO_BANDWIDTH = 0.d0
+
+  ! HDF5 file i/o
+  logical :: HDF5_ENABLED    = .false. ! for all databases i/o in hdf5
+  logical :: HDF5_FOR_MOVIES = .false. ! for movies (shakemap, surface movies, volume movies)
+
+  ! HDF5 IO server
+  ! number of io dedicated nodes
+  integer :: HDF5_IO_NODES = 0
+
+  ! HDF5 IO mode (collective or independent)
+  logical :: H5_COL = .true.
+
+  ! flag for io-dedicated/compute node.
+  logical :: IO_storage_task = .false.
+  logical :: IO_compute_task = .true.
+
+  ! UCB Source time function parameters
+  logical :: STF_IS_UCB_HEAVISIDE = .false.  ! source-time function is a UCB-style filtered heaviside
+  double precision :: UCB_SOURCE_T1 = 400.d0, UCB_SOURCE_T2 = 250.d0, UCB_SOURCE_T3 = 53.d0, UCB_SOURCE_T4 = 40.d0
+  double precision :: UCB_TAU = 400.d0
+
   end module shared_input_parameters
 
 !
@@ -200,6 +270,8 @@
 
   ! shortest minimum period resolved by mesh (empirical formula)
   double precision :: T_min_period
+  ! shortest wavelength resolved by mesh (empirical; in km/s)
+  double precision :: estimated_min_wavelength
 
   ! number of sources given in CMTSOLUTION file
   integer :: NSOURCES
@@ -223,8 +295,12 @@
   ! radii of layers
   double precision :: ROCEAN,RMIDDLE_CRUST,RMOHO,R80,R120,R220,R400, &
                       R600,R670,R771,RTOPDDOUBLEPRIME,RCMB,RICB, &
-                      R_CENTRAL_CUBE, &
-                      RMOHO_FICTITIOUS_IN_MESHER,R80_FICTITIOUS_IN_MESHER
+                      R_CENTRAL_CUBE
+
+  ! infinite layer radius
+  double precision :: RINF
+
+  double precision :: RMOHO_FICTITIOUS_IN_MESHER,R80_FICTITIOUS_IN_MESHER
 
   ! densities
   double precision :: RHO_TOP_OC,RHO_BOTTOM_OC,RHO_OCEANS
@@ -241,17 +317,26 @@
   logical :: MODEL_3D_MANTLE_PERTUBATIONS,HETEROGEN_3D_MANTLE
   logical :: CEM_REQUEST,CEM_ACCEPT
 
+  ! EMC models
+  logical :: EMC_MODEL
+  logical :: EMC_MODEL_TISO        ! using tiso parameterization (vpv,vph,vsv,vsh,eta) from EMC model
+  logical :: EMC_MODEL_QMU         ! using attenuation (Qmu) from EMC model
+
+  ! GLL models
   logical :: MODEL_GLL
   integer :: MODEL_GLL_TYPE
 
-  logical :: ATTENUATION_3D
-  logical :: ATTENUATION_GLL
+  logical :: ATTENUATION_3D = .false.
+  logical :: ATTENUATION_3D_BERKELEY = .false.
+  logical :: ATTENUATION_GLL = .false.
+
   logical :: INCLUDE_CENTRAL_CUBE,INFLATE_CENTRAL_CUBE
 
+  ! this is used in UTILS/estimate_best_values_runs.f90 only, to estimate memory use
   logical :: EMULATE_ONLY = .false.
 
-! honor PREM Moho or not
-! doing so drastically reduces the stability condition and therefore the time step
+  ! honor PREM Moho or not
+  ! doing so drastically reduces the stability condition and therefore the time step
   logical :: HONOR_1D_SPHERICAL_MOHO,CASE_3D
 
   ! this for all the regions

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -40,6 +40,8 @@
 !--------------------------------------------------------------------------------------------------
 
   module model_crustmaps_par
+
+  implicit none
 
   ! General Crustmaps parameters
   integer, parameter :: NLAYERS_CRUSTMAP = 5
@@ -206,7 +208,7 @@
 
   ! compute average values for North and South pole
   do l = 1,NLAYERS_CRUSTMAP
-    do i=1,360*CRUSTMAP_RESOLUTION
+    do i = 1,360*CRUSTMAP_RESOLUTION
       thicknessnp(l) =  thicknessnp(l)+thickness(1,i,l)
       thicknesssp(l) = thicknesssp(l)+thickness(180*CRUSTMAP_RESOLUTION,i,l)
       densitynp(l) = densitynp(l)+density(1,i,l)
@@ -291,7 +293,7 @@
     call exit_MPI(0, 'Error model crustmap')
   endif
 
-  do ila=1,180*CRUSTMAP_RESOLUTION
+  do ila = 1,180*CRUSTMAP_RESOLUTION
     read(IIN,*,iostat=ier) (var(ila,iln),iln=1,360*CRUSTMAP_RESOLUTION)
     if (ier /= 0) then
       print *,'Error: reading crustmap file entry failed: ',trim(str_crust),' res:',CRUSTMAP_RESOLUTION,'entry:',ila,iln
@@ -380,28 +382,33 @@
 
 ! if (x > x3 .and. INCLUDE_SEDIMENTS_IN_CRUST .and. h_sed > MINIMUM_SEDIMENT_THICKNESS) then
   if (x > x3 .and. INCLUDE_SEDIMENTS_IN_CRUST .and. thicks(1) > THICKNESS_TOL) then
-   vp = vps(1)
-   vs = vss(1)
-   rho = rhos(1)
+    ! soft sediment
+    vp = vps(1)
+    vs = vss(1)
+    rho = rhos(1)
 ! else if (x > x4 .and. INCLUDE_SEDIMENTS_IN_CRUST .and. h_sed > MINIMUM_SEDIMENT_THICKNESS) then
   else if (x > x4 .and. INCLUDE_SEDIMENTS_IN_CRUST .and. thicks(2) > THICKNESS_TOL) then
-   vp = vps(2)
-   vs = vss(2)
-   rho = rhos(2)
+    ! hard sediment
+    vp = vps(2)
+    vs = vss(2)
+    rho = rhos(2)
   else if (x > x5 .and. thicks(3) > THICKNESS_TOL) then
-   vp = vps(3)
-   vs = vss(3)
-   rho = rhos(3)
+    ! upper crust
+    vp = vps(3)
+    vs = vss(3)
+    rho = rhos(3)
   else if (x > x6 .and. thicks(4) > THICKNESS_TOL) then
-   vp = vps(4)
-   vs = vss(4)
-   rho = rhos(4)
+    ! middle crust
+    vp = vps(4)
+    vs = vss(4)
+    rho = rhos(4)
   else if ((x > x7 .and. thicks(5) > THICKNESS_TOL) .or. elem_in_crust) then
-   vp = vps(5)
-   vs = vss(5)
-   rho = rhos(5)
+    ! lower crust
+    vp = vps(5)
+    vs = vss(5)
+    rho = rhos(5)
   else
-   found_crust = .false.
+    found_crust = .false.
   endif
 
   !   non-dimensionalize
@@ -412,7 +419,7 @@
     vs = vs*1000.0d0/(R_PLANET*scaleval)
     rho = rho*1000.0d0/RHOAV
   else
-    ! takes ficticious values
+    ! takes fictitious values
     !vp = 20.0*1000.0d0/(R_PLANET*scaleval)
     !vs = 20.0*1000.0d0/(R_PLANET*scaleval)
     !rho = 20.0*1000.0d0/RHOAV
@@ -473,8 +480,8 @@
   integer :: num_points
   integer :: i,ipoin,iupcolat,ileftlng,irightlng
 
-! get integer colatitude and longitude of crustal cap
-! -90 < lat < 90 -180 < lon < 180
+  ! get integer colatitude and longitude of crustal cap
+  ! -90 < lat < 90 -180 < lon < 180
   if (lat > 90.0d0 .or. lat < -90.0d0 .or. lon > 180.0d0 .or. lon < -180.0d0) &
     write(*,*) lat,' ',lon, ' error in latitude/longitude range in crust'
 
@@ -499,9 +506,10 @@
   case (IPLANET_MARS,IPLANET_MOON)
     ! Mars, Moon
     ! for global scale
-    cap_degree = 2.d0
-    !cap_degree = 1.d0 / CRUSTMAP_RESOLUTION
-    !print *,"HELLO"
+    !cap_degree = 2.d0
+    ! by default uses CAP smoothing with crustmap resolution, e.g. 1/4 degree
+    cap_degree = 1.d0 / CRUSTMAP_RESOLUTION
+    ! gets smoothing points and weights
     call smooth_weights_CAP_vardegree(lon,lat,xlon,xlat,weight,cap_degree,NTHETA,NPHI)
     num_points = NTHETA*NPHI
 
@@ -577,9 +585,9 @@
 
     ! interpolates location and crust values
     if (iupcolat == 0) then
-       weightup=weightup*2
+       weightup = weightup*2
     else if (iupcolat == 180*CRUSTMAP_RESOLUTION) then
-       weightup=2*weightup-1
+       weightup = 2*weightup-1
     endif
 
     if (ileftlng == 360*CRUSTMAP_RESOLUTION) then
@@ -588,8 +596,8 @@
       irightlng = ileftlng+1
     endif
 
-    weightul=weightup*weightleft
-    weightur=weightup*(1.0-weightleft)
+    weightul = weightup*weightleft
+    weightur = weightup*(1.0-weightleft)
     weightll=(1.0-weightup)*weightleft
     weightlr=(1.0-weightup)*(1.0-weightleft)
 
@@ -676,27 +684,28 @@
   if (lat > 90.0d0 .or. lat < -90.0d0 .or. lng > 180.0d0 .or. lng < -180.0d0) &
     stop 'Error in latitude/longitude range in ibilinearmap'
 
-! map longitudes to [0,360]
+  ! map longitudes to [0,360]
   if (lng < 0) then
-    xlng=lng+360.0
+    xlng = lng+360.0
   else
-    xlng=lng
+    xlng = lng
   endif
 
-  buffer=0.5+((90.0-lat)*CRUSTMAP_RESOLUTION)
-  iupcolat=int(buffer)
-  weightup=1.0-(buffer-dble(iupcolat))
+  ! latitude index & weight
+  buffer = 0.5+((90.0-lat)*CRUSTMAP_RESOLUTION)
+  iupcolat = int(buffer)
+  weightup = 1.0-(buffer-dble(iupcolat))
 
   if (iupcolat < 0) iupcolat = 0
-  if (iupcolat > 180*CRUSTMAP_RESOLUTION)  iupcolat=180*CRUSTMAP_RESOLUTION
+  if (iupcolat > 180*CRUSTMAP_RESOLUTION)  iupcolat = 180*CRUSTMAP_RESOLUTION
 
+  ! longitude index & weight
+  buffer = 0.5+(xlng*CRUSTMAP_RESOLUTION)
+  ileftlng = int(buffer)
+  weightleft = 1.0-(buffer-dble(ileftlng))
 
-  buffer=0.5+(xlng*CRUSTMAP_RESOLUTION)
-  ileftlng=int(buffer)
-  weightleft=1.0-(buffer-dble(ileftlng))
-
-  if (ileftlng < 1) ileftlng=360*CRUSTMAP_RESOLUTION
-  if (ileftlng > 360*CRUSTMAP_RESOLUTION) ileftlng=1
+  if (ileftlng < 1) ileftlng = 360*CRUSTMAP_RESOLUTION
+  if (ileftlng > 360*CRUSTMAP_RESOLUTION) ileftlng = 1
 
   end subroutine ibilinearmap
 

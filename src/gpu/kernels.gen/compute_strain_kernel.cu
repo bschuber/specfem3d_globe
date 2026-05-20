@@ -5,8 +5,8 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -86,7 +86,6 @@ static __device__ void compute_element_strain_undoatt(const int ispec, const int
   int K;
   int J;
   int I;
-  int l;
   int offset;
   float tempx1l;
   float tempx2l;
@@ -135,7 +134,7 @@ static __device__ void compute_element_strain_undoatt(const int ispec, const int
   tempz2l = 0.0f;
   tempz3l = 0.0f;
 
-  for (l = 0; l <= NGLLX - (1); l += 1) {
+  for (int l = 0; l < NGLLX; l += 1) {
     fac1 = sh_hprime_xx[(l) * (NGLLX) + I];
     tempx1l = tempx1l + (s_dummyx_loc[(K) * (NGLL2) + (J) * (NGLLX) + l]) * (fac1);
     tempy1l = tempy1l + (s_dummyy_loc[(K) * (NGLL2) + (J) * (NGLLX) + l]) * (fac1);
@@ -209,9 +208,7 @@ __global__ void compute_strain_kernel(const float * d_displ, const float * d_vel
   if (ispec < NSPEC) {
     compute_element_strain_undoatt(ispec, ijk_ispec, d_ibool, s_dummyx_loc, s_dummyy_loc, s_dummyz_loc, d_xix, d_xiy, d_xiz, d_etax, d_etay, d_etaz, d_gammax, d_gammay, d_gammaz, sh_hprime_xx, epsdev,  &eps_trace_over_3);
 
-    if (NSPEC_STRAIN_ONLY == 1) {
-      epsilon_trace_over_3[tx] = eps_trace_over_3;
-    } else {
+    if (NSPEC_STRAIN_ONLY > 1) {
       epsilon_trace_over_3[ijk_ispec] = eps_trace_over_3;
     }
     epsilondev_xx[ijk_ispec] = epsdev[0];

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -27,8 +27,11 @@
 
   subroutine create_meshes()
 
+  use constants, only: ADD_TRINF,NLAYER_TRINF
   use shared_parameters, only: T_min_period,ATTENUATION
-  use meshfem3D_par
+
+  use meshfem_par
+  use regions_mesh_par2, only: NSPEC2D_MOHO,NSPEC2D_400,NSPEC2D_670,NSPEC2D_CMB,NSPEC2D_ICB
 
   implicit none
 
@@ -73,6 +76,30 @@
       write(IMAIN,*) '  MAX_ATTENUATION_PERIOD = ',sngl(MAX_ATTENUATION_PERIOD)
       write(IMAIN,*)
     endif
+    if (REGIONAL_MESH_CUTOFF) then
+      write(IMAIN,*) 'Regional mesh cutoff:'
+      write(IMAIN,*) '  cut-off depth          = ',REGIONAL_MESH_CUTOFF_DEPTH,'(km)'
+      write(IMAIN,*)
+      if (USE_LOCAL_MESH) then
+        write(IMAIN,*) '  using local mesh layout'
+        write(IMAIN,*) '  number of layers in crust  = ',LOCAL_MESH_NUMBER_OF_LAYERS_CRUST
+        write(IMAIN,*) '  number of layers in mantle = ',LOCAL_MESH_NUMBER_OF_LAYERS_MANTLE
+        write(IMAIN,*) '  number of doubling layers  = ',NDOUBLINGS
+        write(IMAIN,*)
+      endif
+    endif
+    if (FULL_GRAVITY) then
+      write(IMAIN,*) 'Full gravity mesh:'
+      if (ADD_TRINF) then
+        write(IMAIN,*) '  adding transition-to-infinite region'
+        write(IMAIN,*) '  number of layers in transition-to-infinite = ',NLAYER_TRINF
+      else
+        write(IMAIN,*) '  no transition-to-infinite region'
+      endif
+      write(IMAIN,*) '  number of layers in infinite region        = ',1
+      write(IMAIN,*)
+    endif
+    write(IMAIN,*)
     call flush_IMAIN()
   endif
   call synchronize_all()
@@ -84,6 +111,11 @@
 
   offset_proc_xi = mod(iproc_xi_slice(myrank),2)
   offset_proc_eta = mod(iproc_eta_slice(myrank),2)
+
+  ! initializes
+  ! boundary surfaces
+  NSPEC2D_MOHO = 0; NSPEC2D_400 = 0; NSPEC2D_670 = 0
+  NSPEC2D_CMB = 0; NSPEC2D_ICB = 0
 
   ! volume of the final mesh, and Earth mass computed in the final mesh
   ! and gravity integrals
@@ -103,23 +135,9 @@
   ! number of regions in full Earth
   do iregion_code = 1,MAX_NUM_REGIONS
 
-    if (myrank == 0) then
-      write(IMAIN,*)
-      write(IMAIN,*) '*******************************************'
-      write(IMAIN,*) 'creating mesh in region ',iregion_code
-      select case (iregion_code)
-        case (IREGION_CRUST_MANTLE)
-          write(IMAIN,*) 'this region is the crust and mantle'
-        case (IREGION_OUTER_CORE)
-          write(IMAIN,*) 'this region is the outer core'
-        case (IREGION_INNER_CORE)
-          write(IMAIN,*) 'this region is the inner core'
-        case default
-          call exit_MPI(myrank,'incorrect region code')
-      end select
-      write(IMAIN,*) '*******************************************'
-      write(IMAIN,*)
-      call flush_IMAIN()
+    ! checks if anything to do for full gravity regions
+    if (.not. FULL_GRAVITY) then
+      if (iregion_code == IREGION_TRINFINITE .or. iregion_code == IREGION_INFINITE) cycle
     endif
 
     ! number of spectral elements
@@ -131,54 +149,96 @@
     ! compute maximum number of points
     npointot = nspec * NGLLX * NGLLY * NGLLZ
 
-    ! use dynamic allocation to allocate memory for arrays
-    allocate(idoubling(nspec), &
-             ibool(NGLLX,NGLLY,NGLLZ,nspec), &
-             xstore(NGLLX,NGLLY,NGLLZ,nspec), &
-             ystore(NGLLX,NGLLY,NGLLZ,nspec), &
-             zstore(NGLLX,NGLLY,NGLLZ,nspec), &
-             stat=ier)
-    if (ier /= 0 ) call exit_mpi(myrank,'Error allocating memory for arrays')
-    idoubling(:) = 0
-    ibool(:,:,:,:) = 0
-    xstore(:,:,:,:) = 0.d0
-    ystore(:,:,:,:) = 0.d0
-    zstore(:,:,:,:) = 0.d0
+    ! user output
+    if (myrank == 0) then
+      write(IMAIN,*)
+      write(IMAIN,*) '*******************************************'
+      write(IMAIN,*) 'creating mesh in region ',iregion_code
+      select case (iregion_code)
+        case (IREGION_CRUST_MANTLE)
+          write(IMAIN,*) 'this region is the crust and mantle'
+        case (IREGION_OUTER_CORE)
+          write(IMAIN,*) 'this region is the outer core'
+        case (IREGION_INNER_CORE)
+          write(IMAIN,*) 'this region is the inner core'
+        case(IREGION_TRINFINITE)
+          write(IMAIN,*) 'this region is the transition-to-infinite region'
+        case(IREGION_INFINITE)
+          write(IMAIN,*) 'this region is the infinite region'
+        case default
+          call exit_MPI(myrank,'incorrect region code')
+      end select
+      write(IMAIN,*) '*******************************************'
+      write(IMAIN,*)
+      ! check if region is empty
+      if (nspec == 0) then
+        write(IMAIN,*) 'region is empty, skipping this one..'
+        write(IMAIN,*)
+      endif
+      call flush_IMAIN()
+    endif
 
-    ! this for non blocking MPI
-    allocate(is_on_a_slice_edge(nspec),stat=ier)
-    if (ier /= 0 ) call exit_mpi(myrank,'Error allocating is_on_a_slice_edge array')
-    is_on_a_slice_edge(:) = .false.
+    ! create region
+    if (nspec > 0) then
+      ! use dynamic allocation to allocate memory for arrays
+      allocate(idoubling(nspec), &
+               ibool(NGLLX,NGLLY,NGLLZ,nspec), &
+               xstore(NGLLX,NGLLY,NGLLZ,nspec), &
+               ystore(NGLLX,NGLLY,NGLLZ,nspec), &
+               zstore(NGLLX,NGLLY,NGLLZ,nspec), &
+               stat=ier)
+      if (ier /= 0 ) call exit_mpi(myrank,'Error allocating memory for arrays')
+      idoubling(:) = 0
+      ibool(:,:,:,:) = 0
+      xstore(:,:,:,:) = 0.d0
+      ystore(:,:,:,:) = 0.d0
+      zstore(:,:,:,:) = 0.d0
 
-    ! create all the regions of the mesh
-    ! perform two passes in this part to be able to save memory
-    do ipass = 1,2
-      call create_regions_mesh(npointot, &
-                               NEX_PER_PROC_XI,NEX_PER_PROC_ETA, &
-                               NSPEC2DMAX_XMIN_XMAX(iregion_code),NSPEC2DMAX_YMIN_YMAX(iregion_code), &
-                               NSPEC2D_BOTTOM(iregion_code),NSPEC2D_TOP(iregion_code), &
-                               offset_proc_xi,offset_proc_eta, &
-                               ipass)
+      ! this for non blocking MPI
+      allocate(is_on_a_slice_edge(nspec),stat=ier)
+      if (ier /= 0 ) call exit_mpi(myrank,'Error allocating is_on_a_slice_edge array')
+      is_on_a_slice_edge(:) = .false.
 
-      ! If we're in the request stage of CEM, exit.
-      if (CEM_REQUEST) exit
+      ! create all the regions of the mesh
+      ! perform two passes in this part to be able to save memory
+      do ipass = 1,2
+        call create_regions_mesh(npointot, &
+                                 NEX_PER_PROC_XI,NEX_PER_PROC_ETA, &
+                                 NSPEC2DMAX_XMIN_XMAX(iregion_code),NSPEC2DMAX_YMIN_YMAX(iregion_code), &
+                                 NSPEC2D_BOTTOM(iregion_code),NSPEC2D_TOP(iregion_code), &
+                                 offset_proc_xi,offset_proc_eta, &
+                                 ipass)
 
-    enddo
+        ! If we're in the request stage of CEM, exit.
+        if (CEM_REQUEST) exit
+      enddo
 
-    ! deallocate arrays used for that region
-    deallocate(idoubling)
-    deallocate(ibool)
-    deallocate(xstore)
-    deallocate(ystore)
-    deallocate(zstore)
+      ! deallocate arrays used for that region
+      deallocate(idoubling)
+      deallocate(ibool)
+      deallocate(xstore)
+      deallocate(ystore)
+      deallocate(zstore)
 
-    ! this for non blocking MPI
-    deallocate(is_on_a_slice_edge)
+      ! this for non blocking MPI
+      deallocate(is_on_a_slice_edge)
+    endif
 
     ! make sure everybody is synchronized
     call synchronize_all()
 
   ! end of loop on all the regions
   enddo
+
+  ! user output
+  if (myrank == 0) then
+    write(IMAIN,*)
+    write(IMAIN,*) 'all mesh regions created - done'
+    write(IMAIN,*)
+    write(IMAIN,*) '*******************************************'
+    write(IMAIN,*)
+    call flush_IMAIN()
+  endif
+  call synchronize_all()
 
   end subroutine create_meshes

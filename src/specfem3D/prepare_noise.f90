@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -167,6 +167,9 @@
 
   ! gets noise parameters and sets up arrays
   call read_parameters_noise()
+
+  ! read noise distribution and direction
+  call read_noise_distribution_direction()
 
   ! user output
   if (myrank == 0) then

@@ -1,8 +1,8 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -75,14 +75,26 @@ void FC_FUNC_(transfer_boun_pot_from_device,
   if (*FORWARD_OR_ADJOINT == 1) {
     accel = mp->d_accel_outer_core;
     buffer = mp->d_send_accel_buffer_outer_core;
-    h_buffer = mp->h_send_accel_buffer_oc;
+    if (mp->use_cuda_aware_mpi){
+      // CUDA-aware MPI (buffer allocated on device)
+      h_buffer = send_buffer;
+    }else{
+      // pinned memory
+      h_buffer = mp->h_send_accel_buffer_oc;
+    }
   } else {
     // backward fields
     // debug
     DEBUG_BACKWARD_ASSEMBLY_OC ();
     accel = mp->d_b_accel_outer_core;
     buffer = mp->d_b_send_accel_buffer_outer_core;
-    h_buffer = mp->h_b_send_accel_buffer_oc;
+    if (mp->use_cuda_aware_mpi){
+      // CUDA-aware MPI (buffer allocated on device)
+      h_buffer = send_buffer;
+    }else{
+      // pinned memory
+      h_buffer = mp->h_b_send_accel_buffer_oc;
+    }
   }
 
 
@@ -110,20 +122,35 @@ void FC_FUNC_(transfer_boun_pot_from_device,
 
 
     // copies buffer to CPU
-    if (GPU_ASYNC_COPY) {
+    if (mp->GPU_ASYNC_COPY) {
       // waits until kernel is finished before starting async memcpy
       clCheck (clFinish (mocl.command_queue));
 
       if (mp->has_last_copy_evt) {
         clCheck (clReleaseEvent (mp->last_copy_evt));
       }
-      clCheck (clEnqueueReadBuffer (mocl.copy_queue, buffer.ocl, CL_FALSE, 0,
-                                    size_mpi_buffer * sizeof (realw), h_buffer, 1, &kernel_evt, &mp->last_copy_evt));
+
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        clCheck (clEnqueueCopyBuffer (mocl.copy_queue, buffer.ocl, (cl_mem) h_buffer, 0, 0, size_mpi_buffer * sizeof (realw),
+                                      1, &kernel_evt, &mp->last_copy_evt));
+      }else{
+        // copies buffer to CPU
+        clCheck (clEnqueueReadBuffer (mocl.copy_queue, buffer.ocl, CL_FALSE, 0,
+                                      size_mpi_buffer * sizeof (realw), h_buffer, 1, &kernel_evt, &mp->last_copy_evt));
+      }
       mp->has_last_copy_evt = 1;
     } else {
       // blocking copy
-      clCheck (clEnqueueReadBuffer (mocl.command_queue, buffer.ocl, CL_TRUE, 0,
-                                    size_mpi_buffer * sizeof (realw), send_buffer, 0, NULL, NULL));
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        clCheck (clEnqueueCopyBuffer (mocl.command_queue, buffer.ocl, (cl_mem) h_buffer, 0, 0, size_mpi_buffer * sizeof (realw),
+                                      0, NULL, NULL));
+      }else{
+        // copies buffer to CPU
+        clCheck (clEnqueueReadBuffer (mocl.command_queue, buffer.ocl, CL_TRUE, 0,
+                                      size_mpi_buffer * sizeof (realw), send_buffer, 0, NULL, NULL));
+      }
     }
 
     clReleaseEvent (kernel_evt);
@@ -142,15 +169,68 @@ void FC_FUNC_(transfer_boun_pot_from_device,
                                                                                   mp->d_ibool_interfaces_outer_core.cuda);
 
     // copies buffer to CPU
-    if (GPU_ASYNC_COPY) {
+    if (mp->GPU_ASYNC_COPY) {
       // waits until kernel is finished before starting async memcpy
       cudaStreamSynchronize(mp->compute_stream);
       // copies buffer to CPU
-      cudaMemcpyAsync(h_buffer,buffer.cuda,size_mpi_buffer*sizeof(realw),cudaMemcpyDeviceToHost,mp->copy_stream);
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        cudaMemcpyAsync(h_buffer,buffer.cuda,size_mpi_buffer*sizeof(realw),cudaMemcpyDeviceToDevice,mp->copy_stream);
+      }else{
+        // copies buffer to CPU
+        cudaMemcpyAsync(h_buffer,buffer.cuda,size_mpi_buffer*sizeof(realw),cudaMemcpyDeviceToHost,mp->copy_stream);
+      }
     } else {
       // synchronous copy
-      print_CUDA_error_if_any(cudaMemcpy(send_buffer,buffer.cuda,size_mpi_buffer*sizeof(realw),
-                                         cudaMemcpyDeviceToHost),98000);
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        print_CUDA_error_if_any(cudaMemcpy(send_buffer,buffer.cuda,size_mpi_buffer*sizeof(realw),
+                                           cudaMemcpyDeviceToDevice),98000);
+      }else{
+        // copies buffer to CPU
+        print_CUDA_error_if_any(cudaMemcpy(send_buffer,buffer.cuda,size_mpi_buffer*sizeof(realw),
+                                           cudaMemcpyDeviceToHost),98000);
+      }
+    }
+  }
+#endif
+#ifdef USE_HIP
+  if (run_hip) {
+    dim3 grid(num_blocks_x,num_blocks_y,1);
+    dim3 threads(blocksize,1,1);
+
+    hipLaunchKernelGGL(HIP_KERNEL_NAME(prepare_boundary_potential_on_device), grid, threads, 0, mp->compute_stream,
+                                                                              accel.hip,
+                                                                              buffer.hip,
+                                                                              mp->num_interfaces_outer_core,
+                                                                              mp->max_nibool_interfaces_oc,
+                                                                              mp->d_nibool_interfaces_outer_core.hip,
+                                                                              mp->d_ibool_interfaces_outer_core.hip);
+
+    // copies buffer to CPU
+    if (mp->GPU_ASYNC_COPY) {
+      // waits until kernel is finished before starting async memcpy
+      hipStreamSynchronize(mp->compute_stream);
+      // copies buffer to CPU
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        hipMemcpyAsync(h_buffer,buffer.hip,size_mpi_buffer*sizeof(realw),hipMemcpyDeviceToDevice,mp->copy_stream);
+      }else{
+        // copies buffer to CPU
+        hipMemcpyAsync(h_buffer,buffer.hip,size_mpi_buffer*sizeof(realw),hipMemcpyDeviceToHost,mp->copy_stream);
+      }
+    } else {
+      // synchronous copy
+      // synchronous copy
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        print_HIP_error_if_any(hipMemcpy(send_buffer,buffer.hip,size_mpi_buffer*sizeof(realw),
+                                           hipMemcpyDeviceToDevice),98000);
+      }else{
+        // copies buffer to CPU
+        print_HIP_error_if_any(hipMemcpy(send_buffer,buffer.hip,size_mpi_buffer*sizeof(realw),
+                                           hipMemcpyDeviceToHost),98000);
+      }
     }
   }
 #endif
@@ -214,7 +294,7 @@ void FC_FUNC_ (transfer_asmbl_pot_to_device,
     cl_event *copy_evt = NULL;
     cl_uint num_evt = 0;
 
-    if (GPU_ASYNC_COPY) {
+    if (mp->GPU_ASYNC_COPY) {
       if (mp->has_last_copy_evt) {
         copy_evt = &mp->last_copy_evt;
         num_evt = 1;
@@ -223,8 +303,15 @@ void FC_FUNC_ (transfer_asmbl_pot_to_device,
       clCheck (clFinish (mocl.copy_queue));
     }else{
       // copies scalar buffer onto GPU
-      clCheck (clEnqueueWriteBuffer (mocl.command_queue, buffer.ocl, CL_TRUE, 0, size_mpi_buffer * sizeof (realw),
-                                     buffer_recv_scalar, 0, NULL, NULL));
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        clCheck (clEnqueueCopyBuffer (mocl.command_queue, (cl_mem) buffer_recv_scalar, buffer.ocl, 0, 0, size_mpi_buffer * sizeof (realw),
+                                      0, NULL, NULL));
+      }else{
+        // copies from host to device
+        clCheck (clEnqueueWriteBuffer (mocl.command_queue, buffer.ocl, CL_TRUE, 0, size_mpi_buffer * sizeof (realw),
+                                       buffer_recv_scalar, 0, NULL, NULL));
+      }
     }
 
     //assemble forward/backward field
@@ -243,7 +330,7 @@ void FC_FUNC_ (transfer_asmbl_pot_to_device,
     clCheck (clEnqueueNDRangeKernel (mocl.command_queue, mocl.kernels.assemble_boundary_potential_on_device, 2, NULL,
                                      global_work_size, local_work_size, num_evt, copy_evt, NULL));
 
-    if (GPU_ASYNC_COPY) {
+    if (mp->GPU_ASYNC_COPY) {
       if (mp->has_last_copy_evt) {
         clCheck (clReleaseEvent (mp->last_copy_evt));
         mp->has_last_copy_evt = 0;
@@ -257,13 +344,20 @@ void FC_FUNC_ (transfer_asmbl_pot_to_device,
     dim3 threads(blocksize,1,1);
 
     // asynchronous copy
-    if (GPU_ASYNC_COPY) {
+    if (mp->GPU_ASYNC_COPY) {
       // Wait until previous copy stream finishes. We assemble while other compute kernels execute.
       cudaStreamSynchronize(mp->copy_stream);
     }else{
       // copies scalar buffer onto GPU
-      print_CUDA_error_if_any(cudaMemcpy(buffer.cuda, buffer_recv_scalar,size_mpi_buffer*sizeof(realw),
-                                         cudaMemcpyHostToDevice),99000);
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        print_CUDA_error_if_any(cudaMemcpy(buffer.cuda, buffer_recv_scalar,size_mpi_buffer*sizeof(realw),
+                                           cudaMemcpyDeviceToDevice),99000);
+      }else{
+        // buffer copy from CPU
+        print_CUDA_error_if_any(cudaMemcpy(buffer.cuda, buffer_recv_scalar,size_mpi_buffer*sizeof(realw),
+                                           cudaMemcpyHostToDevice),99000);
+      }
     }
 
     //assemble field
@@ -276,7 +370,38 @@ void FC_FUNC_ (transfer_asmbl_pot_to_device,
 
   }
 #endif
+#ifdef USE_HIP
+  if (run_hip) {
+    dim3 grid(num_blocks_x,num_blocks_y);
+    dim3 threads(blocksize,1,1);
 
+    // asynchronous copy
+    if (mp->GPU_ASYNC_COPY) {
+      // Wait until previous copy stream finishes. We assemble while other compute kernels execute.
+      hipStreamSynchronize(mp->copy_stream);
+    }else{
+      // copies scalar buffer onto GPU
+      if (mp->use_cuda_aware_mpi){
+        // CUDA-aware MPI copies buffers on GPU
+        print_HIP_error_if_any(hipMemcpy(buffer.hip, buffer_recv_scalar,size_mpi_buffer*sizeof(realw),
+                                         hipMemcpyDeviceToDevice),99000);
+      }else{
+        // copies buffer from CPU
+        print_HIP_error_if_any(hipMemcpy(buffer.hip, buffer_recv_scalar,size_mpi_buffer*sizeof(realw),
+                                         hipMemcpyHostToDevice),99000);
+      }
+    }
+
+    //assemble field
+    hipLaunchKernelGGL(HIP_KERNEL_NAME(assemble_boundary_potential_on_device), grid, threads, 0, mp->compute_stream,
+                                                                               accel.hip,
+                                                                               buffer.hip,
+                                                                               mp->num_interfaces_outer_core,
+                                                                               mp->max_nibool_interfaces_oc,
+                                                                               mp->d_nibool_interfaces_outer_core.hip,
+                                                                               mp->d_ibool_interfaces_outer_core.hip);
+  }
+#endif
   //double end_time = get_time_val ();
   //printf ("Elapsed time: %e\n", end_time-start_time);
   GPU_ERROR_CHECKING ("transfer_asmbl_pot_to_device");

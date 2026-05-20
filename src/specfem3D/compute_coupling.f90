@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -37,6 +37,9 @@
 
   ! checks if anything to do
   if (.not. ACTUALLY_COUPLE_FLUID_CMB .and. .not. ACTUALLY_COUPLE_FLUID_ICB) return
+
+  ! checks if anything to do
+  if (NSPEC_OUTER_CORE == 0) return
 
   ! only for elements in first matching layer in the fluid
   if (.not. GPU_MODE) then
@@ -109,6 +112,8 @@
   ! checks if anything to do
   if (.not. ACTUALLY_COUPLE_FLUID_CMB .and. .not. ACTUALLY_COUPLE_FLUID_ICB) return
 
+  ! checks if anything to do
+  if (NSPEC_OUTER_CORE == 0) return
 
   ! only for elements in first matching layer in the fluid
   if (.not. GPU_MODE) then
@@ -217,7 +222,6 @@
   integer :: i,j,k,k_corresp,ispec,ispec2D,iglob_cm,iglob_oc,iglob_ic,ispec_selected
 
   ! for surface elements exactly on the CMB
-
 ! openmp solver
 !$OMP PARALLEL if (nspec2D_top > 500) &
 !$OMP DEFAULT(SHARED) &
@@ -353,7 +357,6 @@
   integer :: i,j,k,k_corresp,ispec,ispec2D,iglob_cm,iglob_oc,ispec_selected
 
   ! for surface elements exactly on the CMB
-
 ! openmp solver
 !$OMP PARALLEL if (nspec2D_top > 500) &
 !$OMP DEFAULT(SHARED) &
@@ -445,7 +448,6 @@
   integer :: i,j,k,k_corresp,ispec,ispec2D,iglob_oc,iglob_ic,ispec_selected
 
   ! for surface elements exactly on the ICB
-
 ! openmp solver
 !$OMP PARALLEL if (nspec_bottom > 500) &
 !$OMP DEFAULT(SHARED) &
@@ -520,10 +522,14 @@
                                   normal_bottom_outer_core,jacobian2D_bottom_outer_core, &
                                   ibelm_top_outer_core,ibelm_bottom_outer_core, &
                                   ibool_outer_core
+  use specfem_par_full_gravity, only: pgrav_oc
   implicit none
 
   ! checks if anything to do
   if (.not. ACTUALLY_COUPLE_FLUID_CMB .and. .not. ACTUALLY_COUPLE_FLUID_ICB) return
+
+  ! checks if anything to do
+  if (NSPEC_OUTER_CORE == 0) return
 
   ! only for elements in first matching layer in the solid
   if (.not. GPU_MODE) then
@@ -540,7 +546,8 @@
                                           normal_top_outer_core,jacobian2D_top_outer_core, &
                                           normal_bottom_outer_core,jacobian2D_bottom_outer_core, &
                                           ibelm_top_outer_core,NSPEC2D_BOTTOM(IREGION_CRUST_MANTLE), &
-                                          ibelm_bottom_outer_core,NSPEC2D_TOP(IREGION_INNER_CORE))
+                                          ibelm_bottom_outer_core,NSPEC2D_TOP(IREGION_INNER_CORE), &
+                                          pgrav_oc)
     else
       ! separate only one coupling interface
       !---
@@ -553,7 +560,8 @@
                                         normal_top_outer_core,jacobian2D_top_outer_core, &
                                         wgllwgll_xy,ibool_outer_core,ibelm_top_outer_core, &
                                         RHO_TOP_OC,minus_g_cmb, &
-                                        NSPEC2D_BOTTOM(IREGION_CRUST_MANTLE))
+                                        NSPEC2D_BOTTOM(IREGION_CRUST_MANTLE), &
+                                        pgrav_oc)
 
       !---
       !--- couple with outer core at the top of the inner core
@@ -565,7 +573,8 @@
                                         normal_bottom_outer_core,jacobian2D_bottom_outer_core, &
                                         wgllwgll_xy,ibool_outer_core,ibelm_bottom_outer_core, &
                                         RHO_BOTTOM_OC,minus_g_icb, &
-                                        NSPEC2D_TOP(IREGION_INNER_CORE))
+                                        NSPEC2D_TOP(IREGION_INNER_CORE), &
+                                        pgrav_oc)
     endif
   else
     ! on GPU
@@ -598,10 +607,14 @@
                                   normal_bottom_outer_core,jacobian2D_bottom_outer_core, &
                                   ibelm_top_outer_core,ibelm_bottom_outer_core, &
                                   ibool_outer_core
+  use specfem_par_full_gravity, only: b_pgrav_oc
   implicit none
 
   ! checks if anything to do
   if (.not. ACTUALLY_COUPLE_FLUID_CMB .and. .not. ACTUALLY_COUPLE_FLUID_ICB) return
+
+  ! checks if anything to do
+  if (NSPEC_OUTER_CORE == 0) return
 
   ! only for elements in first matching layer in the solid
   if (.not. GPU_MODE) then
@@ -618,7 +631,8 @@
                                           normal_top_outer_core,jacobian2D_top_outer_core, &
                                           normal_bottom_outer_core,jacobian2D_bottom_outer_core, &
                                           ibelm_top_outer_core,NSPEC2D_BOTTOM(IREGION_CRUST_MANTLE), &
-                                          ibelm_bottom_outer_core,NSPEC2D_TOP(IREGION_INNER_CORE))
+                                          ibelm_bottom_outer_core,NSPEC2D_TOP(IREGION_INNER_CORE), &
+                                          b_pgrav_oc)
     else
       ! separate only one coupling interface
       !---
@@ -631,7 +645,8 @@
                                         normal_top_outer_core,jacobian2D_top_outer_core, &
                                         wgllwgll_xy,ibool_outer_core,ibelm_top_outer_core, &
                                         RHO_TOP_OC,minus_g_cmb, &
-                                        NSPEC2D_BOTTOM(IREGION_CRUST_MANTLE))
+                                        NSPEC2D_BOTTOM(IREGION_CRUST_MANTLE), &
+                                        b_pgrav_oc)
 
       !---
       !--- couple with outer core at the top of the inner core
@@ -643,7 +658,8 @@
                                         normal_bottom_outer_core,jacobian2D_bottom_outer_core, &
                                         wgllwgll_xy,ibool_outer_core,ibelm_bottom_outer_core, &
                                         RHO_BOTTOM_OC,minus_g_icb, &
-                                        NSPEC2D_TOP(IREGION_INNER_CORE))
+                                        NSPEC2D_TOP(IREGION_INNER_CORE), &
+                                        b_pgrav_oc)
 
     endif
   else
@@ -677,52 +693,57 @@
                                             normal_top_outer_core,jacobian2D_top_outer_core, &
                                             normal_bottom_outer_core,jacobian2D_bottom_outer_core, &
                                             ibelm_top_outer_core,nspec_bottom, &
-                                            ibelm_bottom_outer_core,nspec2D_top)
+                                            ibelm_bottom_outer_core,nspec2D_top, &
+                                            pgrav_oc)
 
   use constants_solver
 
   implicit none
 
-  integer :: NGLOB_OC
-  real(kind=CUSTOM_REAL), dimension(NGLOB_OC) :: accel_outer_core
+  integer, intent(in) :: NGLOB_OC
+  real(kind=CUSTOM_REAL), dimension(NGLOB_OC), intent(in) :: accel_outer_core
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY) :: wgllwgll_xy
-  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE) :: ibool_outer_core
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY), intent(in) :: wgllwgll_xy
+  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE), intent(in) :: ibool_outer_core
 
   ! crust/mantel
-  integer :: NGLOB_CM
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM) :: displ_crust_mantle,accel_crust_mantle
-  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE) :: ibool_crust_mantle
-  integer, dimension(NSPEC2D_BOTTOM_CM) :: ibelm_bottom_crust_mantle
+  integer, intent(in) :: NGLOB_CM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM), intent(in) :: displ_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM), intent(inout) :: accel_crust_mantle
+  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), intent(in) :: ibool_crust_mantle
+  integer, dimension(NSPEC2D_BOTTOM_CM), intent(in) :: ibelm_bottom_crust_mantle
 
   ! inner core
-  integer :: NGLOB_IC
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC) :: displ_inner_core,accel_inner_core
-  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE) :: ibool_inner_core
-  integer, dimension(NSPEC2D_TOP_IC) :: ibelm_top_inner_core
+  integer, intent(in) :: NGLOB_IC
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC), intent(in) :: displ_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC), intent(inout) :: accel_inner_core
+  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE), intent(in) :: ibool_inner_core
+  integer, dimension(NSPEC2D_TOP_IC), intent(in) :: ibelm_top_inner_core
 
   ! outer core
-  double precision :: RHO_TOP_OC
-  real(kind=CUSTOM_REAL) :: minus_g_cmb
-  double precision :: RHO_BOTTOM_OC
-  real(kind=CUSTOM_REAL) :: minus_g_icb
+  double precision, intent(in) :: RHO_TOP_OC
+  real(kind=CUSTOM_REAL), intent(in) :: minus_g_cmb
+  double precision, intent(in) :: RHO_BOTTOM_OC
+  real(kind=CUSTOM_REAL), intent(in) :: minus_g_icb
 
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NSPEC2D_TOP_OC) :: normal_top_outer_core
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NSPEC2D_TOP_OC) :: jacobian2D_top_outer_core
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NSPEC2D_BOTTOM_OC) :: normal_bottom_outer_core
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NSPEC2D_BOTTOM_OC) :: jacobian2D_bottom_outer_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NSPEC2D_TOP_OC), intent(in) :: normal_top_outer_core
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NSPEC2D_TOP_OC), intent(in) :: jacobian2D_top_outer_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NSPEC2D_BOTTOM_OC), intent(in) :: normal_bottom_outer_core
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NSPEC2D_BOTTOM_OC), intent(in) :: jacobian2D_bottom_outer_core
 
-  integer, dimension(NSPEC2D_TOP_OC) :: ibelm_top_outer_core
-  integer :: nspec_bottom
-  integer, dimension(NSPEC2D_BOTTOM_OC) :: ibelm_bottom_outer_core
-  integer :: nspec2D_top
+  integer, dimension(NSPEC2D_TOP_OC), intent(in) :: ibelm_top_outer_core
+  integer, intent(in) :: nspec_bottom
+  integer, dimension(NSPEC2D_BOTTOM_OC), intent(in) :: ibelm_bottom_outer_core
+  integer, intent(in) :: nspec2D_top
+
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB_OC), intent(in) :: pgrav_oc(NGLOB_OC)
 
   ! local parameters
   real(kind=CUSTOM_REAL) :: pressure,nx,ny,nz,weight
   integer :: i,j,k,k_corresp,ispec,ispec2D,iglob,iglob_mantle,iglob_inner_core,ispec_selected
 
   ! for surface elements exactly on the CMB
-
 ! openmp solver
 !$OMP PARALLEL if (nspec_bottom > 500) &
 !$OMP DEFAULT(SHARED) &
@@ -754,12 +775,19 @@
 
         ! compute pressure, taking gravity into account
         if (GRAVITY_VAL) then
-          pressure = RHO_TOP_OC * (- accel_outer_core(iglob) &
-             + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
-                            + displ_crust_mantle(2,iglob_mantle)*ny &
-                            + displ_crust_mantle(3,iglob_mantle)*nz))
+          if (FULL_GRAVITY_VAL .and. .not. DISCARD_GCONTRIB) then
+            pressure = real(RHO_TOP_OC,kind=CUSTOM_REAL) * (- accel_outer_core(iglob) &
+               + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
+                             + displ_crust_mantle(2,iglob_mantle)*ny &
+                             + displ_crust_mantle(3,iglob_mantle)*nz) - pgrav_oc(iglob))
+          else
+            pressure = real(RHO_TOP_OC,kind=CUSTOM_REAL) * (- accel_outer_core(iglob) &
+               + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
+                             + displ_crust_mantle(2,iglob_mantle)*ny &
+                             + displ_crust_mantle(3,iglob_mantle)*nz))
+          endif
         else
-          pressure = - RHO_TOP_OC * accel_outer_core(iglob)
+          pressure = - real(RHO_TOP_OC,kind=CUSTOM_REAL) * accel_outer_core(iglob)
         endif
 
         ! formulation with generalized potential
@@ -776,6 +804,7 @@
   enddo
 !$OMP ENDDO NOWAIT
 
+  ! for surface elements exactly on the ICB
 !$OMP DO
   do ispec2D = 1,nspec2D_top ! NSPEC2D_TOP(IREGION_INNER_CORE)
 
@@ -784,7 +813,7 @@
 
     ! only for DOFs exactly on the ICB (top of these elements)
     k = NGLLZ
-    ! get velocity potential on the fluid side using pointwise matching
+    ! get potential on the fluid side using pointwise matching
     k_corresp = 1
 
     do j = 1,NGLLY
@@ -801,12 +830,19 @@
 
         ! compute pressure, taking gravity into account
         if (GRAVITY_VAL) then
-          pressure = RHO_BOTTOM_OC * (- accel_outer_core(iglob) &
-             + minus_g_icb *(displ_inner_core(1,iglob_inner_core)*nx &
+          if (FULL_GRAVITY_VAL .and. .not. DISCARD_GCONTRIB) then
+            pressure = real(RHO_BOTTOM_OC,kind=CUSTOM_REAL) * (- accel_outer_core(iglob) &
+               + minus_g_icb *(displ_inner_core(1,iglob_inner_core)*nx &
+                             + displ_inner_core(2,iglob_inner_core)*ny &
+                             + displ_inner_core(3,iglob_inner_core)*nz) - pgrav_oc(iglob))
+          else
+            pressure = real(RHO_BOTTOM_OC,kind=CUSTOM_REAL) * (- accel_outer_core(iglob) &
+               + minus_g_icb *(displ_inner_core(1,iglob_inner_core)*nx &
                              + displ_inner_core(2,iglob_inner_core)*ny &
                              + displ_inner_core(3,iglob_inner_core)*nz))
+          endif
         else
-          pressure = - RHO_BOTTOM_OC * accel_outer_core(iglob)
+          pressure = - real(RHO_BOTTOM_OC,kind=CUSTOM_REAL) * accel_outer_core(iglob)
         endif
 
         ! formulation with generalized potential
@@ -838,39 +874,43 @@
                                         normal_top_outer_core,jacobian2D_top_outer_core, &
                                         wgllwgll_xy,ibool_outer_core,ibelm_top_outer_core, &
                                         RHO_TOP_OC,minus_g_cmb, &
-                                        nspec_bottom)
+                                        nspec_bottom, &
+                                        pgrav_oc)
 
   use constants_solver
 
   implicit none
 
-  integer :: NGLOB_CM
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM) :: displ_crust_mantle,accel_crust_mantle
+  integer, intent(in) :: NGLOB_CM
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM), intent(in) :: displ_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CM), intent(inout) :: accel_crust_mantle
 
-  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE) :: ibool_crust_mantle
-  integer, dimension(NSPEC2D_BOTTOM_CM) :: ibelm_bottom_crust_mantle
+  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_CRUST_MANTLE), intent(in) :: ibool_crust_mantle
+  integer, dimension(NSPEC2D_BOTTOM_CM), intent(in) :: ibelm_bottom_crust_mantle
 
-  integer :: NGLOB_OC
-  real(kind=CUSTOM_REAL), dimension(NGLOB_OC) :: accel_outer_core
+  integer, intent(in) :: NGLOB_OC
+  real(kind=CUSTOM_REAL), dimension(NGLOB_OC), intent(in) :: accel_outer_core
 
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NSPEC2D_TOP_OC) :: normal_top_outer_core
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NSPEC2D_TOP_OC) :: jacobian2D_top_outer_core
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY) :: wgllwgll_xy
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NSPEC2D_TOP_OC), intent(in) :: normal_top_outer_core
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NSPEC2D_TOP_OC), intent(in) :: jacobian2D_top_outer_core
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY), intent(in) :: wgllwgll_xy
 
-  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE) :: ibool_outer_core
-  integer, dimension(NSPEC2D_TOP_OC) :: ibelm_top_outer_core
+  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE), intent(in) :: ibool_outer_core
+  integer, dimension(NSPEC2D_TOP_OC), intent(in) :: ibelm_top_outer_core
 
-  double precision :: RHO_TOP_OC
-  real(kind=CUSTOM_REAL) :: minus_g_cmb
+  double precision, intent(in) :: RHO_TOP_OC
+  real(kind=CUSTOM_REAL), intent(in) :: minus_g_cmb
 
-  integer :: nspec_bottom
+  integer, intent(in) :: nspec_bottom
+
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB_OC), intent(in) :: pgrav_oc(NGLOB_OC)
 
   ! local parameters
   real(kind=CUSTOM_REAL) :: pressure,nx,ny,nz,weight
   integer :: i,j,k,k_corresp,ispec,ispec2D,iglob,iglob_mantle,ispec_selected
 
   ! for surface elements exactly on the CMB
-
 ! openmp solver
 !$OMP PARALLEL if (nspec_bottom > 500) &
 !$OMP DEFAULT(SHARED) &
@@ -902,12 +942,19 @@
 
         ! compute pressure, taking gravity into account
         if (GRAVITY_VAL) then
-          pressure = RHO_TOP_OC * (- accel_outer_core(iglob) &
-             + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
-                            + displ_crust_mantle(2,iglob_mantle)*ny &
-                            + displ_crust_mantle(3,iglob_mantle)*nz))
+          if (FULL_GRAVITY_VAL .and. .not. DISCARD_GCONTRIB) then
+            pressure = real(RHO_TOP_OC,kind=CUSTOM_REAL) * (- accel_outer_core(iglob) &
+               + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
+                             + displ_crust_mantle(2,iglob_mantle)*ny &
+                             + displ_crust_mantle(3,iglob_mantle)*nz) - pgrav_oc(iglob))
+          else
+            pressure = real(RHO_TOP_OC,kind=CUSTOM_REAL) * (- accel_outer_core(iglob) &
+               + minus_g_cmb *(displ_crust_mantle(1,iglob_mantle)*nx &
+                             + displ_crust_mantle(2,iglob_mantle)*ny &
+                             + displ_crust_mantle(3,iglob_mantle)*nz))
+          endif
         else
-          pressure = - RHO_TOP_OC * accel_outer_core(iglob)
+          pressure = - real(RHO_TOP_OC,kind=CUSTOM_REAL) * accel_outer_core(iglob)
         endif
 
         ! formulation with generalized potential
@@ -938,39 +985,43 @@
                                         normal_bottom_outer_core,jacobian2D_bottom_outer_core, &
                                         wgllwgll_xy,ibool_outer_core,ibelm_bottom_outer_core, &
                                         RHO_BOTTOM_OC,minus_g_icb, &
-                                        nspec2D_top)
+                                        nspec2D_top, &
+                                        pgrav_oc)
 
   use constants_solver
 
   implicit none
 
-  integer :: NGLOB_IC
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC) :: displ_inner_core,accel_inner_core
+  integer, intent(in) :: NGLOB_IC
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC), intent(in) :: displ_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_IC), intent(inout) :: accel_inner_core
 
-  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE) :: ibool_inner_core
-  integer, dimension(NSPEC2D_TOP_IC) :: ibelm_top_inner_core
+  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE), intent(in) :: ibool_inner_core
+  integer, dimension(NSPEC2D_TOP_IC), intent(in) :: ibelm_top_inner_core
 
   integer :: NGLOB_OC
-  real(kind=CUSTOM_REAL), dimension(NGLOB_OC) :: accel_outer_core
+  real(kind=CUSTOM_REAL), dimension(NGLOB_OC), intent(in) :: accel_outer_core
 
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NSPEC2D_BOTTOM_OC) :: normal_bottom_outer_core
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NSPEC2D_BOTTOM_OC) :: jacobian2D_bottom_outer_core
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY) :: wgllwgll_xy
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NSPEC2D_BOTTOM_OC), intent(in) :: normal_bottom_outer_core
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NSPEC2D_BOTTOM_OC), intent(in) :: jacobian2D_bottom_outer_core
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY), intent(in) :: wgllwgll_xy
 
-  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE) :: ibool_outer_core
-  integer, dimension(NSPEC2D_BOTTOM_OC) :: ibelm_bottom_outer_core
+  integer, dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE), intent(in) :: ibool_outer_core
+  integer, dimension(NSPEC2D_BOTTOM_OC), intent(in) :: ibelm_bottom_outer_core
 
-  double precision :: RHO_BOTTOM_OC
-  real(kind=CUSTOM_REAL) :: minus_g_icb
+  double precision, intent(in) :: RHO_BOTTOM_OC
+  real(kind=CUSTOM_REAL), intent(in) :: minus_g_icb
 
-  integer :: nspec2D_top
+  integer, intent(in) :: nspec2D_top
+
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB_OC), intent(in) :: pgrav_oc(NGLOB_OC)
 
   ! local parameters
   real(kind=CUSTOM_REAL) :: pressure,nx,ny,nz,weight
   integer :: i,j,k,k_corresp,ispec,ispec2D,iglob,iglob_inner_core,ispec_selected
 
   ! for surface elements exactly on the ICB
-
 ! openmp solver
 !$OMP PARALLEL if (nspec2D_top > 500) &
 !$OMP DEFAULT(SHARED) &
@@ -985,7 +1036,7 @@
 
     ! only for DOFs exactly on the ICB (top of these elements)
     k = NGLLZ
-    ! get velocity potential on the fluid side using pointwise matching
+    ! get potential on the fluid side using pointwise matching
     k_corresp = 1
 
     do j = 1,NGLLY
@@ -1002,12 +1053,19 @@
 
         ! compute pressure, taking gravity into account
         if (GRAVITY_VAL) then
-          pressure = RHO_BOTTOM_OC * (- accel_outer_core(iglob) &
-             + minus_g_icb *(displ_inner_core(1,iglob_inner_core)*nx &
+          if (FULL_GRAVITY_VAL .and. .not. DISCARD_GCONTRIB) then
+            pressure = real(RHO_BOTTOM_OC,kind=CUSTOM_REAL) * (- accel_outer_core(iglob) &
+               + minus_g_icb *(displ_inner_core(1,iglob_inner_core)*nx &
+                             + displ_inner_core(2,iglob_inner_core)*ny &
+                             + displ_inner_core(3,iglob_inner_core)*nz) - pgrav_oc(iglob))
+          else
+            pressure = real(RHO_BOTTOM_OC,kind=CUSTOM_REAL) * (- accel_outer_core(iglob) &
+               + minus_g_icb *(displ_inner_core(1,iglob_inner_core)*nx &
                              + displ_inner_core(2,iglob_inner_core)*ny &
                              + displ_inner_core(3,iglob_inner_core)*nz))
+          endif
         else
-          pressure = - RHO_BOTTOM_OC * accel_outer_core(iglob)
+          pressure = - real(RHO_BOTTOM_OC,kind=CUSTOM_REAL) * accel_outer_core(iglob)
         endif
 
         ! formulation with generalized potential
@@ -1039,8 +1097,8 @@
 
   implicit none
 
-  integer,intent(in) :: NGLOB
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(inout) :: accel_crust_mantle
+  integer, intent(in) :: NGLOB
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB), intent(inout) :: accel_crust_mantle
 
   ! mass matrices
   !
@@ -1050,15 +1108,15 @@
   !
   ! if absorbing_conditions are not set or if NCHUNKS=6, only one mass matrix is needed
   ! for the sake of performance, only "rmassz" array will be filled and "rmassx" & "rmassy" will be pointers to it
-  real(kind=CUSTOM_REAL), dimension(NGLOB_CRUST_MANTLE),intent(in) :: rmassx_crust_mantle
-  real(kind=CUSTOM_REAL), dimension(NGLOB_CRUST_MANTLE),intent(in) :: rmassy_crust_mantle
-  real(kind=CUSTOM_REAL), dimension(NGLOB_CRUST_MANTLE),intent(in) :: rmassz_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NGLOB_CRUST_MANTLE), intent(in) :: rmassx_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NGLOB_CRUST_MANTLE), intent(in) :: rmassy_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(NGLOB_CRUST_MANTLE), intent(in) :: rmassz_crust_mantle
 
   ! oceans arrays
-  integer,intent(in) :: npoin_oceans
-  real(kind=CUSTOM_REAL), dimension(npoin_oceans) :: rmass_ocean_load_selected
-  real(kind=CUSTOM_REAL), dimension(NDIM,npoin_oceans) :: normal_ocean_load
-  integer, dimension(npoin_oceans) :: ibool_ocean_load
+  integer, intent(in) :: npoin_oceans
+  real(kind=CUSTOM_REAL), dimension(npoin_oceans), intent(in) :: rmass_ocean_load_selected
+  real(kind=CUSTOM_REAL), dimension(NDIM,npoin_oceans), intent(in) :: normal_ocean_load
+  integer, dimension(npoin_oceans), intent(in) :: ibool_ocean_load
 
   ! local parameters
   real(kind=CUSTOM_REAL) :: force_normal_comp,rmass
@@ -1067,6 +1125,9 @@
   integer :: ipoin,iglob
 
   ! for surface elements exactly at the top of the crust (ocean bottom)
+
+  ! checks if anything to do
+  if (npoin_oceans == 0) return
 
 ! openmp solver
 !$OMP PARALLEL if (npoin_oceans > 1000) &

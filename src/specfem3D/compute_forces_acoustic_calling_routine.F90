@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -32,6 +32,8 @@
   use specfem_par
   use specfem_par_outercore
   use specfem_par_movie, only: div_displ_outer_core
+  use specfem_par_full_gravity, only: pgrav_oc
+
   implicit none
 
   ! local parameters
@@ -41,6 +43,10 @@
   !              iphase = 2 is for computing inner elements in the outer core (former icall parameter)
   integer :: iphase
 
+  ! checks if anything to do
+  ! for regional mesh cut-offs, there are no outer core elements
+  if (NSPEC_OUTER_CORE == 0) return
+
   ! compute internal forces in the fluid region
 
   ! current simulated time
@@ -49,7 +55,8 @@
     ! note: the LDDRK scheme updates displacement after the stiffness computations and
     !       after adding boundary/coupling/source terms.
     !       thus, at each time loop step it, displ(:) is still at (n) and not (n+1) like for the Newmark scheme
-    !       when entering this routine. we therefore at an additional -DT to have the corresponding timing for the source.
+    !       when entering this routine. we therefore at an additional -DT to have the corresponding timing
+    !       for the source.
     timeval = real((dble(it-1-1)*DT + dble(C_LDDRK(istage))*DT - t0)*scale_t_inv, kind=CUSTOM_REAL)
   else
     timeval = real((dble(it-1)*DT - t0)*scale_t_inv, kind=CUSTOM_REAL)
@@ -75,7 +82,8 @@
                                      A_array_rotation,B_array_rotation, &
                                      A_array_rotation_lddrk,B_array_rotation_lddrk, &
                                      displ_outer_core,accel_outer_core, &
-                                     div_displ_outer_core,iphase)
+                                     div_displ_outer_core,iphase, &
+                                     pgrav_oc)
     else
       ! on GPU
       ! includes FORWARD_OR_ADJOINT == 1
@@ -217,6 +225,8 @@
   use specfem_par
   use specfem_par_outercore
   use specfem_par_movie, only: div_displ_outer_core
+  use specfem_par_full_gravity, only: b_pgrav_oc
+
   implicit none
 
   ! local parameters
@@ -229,6 +239,9 @@
 
   ! checks
   if (SIMULATION_TYPE /= 3 ) return
+
+  ! checks if anything to do
+  if (NSPEC_OUTER_CORE == 0) return
 
   ! compute internal forces in the fluid region
 
@@ -258,7 +271,8 @@
     ! note: the LDDRK scheme updates displacement after the stiffness computations and
     !       after adding boundary/coupling/source terms.
     !       thus, at each time loop step it, displ(:) is still at (n) and not (n+1) like for the Newmark scheme
-    !       when entering this routine. we therefore at an additional -DT to have the corresponding timing for the source.
+    !       when entering this routine. we therefore at an additional -DT to have the corresponding timing
+    !       for the source.
     if (UNDO_ATTENUATION) then
       ! stepping moves forward from snapshot position
       b_timeval = real((dble(NSTEP-it_tmp-1)*DT + dble(C_LDDRK(istage))*DT - t0)*scale_t_inv, kind=CUSTOM_REAL)
@@ -278,7 +292,7 @@
   ! ****************************************************
 
   ! distinguishes two runs: for elements on MPI interfaces, and elements within the partitions
-  do iphase=1,2
+  do iphase = 1,2
 
     ! first, iphase == 1 for points on MPI interfaces (thus outer elements)
     ! second, iphase == 2 for points purely inside partition (thus inner elements)
@@ -294,7 +308,8 @@
                                      b_A_array_rotation,b_B_array_rotation, &
                                      b_A_array_rotation_lddrk,b_B_array_rotation_lddrk, &
                                      b_displ_outer_core,b_accel_outer_core, &
-                                     div_displ_outer_core,iphase)
+                                     div_displ_outer_core,iphase, &
+                                     b_pgrav_oc)
     else
       ! on GPU
       ! includes FORWARD_OR_ADJOINT == 3
@@ -439,7 +454,8 @@
                                        A_array_rotation,B_array_rotation, &
                                        A_array_rotation_lddrk,B_array_rotation_lddrk, &
                                        displfluid,accelfluid, &
-                                       div_displfluid,iphase)
+                                       div_displfluid,iphase, &
+                                       pgrav_outer_core)
 
 ! wrapper function, decides about Deville optimization
 !
@@ -471,6 +487,8 @@
   ! inner/outer element run flag
   integer,intent(in) :: iphase
 
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: pgrav_outer_core
 
   if (USE_DEVILLE_PRODUCTS_VAL) then
     ! uses Deville et al. (2002) routine
@@ -479,7 +497,8 @@
                                        A_array_rotation,B_array_rotation, &
                                        A_array_rotation_lddrk,B_array_rotation_lddrk, &
                                        displfluid,accelfluid, &
-                                       div_displfluid,iphase,sum_terms_outer_core)
+                                       div_displfluid,iphase,sum_terms_outer_core, &
+                                       pgrav_outer_core)
   else
     ! div_displ_outer_core is initialized to zero in the following subroutine.
     call compute_forces_outer_core_noDev(timeval,deltat,two_omega_earth, &
@@ -487,7 +506,8 @@
                                          A_array_rotation,B_array_rotation, &
                                          A_array_rotation_lddrk,B_array_rotation_lddrk, &
                                          displfluid,accelfluid, &
-                                         div_displfluid,iphase)
+                                         div_displfluid,iphase, &
+                                         pgrav_outer_core)
   endif
 
   end subroutine compute_forces_outer_core

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -65,13 +65,14 @@
 
   ! user output
   if (myrank == 0) then
-    write(IMAIN,*)'reading in model from ',trim(PATHNAME_GLL_modeldir)
-    write(IMAIN,*)'  ADIOS file: ',trim(file_name)
+    write(IMAIN,*) 'reading in model from ',trim(PATHNAME_GLL_modeldir)
+    write(IMAIN,*) '  ADIOS file: ',trim(file_name)
     if (rank /= myrank) write(IMAIN,*) '  mesh slice for rank: ',rank
     call flush_IMAIN()
   endif
 
-  ! Setup the ADIOS library to read the file
+  ! setup the ADIOS library to read the file
+  call init_adios_group(myadios_group,"GLLReader")
   call open_file_adios_read_and_init_method(myadios_file,myadios_group,file_name)
 
   local_dim = NGLLX * NGLLY * NGLLZ * MGLL_V%nspec
@@ -84,7 +85,7 @@
   case (1)
     ! isotropic model
     if (rank == 0) then
-      write(IMAIN,*)'  ADIOS reads isotropic model values: rho,vp,vs'
+      write(IMAIN,*) '  ADIOS reads isotropic model values: (rho,vp,vs)'
       call flush_IMAIN()
     endif
     ! vp mesh
@@ -96,7 +97,7 @@
   case (2)
     ! transverse isotropic model
     if (rank == 0) then
-      write(IMAIN,*)'  ADIOS reads transversely isotropic model values: rho,vpv,vph,vsv,vsh,eta'
+      write(IMAIN,*) '  ADIOS reads transversely isotropic model values: (rho,vpv,vph,vsv,vsh,eta)'
       call flush_IMAIN()
     endif
 
@@ -120,7 +121,7 @@
   case (3)
     ! azimuthal model
     if (rank == 0) then
-      write(IMAIN,*)'  reads azimuthal anisotropic model values: rho,vpv,vph,vsv,vsh,eta,Gc_prime,Gs_prime,mu0'
+      write(IMAIN,*) '  reads azimuthal anisotropic model values: (rho,vpv,vph,vsv,vsh,eta,Gc_prime,Gs_prime,mu0)'
       call flush_IMAIN()
     endif
 
@@ -160,16 +161,21 @@
   call read_adios_perform(myadios_file)
   ! closes adios file
   call close_file_adios_read_and_finalize_method(myadios_file)
+  call delete_adios_group(myadios_group,"GLLReader")
 
   ! inner core
   ! checks with rho if data available
   nspec = NSPEC_REGIONS(IREGION_INNER_CORE)
+
   allocate(temp_rho_ic(NGLLX,NGLLY,NGLLZ,nspec), stat=ier)
   if (ier /= 0 ) call exit_MPI(rank,'Error allocating inner core temp array')
   temp_rho_ic(:,:,:,:) = 0.0_CUSTOM_REAL
-  model_name = "reg3/rho/array"
 
-  ! Setup the ADIOS library to read the file
+  ! uses density array to check if inner core arrays are available
+  model_name = "reg3/rho"
+
+  ! setup the ADIOS library to read the file
+  call init_adios_group(myadios_group,"GLLReaderInnerCore")
   call open_file_adios_read_and_init_method(myadios_file,myadios_group,file_name)
 
   ! checks read of associated model array
@@ -187,7 +193,7 @@
 
   if (has_innercore_all) then
     if (myrank == 0) then
-      write(IMAIN,*)'  ADIOS reading inner core (vp,vs,rho)'
+      write(IMAIN,*) '  ADIOS reads inner core model values: (vp,vs,rho)'
       write(IMAIN,*)
       call flush_IMAIN()
     endif
@@ -204,7 +210,7 @@
 
     allocate( MGLL_V_IC%rho_new(NGLLX,NGLLY,NGLLZ,MGLL_V_IC%nspec), stat=ier)
     if (ier /= 0 ) call exit_MPI(rank,'Error allocating inner core rho_new,.. arrays')
-    MGLL_V_IC%rho_new(:,:,:,:) = temp_rho_ic(:,:,:,:)
+    MGLL_V_IC%rho_new(:,:,:,:) = temp_rho_ic(:,:,:,:)  ! already read in from GLL check routine above
 
     ! for vp,vs
     local_dim = NGLLX * NGLLY * NGLLZ * MGLL_V_IC%nspec
@@ -220,16 +226,21 @@
 
     ! performs reads
     call read_adios_perform(myadios_file)
-    ! closes adios file
-    call close_file_adios_read_and_finalize_method(myadios_file)
   endif
+
+  ! closes adios file
+  call close_file_adios_read_and_finalize_method(myadios_file)
+  call delete_adios_group(myadios_group,"GLLReaderInnerCore")
 
   call synchronize_all()
 
   if (myrank == 0) then
-    write(IMAIN,*)'  ADIOS reading done'
+    write(IMAIN,*) '  ADIOS reading done'
     write(IMAIN,*)
     call flush_IMAIN()
   endif
+
+  ! frees temporary array
+  deallocate(temp_rho_ic)
 
   end subroutine read_gll_model_adios

@@ -1,7 +1,7 @@
 #=====================================================================
 #
-#          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-#          --------------------------------------------------
+#                       S p e c f e m 3 D  G l o b e
+#                       ----------------------------
 #
 #     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 #                        Princeton University, USA
@@ -34,7 +34,10 @@ auxiliaries_TARGETS = \
 	$E/xcombine_paraview_strain_data \
 	$E/xcombine_vol_data \
 	$E/xcombine_vol_data_vtk \
+	$E/xcombine_vol_data_vtu \
 	$E/xcombine_surf_data \
+	$E/xcombine_surf_data_vtk \
+	$E/xcombine_surf_data_vtu \
 	$E/xcreate_movie_AVS_DX \
 	$E/xcreate_movie_GMT_global \
 	$E/xextract_database \
@@ -45,6 +48,7 @@ auxiliaries_TARGETS = \
 adios_auxiliaries_TARGETS += \
 	$E/xcombine_vol_data_adios \
 	$E/xcombine_vol_data_vtk_adios \
+	$E/xcombine_vol_data_vtu_adios \
 	$(EMPTY_MACRO)
 
 adios_auxiliaries_MODULES = \
@@ -65,10 +69,14 @@ auxiliaries_OBJECTS = \
 	$(xcombine_AVS_DX_OBJECTS) \
 	$(xcombine_paraview_strain_data_OBJECTS) \
 	$(xcombine_surf_data_OBJECTS) \
+	$(xcombine_surf_data_vtk_OBJECTS) \
+	$(xcombine_surf_data_vtu_OBJECTS) \
 	$(xcombine_vol_data_OBJECTS) \
 	$(xcombine_vol_data_adios_OBJECTS) \
 	$(xcombine_vol_data_vtk_OBJECTS) \
 	$(xcombine_vol_data_vtk_adios_OBJECTS) \
+	$(xcombine_vol_data_vtu_OBJECTS) \
+	$(xcombine_vol_data_vtu_adios_OBJECTS) \
 	$(xcreate_movie_AVS_DX_OBJECTS) \
 	$(xcreate_movie_GMT_global_OBJECTS) \
 	$(xextract_database_OBJECTS) \
@@ -82,10 +90,14 @@ auxiliaries_SHARED_OBJECTS = \
 	$(xcombine_AVS_DX_SHARED_OBJECTS) \
 	$(xcombine_paraview_strain_data_SHARED_OBJECTS) \
 	$(xcombine_surf_data_SHARED_OBJECTS) \
+	$(xcombine_surf_data_vtk_SHARED_OBJECTS) \
+	$(xcombine_surf_data_vtu_SHARED_OBJECTS) \
 	$(xcombine_vol_data_SHARED_OBJECTS) \
 	$(xcombine_vol_data_adios_SHARED_OBJECTS) \
 	$(xcombine_vol_data_vtk_SHARED_OBJECTS) \
 	$(xcombine_vol_data_vtk_adios_SHARED_OBJECTS) \
+	$(xcombine_vol_data_vtu_SHARED_OBJECTS) \
+	$(xcombine_vol_data_vtu_adios_SHARED_OBJECTS) \
 	$(xcreate_movie_AVS_DX_SHARED_OBJECTS) \
 	$(xcreate_movie_GMT_global_SHARED_OBJECTS) \
 	$(xwrite_profile_SHARED_OBJECTS) \
@@ -151,12 +163,12 @@ xcombine_AVS_DX_SHARED_OBJECTS = \
 	$O/auto_ner.shared.o \
 	$O/calendar.shared.o \
 	$O/count_elements.shared.o \
-	$O/count_number_of_sources.shared.o \
 	$O/count_points.shared.o \
 	$O/create_serial_name_database.shared.o \
 	$O/define_all_layers.shared.o \
 	$O/get_model_parameters.shared.o \
 	$O/get_timestep_and_layers.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_vpremoon.shared.o \
@@ -196,6 +208,23 @@ xcombine_paraview_strain_data_OBJECTS = \
 xcombine_paraview_strain_data_SHARED_OBJECTS = \
 	$O/shared_par.shared_module.o \
 	$O/specfem3D_par.solverstatic_module.o \
+	$O/read_mesh_parameters.solverstatic.o \
+	$O/parallel.sharedmpi.o \
+	$O/auto_ner.shared.o \
+	$O/calendar.shared.o \
+	$O/count_elements.shared.o \
+	$O/count_points.shared.o \
+	$O/define_all_layers.shared.o \
+	$O/get_model_parameters.shared.o \
+	$O/get_timestep_and_layers.shared.o \
+	$O/model_mars_1D.shared.o \
+	$O/model_prem.shared.o \
+	$O/model_Sohl.shared.o \
+	$O/model_vpremoon.shared.o \
+	$O/read_compute_parameters.shared.o \
+	$O/read_parameter_file.shared.o \
+	$O/read_value_parameters.shared.o \
+	$O/param_reader.cc.o \
 	$O/binary_c_io.cc.o \
 	$O/reduce.shared.o \
 	$O/rthetaphi_xyz.shared.o \
@@ -203,7 +232,7 @@ xcombine_paraview_strain_data_SHARED_OBJECTS = \
 	$(EMPTY_MACRO)
 
 ${E}/xcombine_paraview_strain_data: $(xcombine_paraview_strain_data_OBJECTS) $(xcombine_paraview_strain_data_SHARED_OBJECTS)
-	${FCCOMPILE_CHECK} -o $@ $+
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
 
 ### additional dependencies
 $O/combine_paraview_strain_data.auxsolver.o: $O/specfem3D_par.solverstatic_module.o
@@ -217,15 +246,63 @@ xcombine_surf_data_OBJECTS = \
 xcombine_surf_data_SHARED_OBJECTS = \
 	$O/shared_par.shared_module.o \
 	$O/specfem3D_par.solverstatic_module.o \
+	$O/read_mesh_parameters.solverstatic.o \
+	$O/parallel.sharedmpi.o \
+	$O/read_parameter_file.shared.o \
+	$O/read_value_parameters.shared.o \
+	$O/param_reader.cc.o \
 	$O/binary_c_io.cc.o \
 	$O/flush_system.shared.o \
 	$(EMPTY_MACRO)
 
 ${E}/xcombine_surf_data: $(xcombine_surf_data_OBJECTS) $(xcombine_surf_data_SHARED_OBJECTS)
-	${FCCOMPILE_CHECK} -o $@ $+
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
 
 ### additional dependencies
 $O/combine_surf_data.auxsolver.o: $O/specfem3D_par.solverstatic_module.o
+
+#######################################
+
+xcombine_surf_data_vtk_OBJECTS = \
+	$O/combine_surf_data.auxsolver_vtk.o \
+	$(EMPTY_MACRO)
+
+xcombine_surf_data_vtk_SHARED_OBJECTS = \
+	$O/shared_par.shared_module.o \
+	$O/specfem3D_par.solverstatic_module.o \
+	$O/read_mesh_parameters.solverstatic.o \
+	$O/parallel.sharedmpi.o \
+	$O/read_parameter_file.shared.o \
+	$O/read_value_parameters.shared.o \
+	$O/reduce.shared.o \
+	$O/rthetaphi_xyz.shared.o \
+	$O/param_reader.cc.o \
+	$O/binary_c_io.cc.o \
+	$O/flush_system.shared.o \
+	$O/write_VTK_file.shared.o \
+	$(EMPTY_MACRO)
+
+${E}/xcombine_surf_data_vtk: $(xcombine_surf_data_vtk_OBJECTS) $(xcombine_surf_data_vtk_SHARED_OBJECTS)
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
+
+### additional dependencies
+$O/combine_surf_data.auxsolver_vtk.o: $O/specfem3D_par.solverstatic_module.o
+
+
+#######################################
+
+xcombine_surf_data_vtu_OBJECTS = \
+	$O/combine_surf_data.auxsolver_vtu.o \
+	$(EMPTY_MACRO)
+
+xcombine_surf_data_vtu_SHARED_OBJECTS = $(xcombine_surf_data_vtk_SHARED_OBJECTS)
+
+${E}/xcombine_surf_data_vtu: $(xcombine_surf_data_vtu_OBJECTS) $(xcombine_surf_data_vtu_SHARED_OBJECTS)
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
+
+### additional dependencies
+$O/combine_surf_data.auxsolver_vtu.o: $O/specfem3D_par.solverstatic_module.o
+
 
 #######################################
 
@@ -236,11 +313,13 @@ xcombine_vol_data_OBJECTS = \
 xcombine_vol_data_SHARED_OBJECTS = \
 	$O/shared_par.shared_module.o \
 	$O/specfem3D_par.solverstatic_module.o \
+	$O/read_mesh_parameters.solverstatic.o \
 	$O/binary_c_io.cc.o \
 	$O/exit_mpi.shared.o \
 	$O/flush_system.shared.o \
 	$O/intgrl.shared.o \
 	$O/make_ellipticity.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_vpremoon.shared.o \
@@ -275,11 +354,13 @@ xcombine_vol_data_adios_SHARED_OBJECTS = \
 	$O/adios_manager.shared_adios_module.o \
 	$O/shared_par.shared_module.o \
 	$O/specfem3D_par.solverstatic_module.o \
+	$O/read_mesh_parameters.solverstatic.o \
 	$O/binary_c_io.cc.o \
 	$O/exit_mpi.shared.o \
 	$O/flush_system.shared.o \
 	$O/intgrl.shared.o \
 	$O/make_ellipticity.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_vpremoon.shared.o \
@@ -310,11 +391,13 @@ xcombine_vol_data_vtk_OBJECTS = \
 xcombine_vol_data_vtk_SHARED_OBJECTS = \
 	$O/shared_par.shared_module.o \
 	$O/specfem3D_par.solverstatic_module.o \
+	$O/read_mesh_parameters.solverstatic.o \
 	$O/binary_c_io.cc.o \
 	$O/exit_mpi.shared.o \
 	$O/flush_system.shared.o \
 	$O/intgrl.shared.o \
 	$O/make_ellipticity.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_vpremoon.shared.o \
@@ -350,11 +433,13 @@ xcombine_vol_data_vtk_adios_SHARED_OBJECTS = \
 	$O/adios_manager.shared_adios_module.o \
 	$O/shared_par.shared_module.o \
 	$O/specfem3D_par.solverstatic_module.o \
+	$O/read_mesh_parameters.solverstatic.o \
 	$O/binary_c_io.cc.o \
 	$O/exit_mpi.shared.o \
 	$O/flush_system.shared.o \
 	$O/intgrl.shared.o \
 	$O/make_ellipticity.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_vpremoon.shared.o \
@@ -368,13 +453,43 @@ xcombine_vol_data_vtk_adios_SHARED_OBJECTS = \
 	$O/write_VTK_file.shared.o \
 	$(EMPTY_MACRO)
 
-$O/combine_vol_data.auxadios_vtk.o: $O/combine_vol_data_adios_impl.auxadios.o
-
 ${E}/xcombine_vol_data_vtk_adios: $(xcombine_vol_data_vtk_adios_OBJECTS) $(xcombine_vol_data_vtk_adios_SHARED_OBJECTS)
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
 
 ### additional dependencies
+$O/combine_vol_data.auxadios_vtk.o: $O/combine_vol_data_adios_impl.auxadios.o
 $O/combine_vol_data.auxadios_vtk.o: $O/specfem3D_par.solverstatic_module.o
+
+
+#######################################
+
+xcombine_vol_data_vtu_OBJECTS = \
+	$O/combine_vol_data.auxsolver_vtu.o \
+	$(EMPTY_MACRO)
+
+xcombine_vol_data_vtu_SHARED_OBJECTS = $(xcombine_vol_data_vtk_SHARED_OBJECTS)
+
+${E}/xcombine_vol_data_vtu: $(xcombine_vol_data_vtu_OBJECTS) $(xcombine_vol_data_vtu_SHARED_OBJECTS)
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
+
+### additional dependencies
+$O/combine_vol_data.auxsolver_vtu.o: $O/specfem3D_par.solverstatic_module.o
+
+#######################################
+
+xcombine_vol_data_vtu_adios_OBJECTS = \
+	$O/combine_vol_data.auxadios_vtu.o \
+	$O/combine_vol_data_adios_impl.auxadios.o \
+	$(EMPTY_MACRO)
+
+xcombine_vol_data_vtu_adios_SHARED_OBJECTS = $(xcombine_vol_data_vtk_adios_SHARED_OBJECTS)
+
+${E}/xcombine_vol_data_vtu_adios: $(xcombine_vol_data_vtu_adios_OBJECTS) $(xcombine_vol_data_vtu_adios_SHARED_OBJECTS)
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
+
+### additional dependencies
+$O/combine_vol_data.auxadios_vtu.o: $O/combine_vol_data_adios_impl.auxadios.o
+$O/combine_vol_data.auxadios_vtu.o: $O/specfem3D_par.solverstatic_module.o
 
 #######################################
 
@@ -386,12 +501,12 @@ xcreate_movie_AVS_DX_SHARED_OBJECTS = \
 	$O/shared_par.shared_module.o \
 	$O/auto_ner.shared.o \
 	$O/count_elements.shared.o \
-	$O/count_number_of_sources.shared.o \
 	$O/count_points.shared.o \
 	$O/define_all_layers.shared.o \
 	$O/get_global.shared.o \
 	$O/get_model_parameters.shared.o \
 	$O/get_timestep_and_layers.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_vpremoon.shared.o \
@@ -402,10 +517,19 @@ xcreate_movie_AVS_DX_SHARED_OBJECTS = \
 	$O/reduce.shared.o \
 	$O/rthetaphi_xyz.shared.o \
 	$O/sort_array_coordinates.shared.o \
+	$O/write_VTK_file.shared.o \
 	$(EMPTY_MACRO)
 
+##
+## C++ Parallel STL sorting
+##
+ifeq ($(PARALLEL_STL),yes)
+xcreate_movie_AVS_DX_SHARED_OBJECTS += $O/sort_array_coordinates_c.shared.o
+endif
+
+
 ${E}/xcreate_movie_AVS_DX: $(xcreate_movie_AVS_DX_OBJECTS) $(xcreate_movie_AVS_DX_SHARED_OBJECTS)
-	${FCCOMPILE_CHECK} -o $@ $+
+	${FCCOMPILE_CHECK} -o $@ $+ $(PARALLEL_STL_LIBS)
 
 #######################################
 
@@ -417,11 +541,11 @@ xcreate_movie_GMT_global_SHARED_OBJECTS = \
 	$O/shared_par.shared_module.o \
 	$O/auto_ner.shared.o \
 	$O/count_elements.shared.o \
-	$O/count_number_of_sources.shared.o \
 	$O/count_points.shared.o \
 	$O/define_all_layers.shared.o \
 	$O/get_model_parameters.shared.o \
 	$O/get_timestep_and_layers.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_vpremoon.shared.o \
@@ -445,10 +569,15 @@ xextract_database_OBJECTS = \
 
 xextract_database_SHARED_OBJECTS = \
 	$O/shared_par.shared_module.o \
+	$O/read_mesh_parameters.solverstatic.o \
+	$O/parallel.sharedmpi.o \
+	$O/read_parameter_file.shared.o \
+	$O/read_value_parameters.shared.o \
+	$O/param_reader.cc.o \
 	$(EMPTY_MACRO)
 
 ${E}/xextract_database: $(xextract_database_OBJECTS) $(xextract_database_SHARED_OBJECTS)
-	${FCCOMPILE_CHECK} -o $@ $+
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
 
 ### additional dependencies
 $O/extract_database.aux.o: $O/specfem3D_par.solverstatic_module.o
@@ -465,6 +594,7 @@ xwrite_profile_OBJECTS += \
 	$O/lgndr.check.o \
 	$O/meshfem3D_models.check.o \
 	$O/meshfem3D_par.check_module.o \
+	$O/model_1dberkeley.check.o \
 	$O/model_1dref.check.o \
 	$O/model_1066a.check.o \
 	$O/model_ak135.check.o \
@@ -472,12 +602,16 @@ xwrite_profile_OBJECTS += \
 	$O/model_aniso_inner_core.check.o \
 	$O/model_aniso_mantle.check.o \
 	$O/model_atten3D_QRFSI12.check.o \
+	$O/model_atten3D_berkeley.check.o \
 	$O/model_attenuation_gll.check.o \
 	$O/model_attenuation.check.o \
+	$O/model_berkeley.check.o \
 	$O/model_bkmns.check.o \
 	$O/model_case65TAY.check.o \
+	$O/model_ccrem.check.o \
 	$O/model_crust_1_0.check.o \
 	$O/model_crust_2_0.check.o \
+	$O/model_crust_berkeley.check.o \
 	$O/model_crustmaps.check.o \
 	$O/model_eucrust.check.o \
 	$O/model_epcrust.check.o \
@@ -492,9 +626,12 @@ xwrite_profile_OBJECTS += \
 	$O/model_s20rts.check.o \
 	$O/model_s40rts.check.o \
 	$O/model_s362ani.check.o \
+	$O/model_scattering.check.o \
 	$O/model_sea99_s.check.o \
 	$O/model_sglobe.check.o \
 	$O/model_sglobecrust.check.o \
+	$O/model_sh_mars.check.o \
+	$O/model_spiral.check.o \
 	$(EMPTY_MACRO)
 
 # from src/shared/
@@ -504,11 +641,12 @@ xwrite_profile_SHARED_OBJECTS = \
 	$O/auto_ner.shared.o \
 	$O/binary_c_io.cc.o \
 	$O/count_elements.shared.o \
-	$O/count_number_of_sources.shared.o \
 	$O/count_points.shared.o \
 	$O/create_name_database.shared.o \
 	$O/define_all_layers.shared.o \
+	$O/euler_angles.shared.o \
 	$O/exit_mpi.shared.o \
+	$O/fft.shared.o \
 	$O/flush_system.shared.o \
 	$O/get_all_eight_slices.shared.o \
 	$O/get_global.shared.o \
@@ -518,6 +656,7 @@ xwrite_profile_SHARED_OBJECTS = \
 	$O/heap_sort.shared.o \
 	$O/intgrl.shared.o \
 	$O/make_ellipticity.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_topo_bathy.shared.o \
@@ -532,6 +671,7 @@ xwrite_profile_SHARED_OBJECTS = \
 	$O/rthetaphi_xyz.shared.o \
 	$O/smooth_weights_vec.shared.o \
 	$O/sort_array_coordinates.shared.o \
+	$O/spl_A3d.cc.o \
 	$O/spline_routines.shared.o \
 	$O/write_VTK_file.shared.o \
 	$O/ylm.shared.o \
@@ -571,8 +711,21 @@ ifeq ($(CEM),yes)
 xwrite_profile_OBJECTS += $O/model_cem.checknetcdf.o
 endif
 
+# conditional CEM model
+ifeq ($(EMC),yes)
+xwrite_profile_OBJECTS += $O/model_EMC.checknetcdf.o
+endif
+
+##
+## C++ Parallel STL sorting
+##
+ifeq ($(PARALLEL_STL),yes)
+xwrite_profile_SHARED_OBJECTS += $O/sort_array_coordinates_c.shared.o
+endif
+
+
 ${E}/xwrite_profile: $(xwrite_profile_OBJECTS) $(xwrite_profile_SHARED_OBJECTS)
-	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
+	${MPIFCCOMPILE_CHECK} -o $@ $+ $(MPILIBS)
 
 ## additional module dependencies
 $O/write_profile.aux.o: $O/meshfem3D_models.check.o
@@ -592,23 +745,29 @@ $(auxiliaries_OBJECTS): S := ${S_TOP}/src/auxiliaries
 ##
 ## auxiliaries
 ##
-$O/%.aux.o: $S/%.f90 $O/shared_par.shared_module.o ${OUTPUT}/values_from_mesher.h
+$O/%.aux.o: $S/%.f90 $O/shared_par.shared_module.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-$O/%.auxsolver.o: $S/%.f90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o
+$O/%.auxsolver.o: $S/%.f90 $O/shared_par.shared_module.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-$O/%.auxsolver.o: $S/%.F90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o
+$O/%.auxsolver.o: $S/%.F90 $O/shared_par.shared_module.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-$O/%.auxsolver_vtk.o: $S/%.F90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o
+$O/%.auxsolver_vtk.o: $S/%.F90 $O/shared_par.shared_module.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $< $(FC_DEFINE)USE_VTK_INSTEAD_OF_MESH
 
-$O/%.auxadios.o: $S/%.f90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o $O/parallel.sharedmpi.o
+$O/%.auxsolver_vtu.o: $S/%.F90 $O/shared_par.shared_module.o
+	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $< $(FC_DEFINE)USE_VTU_INSTEAD_OF_MESH
+
+$O/%.auxadios.o: $S/%.f90 $O/shared_par.shared_module.o $O/parallel.sharedmpi.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $< $(FC_DEFINE)USE_ADIOS_INSTEAD_OF_MESH
 
-$O/%.auxadios.o: $S/%.F90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o $O/parallel.sharedmpi.o
+$O/%.auxadios.o: $S/%.F90 $O/shared_par.shared_module.o $O/parallel.sharedmpi.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $< $(FC_DEFINE)USE_ADIOS_INSTEAD_OF_MESH
 
-$O/%.auxadios_vtk.o: $S/%.F90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o $O/parallel.sharedmpi.o
+$O/%.auxadios_vtk.o: $S/%.F90 $O/shared_par.shared_module.o $O/parallel.sharedmpi.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $< $(FC_DEFINE)USE_ADIOS_INSTEAD_OF_MESH $(FC_DEFINE)USE_VTK_INSTEAD_OF_MESH
+
+$O/%.auxadios_vtu.o: $S/%.F90 $O/shared_par.shared_module.o $O/parallel.sharedmpi.o
+	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $< $(FC_DEFINE)USE_ADIOS_INSTEAD_OF_MESH $(FC_DEFINE)USE_VTU_INSTEAD_OF_MESH

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -41,6 +41,8 @@
 !--------------------------------------------------------------------------------------------------
 
   module model_sea99_s_par
+
+  implicit none
 
   double precision,dimension(:,:,:), allocatable :: sea99_vs
   double precision,dimension(:), allocatable :: sea99_depth
@@ -173,7 +175,7 @@
   xd1 = 0
 
   !----------------------- depth in the model ------------------
-  dep=R_PLANET_KM*(R_UNIT_SPHERE - radius)
+  dep = R_PLANET_KM*(R_UNIT_SPHERE - radius)
   if (dep <= sea99_depth(1)) then
      id1 = 1
      xd1 = 0

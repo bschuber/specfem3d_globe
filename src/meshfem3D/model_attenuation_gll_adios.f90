@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -59,13 +59,14 @@
 
   ! user output
   if (myrank == 0) then
-    write(IMAIN,*)'reading in model from ',trim(PATHNAME_GLL_modeldir)
-    write(IMAIN,*)'  ADIOS file: ',trim(file_name)
+    write(IMAIN,*) 'reading in model from ',trim(PATHNAME_GLL_modeldir)
+    write(IMAIN,*) '  ADIOS file: ',trim(file_name)
     if (rank /= myrank) write(IMAIN,*) '  mesh slice for rank: ',rank
     call flush_IMAIN()
   endif
 
   ! Setup the ADIOS library to read the file
+  call init_adios_group(myadios_group,"GLLReaderQmu")
   call open_file_adios_read_and_init_method(myadios_file,myadios_group,file_name)
 
   local_dim = NGLLX * NGLLY * NGLLZ * MGLL_QMU_V%nspec
@@ -75,16 +76,17 @@
 
   ! reads in model for each partition
   call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
-                                 "reg1/Qmu/array", MGLL_QMU_V%qmu_new(:,:,:,1:MGLL_QMU_V%nspec))
+                                 "reg1/qmu/array", MGLL_QMU_V%qmu_new(:,:,:,1:MGLL_QMU_V%nspec))
   call read_adios_perform(myadios_file)
 
   ! closes adios file
   call close_file_adios_read_and_finalize_method(myadios_file)
+  call delete_adios_group(myadios_group,"GLLReaderQmu")
 
   call synchronize_all()
 
   if (myrank == 0) then
-    write(IMAIN,*)'  ADIOS reading done'
+    write(IMAIN,*) '  ADIOS reading done'
     write(IMAIN,*)
     call flush_IMAIN()
   endif

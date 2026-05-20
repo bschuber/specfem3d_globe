@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -34,13 +34,13 @@
 
   ! local parameters
   ! broadcast parameter arrays
-  integer, parameter :: nparam_i = 48
+  integer, parameter :: nparam_i = 51
   integer, dimension(nparam_i) :: bcast_integer
 
-  integer, parameter :: nparam_l = 69
+  integer, parameter :: nparam_l = 81
   logical, dimension(nparam_l) :: bcast_logical
 
-  integer, parameter :: nparam_dp = 41
+  integer, parameter :: nparam_dp = 42
   double precision, dimension(nparam_dp) :: bcast_double_precision
 
   ! initializes containers
@@ -76,12 +76,15 @@
             ATT1,ATT2,ATT3,ATT4,ATT5, &
             GPU_RUNTIME,NUMBER_OF_SIMULTANEOUS_RUNS, &
             MODEL_GLL_TYPE,USER_NSTEP, &
-            NSTEP_STEADY_STATE /)
+            NSTEP_STEADY_STATE,NTSTEP_BETWEEN_OUTPUT_SAMPLE, &
+            POISSON_SOLVER, &
+            HDF5_IO_NODES /)
 
     bcast_logical = (/ &
             TRANSVERSE_ISOTROPY,ANISOTROPIC_3D_MANTLE,ANISOTROPIC_INNER_CORE, &
             CRUSTAL,ELLIPTICITY,GRAVITY,ONE_CRUST,ROTATION,MODEL_3D_MANTLE_PERTUBATIONS,HETEROGEN_3D_MANTLE, &
-            TOPOGRAPHY,OCEANS,MOVIE_SURFACE,MOVIE_VOLUME,ATTENUATION_3D, ATTENUATION_GLL, &
+            TOPOGRAPHY,OCEANS,MOVIE_SURFACE,MOVIE_VOLUME, &
+            ATTENUATION_3D,ATTENUATION_GLL, &
             RECEIVERS_CAN_BE_BURIED,PRINT_SOURCE_TIME_FUNCTION, &
             SAVE_MESH_FILES,ATTENUATION, &
             ABSORBING_CONDITIONS,INCLUDE_CENTRAL_CUBE,INFLATE_CENTRAL_CUBE,SAVE_FORWARD,CASE_3D, &
@@ -106,7 +109,13 @@
             ADIOS_FOR_SOLVER_MESHFILES,ADIOS_FOR_AVS_DX, &
             ADIOS_FOR_KERNELS,ADIOS_FOR_MODELS,ADIOS_FOR_UNDO_ATTENUATION, &
             CEM_REQUEST,CEM_ACCEPT,BROADCAST_SAME_MESH_AND_MODEL,MODEL_GLL, &
-            USE_MONOCHROMATIC_CMT_SOURCE, ABSORB_USING_GLOBAL_SPONGE /)
+            USE_MONOCHROMATIC_CMT_SOURCE, ABSORB_USING_GLOBAL_SPONGE, &
+            OUTPUT_SEISMOS_3D_ARRAY, &
+            REGIONAL_MESH_CUTOFF,REGIONAL_MESH_ADD_2ND_DOUBLING, &
+            EMC_MODEL,EMC_MODEL_TISO,EMC_MODEL_QMU, &
+            FULL_GRAVITY, USE_SINSQ_STF, &
+            HDF5_ENABLED, HDF5_FOR_MOVIES, OUTPUT_SEISMOS_HDF5, &
+            ATTENUATION_3D_BERKELEY /)
 
     bcast_double_precision = (/ &
             DT, &
@@ -119,7 +128,8 @@
             RMOHO_FICTITIOUS_IN_MESHER,RATIO_BY_WHICH_TO_INCREASE_IT, &
             MEMORY_INSTALLED_PER_CORE_IN_GB,PERCENT_OF_MEM_TO_USE_PER_CORE, &
             RECORD_LENGTH_IN_MINUTES, USER_DT, &
-            SPONGE_LATITUDE_IN_DEGREES,SPONGE_LONGITUDE_IN_DEGREES,SPONGE_RADIUS_IN_DEGREES /)
+            SPONGE_LATITUDE_IN_DEGREES,SPONGE_LONGITUDE_IN_DEGREES,SPONGE_RADIUS_IN_DEGREES, &
+            REGIONAL_MESH_CUTOFF_DEPTH /)
   endif
 
   ! broadcasts the information read on the main to the nodes
@@ -188,8 +198,40 @@
   call bcast_all_singlel(REGIONAL_MOHO_MESH)
   call bcast_all_singlel(HONOR_DEEP_MOHO)
 
+  ! (optional) local mesh parameters
+  call bcast_all_singlel(USE_LOCAL_MESH)
+  call bcast_all_singlei(LOCAL_MESH_NUMBER_OF_LAYERS_CRUST)
+  call bcast_all_singlei(LOCAL_MESH_NUMBER_OF_LAYERS_MANTLE)
+  call bcast_all_singlei(NDOUBLINGS)
+  call bcast_all_singlei(NZ_DOUBLING_1)
+  call bcast_all_singlei(NZ_DOUBLING_2)
+  call bcast_all_singlei(NZ_DOUBLING_3)
+  call bcast_all_singlei(NZ_DOUBLING_4)
+  call bcast_all_singlei(NZ_DOUBLING_5)
+
+  ! (optional) Berkeley UCB stf
+  call bcast_all_singlel(STF_IS_UCB_HEAVISIDE)
+  if (STF_IS_UCB_HEAVISIDE) then
+    call bcast_all_singledp(UCB_SOURCE_T1)
+    call bcast_all_singledp(UCB_SOURCE_T2)
+    call bcast_all_singledp(UCB_SOURCE_T3)
+    call bcast_all_singledp(UCB_SOURCE_T4)
+    call bcast_all_singledp(UCB_TAU)
+  endif
+
+  ! (optional) scattering perturbations
+  call bcast_all_singlel(ADD_SCATTERING_PERTURBATIONS)
+  call bcast_all_singledp(SCATTERING_STRENGTH)
+  call bcast_all_singledp(SCATTERING_CORRELATION)
+
+  ! (optional) simultaneous run execution shifts
+  call bcast_all_singlel(SHIFT_SIMULTANEOUS_RUNS)
+  call bcast_all_singledp(FILESYSTEM_IO_BANDWIDTH)
+
   ! empirical minimum period resolved estimation
   call bcast_all_singledp(T_min_period)
+  ! empirical minimum wavelength resolved estimation
+  call bcast_all_singledp(estimated_min_wavelength)
 
   ! non-main processes set their parameters
   if (myrank /= 0) then
@@ -244,6 +286,9 @@
     MODEL_GLL_TYPE  = bcast_integer(46)
     USER_NSTEP = bcast_integer(47)
     NSTEP_STEADY_STATE = bcast_integer(48)
+    NTSTEP_BETWEEN_OUTPUT_SAMPLE = bcast_integer(49)
+    POISSON_SOLVER = bcast_integer(50)
+    HDF5_IO_NODES = bcast_integer(51)
 
     ! logicals
     TRANSVERSE_ISOTROPY = bcast_logical(1)
@@ -315,6 +360,18 @@
     MODEL_GLL = bcast_logical(67)
     USE_MONOCHROMATIC_CMT_SOURCE = bcast_logical(68)
     ABSORB_USING_GLOBAL_SPONGE = bcast_logical(69)
+    OUTPUT_SEISMOS_3D_ARRAY = bcast_logical(70)
+    REGIONAL_MESH_CUTOFF = bcast_logical(71)
+    REGIONAL_MESH_ADD_2ND_DOUBLING = bcast_logical(72)
+    EMC_MODEL = bcast_logical(73)
+    EMC_MODEL_TISO = bcast_logical(74)
+    EMC_MODEL_QMU = bcast_logical(75)
+    FULL_GRAVITY = bcast_logical(76)
+    USE_SINSQ_STF = bcast_logical(77)
+    HDF5_ENABLED = bcast_logical(78)
+    HDF5_FOR_MOVIES = bcast_logical(79)
+    OUTPUT_SEISMOS_HDF5 = bcast_logical(80)
+    ATTENUATION_3D_BERKELEY = bcast_logical(81)
 
     ! double precisions
     DT = bcast_double_precision(1)
@@ -358,7 +415,7 @@
     SPONGE_LATITUDE_IN_DEGREES = bcast_double_precision(39)
     SPONGE_LONGITUDE_IN_DEGREES = bcast_double_precision(40)
     SPONGE_RADIUS_IN_DEGREES = bcast_double_precision(41)
-
+    REGIONAL_MESH_CUTOFF_DEPTH = bcast_double_precision(42)
   endif
 
   end subroutine broadcast_computed_parameters

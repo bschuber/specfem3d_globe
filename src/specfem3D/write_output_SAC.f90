@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -39,8 +39,9 @@
           DT,t0, &
           seismo_offset,seismo_current,it_end, &
           OUTPUT_SEISMOS_SAC_ALPHANUM,OUTPUT_SEISMOS_SAC_BINARY, &
-          NTSTEP_BETWEEN_OUTPUT_SEISMOS, &
-          MODEL,OUTPUT_FILES
+          MODEL,OUTPUT_FILES, &
+          NTSTEP_BETWEEN_OUTPUT_SAMPLE, &
+          nlength_seismogram
 
   use specfem_par, only: &
           yr => yr_SAC,jda => jda_SAC,ho => ho_SAC,mi => mi_SAC,sec => sec_SAC, &
@@ -51,7 +52,7 @@
 
   implicit none
 
-  real(kind=CUSTOM_REAL), dimension(5,NTSTEP_BETWEEN_OUTPUT_SEISMOS) :: seismogram_tmp
+  real(kind=CUSTOM_REAL), dimension(5,nlength_seismogram) :: seismogram_tmp
 
   integer :: irec
   integer :: iorientation
@@ -63,7 +64,7 @@
 
   ! local parameters
   double precision :: btime
-  real, dimension(NTSTEP_BETWEEN_OUTPUT_SEISMOS) :: tmp
+  real, dimension(nlength_seismogram) :: tmp
   integer :: time_sec,isample
   character(len=MAX_STRING_LEN) :: sisname_2
 
@@ -148,6 +149,8 @@
 ! file. The header section is stored on the first 30 cards. This is followed
 ! by one or two data sections. The data is in 5G15.7 format.
 !----------------------------------------------------------------------
+!
+! SAC header file format: https://ds.iris.edu/files/sac-manual/manual/file_format.html
 
   ! define certain default values
 
@@ -157,7 +160,7 @@
   INTERNAL = -12345.00 ! SAC internal variables, always left undefined
   BYSAC    = -12345.00 ! values calculated by SAC from other variables
   !
-  DELTA  = sngl(DT)    ! [REQUIRED]
+  DELTA  = sngl(DT*NTSTEP_BETWEEN_OUTPUT_SAMPLE)    ! [REQUIRED]
   DEPMIN = BYSAC
   DEPMAX = BYSAC
   DEPMEN = BYSAC
@@ -295,7 +298,7 @@
   endif
 
 
-  NVHDR=6 ! SAC header version number. Current is 6
+  NVHDR = 6 ! SAC header version number. Current is 6
 
   ! CSS3.0 variables:
   NORID = int(undef) !origin ID
@@ -303,9 +306,9 @@
   !NWVID =undef !waveform ID
 
   ! NUMBER of POINTS:
-  NPTS = it_end-seismo_offset ! [REQUIRED]
+  NPTS = ceiling(real(it_end-seismo_offset) / NTSTEP_BETWEEN_OUTPUT_SAMPLE) ! [REQUIRED]
   ! event type
-  IFTYPE = 1 ! 1=ITIME, i.e. seismogram  [REQUIRED] # numbering system is
+  IFTYPE = 1 ! 1 = ITIME, i.e. seismogram  [REQUIRED] # numbering system is
   IDEP   = 6 ! 6: displ/nm                          # quite strange, best
   if(chn(2:2)=='Y') IDEP   = 5 ! unknown ! BS BS ROT
 
@@ -315,7 +318,7 @@
   ISYNTH = int(undef) ! 1 real data, 2...n synth. flag
   ! permission flags:
   LEVEN  = 1 ! evenly spaced data [REQUIRED]
-  LPSPOL = 1 ! ? pos. polarity of components (has to be TRUE for LCALDA=1)
+  LPSPOL = 1 ! ? pos. polarity of components (has to be TRUE for LCALDA = 1)
   LOVROK = 1 ! 1: OK to overwrite file on disk
   LCALDA = 1 ! 1: calculate DIST, AZ, BAZ, and GCARC, 0: do nothing
   ! ------------------end format 5I10---------
@@ -347,8 +350,8 @@
 
   ! indicates SEM synthetics
   KUSER0 = 'SY'          ! Network code assigned by IRIS for synthetic seismograms
-  KUSER1 = 'SEM8.0.0'    ! code version 8.0
-  KUSER2 = 'Rat'         ! year of the rat: Jan 25 2020-Feb 11 2021
+  KUSER1 = 'SEM8.1.0'    ! code version 8.1
+  KUSER2 = 'Tiger'       ! version 8 - starts in year of the tiger: Feb 01 2022 - Jan 21 2023
                          ! (chinese zodiac http://en.wikipedia.org/wiki/Chinese_zodiac :)
 
   !KUSER0 = 'PDE_LAT_'          !  A8
@@ -622,7 +625,6 @@
       call write_integer(LCALDA)        !(109)
       call write_integer(int(UNUSED))   !(110)
 
-
       ! write character header variables 111:302
       call write_character(KSTNM,8)         !(111:118)
       call write_character(KEVNM,16)         !(119:134)
@@ -651,9 +653,9 @@
     endif
 
     ! now write SAC time series to file
-    ! BS BS write whole time series at once (hope to increase I/O performance
-    ! compared to using a loop on it)
+    ! write whole time series at once (hope to increase I/O performance compared to using a loop on it)
     tmp(1:seismo_current) = real(seismogram_tmp(iorientation,1:seismo_current))
+
     call write_n_real(tmp(1:seismo_current),seismo_current)
 
     call close_file()

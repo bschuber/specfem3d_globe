@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -76,6 +76,7 @@
   double precision :: A_dble,F_dble,L_dble,N_dble !,C_dble
 
   integer :: ispec,iglob,i_SLS,icount,icount_iso
+  integer :: count_glob,count_iso_glob
 
 #ifdef FORCE_VECTORIZATION
 ! in this vectorized version we have to assume that N_SLS == 3 in order to be able to unroll and thus suppress
@@ -283,10 +284,10 @@
           L_dble = 0.5d0 * (d44 + d55)
           F_dble = 0.5d0 * (d13 + d23)
 
-          eta_aniso = F_dble / (A_dble - 2.d0*L_dble)   ! eta = F / (A-2L)
+          eta_aniso = real(F_dble / (A_dble - 2.d0*L_dble),kind=CUSTOM_REAL)   ! eta = F / (A-2L)
 
-          muvl = L_dble * minus_sum_beta     ! c44 - > L - > muv
-          muhl = N_dble * minus_sum_beta     ! c66 - > N - > muh
+          muvl = real(L_dble * minus_sum_beta,kind=CUSTOM_REAL)     ! c44 - > L - > muv
+          muhl = real(N_dble * minus_sum_beta,kind=CUSTOM_REAL)     ! c66 - > N - > muh
 
           d11 = d11 + FOUR_THIRDS * muhl ! * minus_sum_beta * mul
           d12 = d12 - TWO_THIRDS * muhl
@@ -349,9 +350,12 @@
 !$OMP ENDDO
 !$OMP END PARALLEL
 
+      ! stats
+      call sum_all_i(icount,count_glob)
+
       ! user output
       if (myrank == 0) then
-        write(IMAIN,*) "  aniso elements = ",icount
+        write(IMAIN,*) "  aniso elements = ",count_glob
         call flush_IMAIN()
       endif
       ! check
@@ -370,17 +374,17 @@
     icount_iso = 0
 
 ! openmp solver
-!$OMP PARALLEL if (NSPEC_CRUST_MANTLE > 10) &
-!$OMP DEFAULT(PRIVATE) &
-!$OMP SHARED(ispec_is_tiso_crust_mantle, kappavstore_crust_mantle,muvstore_crust_mantle, &
-!$OMP kappahstore_crust_mantle,muhstore_crust_mantle, &
-!$OMP one_minus_sum_beta_crust_mantle,eta_anisostore_crust_mantle,ibool_crust_mantle,rstore_crust_mantle, &
-!$OMP c11store_crust_mantle,c12store_crust_mantle,c13store_crust_mantle,c14store_crust_mantle, &
-!$OMP c15store_crust_mantle,c16store_crust_mantle,c22store_crust_mantle,c23store_crust_mantle, &
-!$OMP c24store_crust_mantle,c25store_crust_mantle,c26store_crust_mantle,c33store_crust_mantle, &
-!$OMP c34store_crust_mantle,c35store_crust_mantle,c36store_crust_mantle,c44store_crust_mantle, &
-!$OMP c45store_crust_mantle,c46store_crust_mantle,c55store_crust_mantle,c56store_crust_mantle, &
-!$OMP c66store_crust_mantle)
+!$OMP PARALLEL DEFAULT(SHARED) &
+!$OMP PRIVATE(ispec,iglob, &
+#ifdef FORCE_VECTORIZATION
+!$OMP ijk, &
+#else
+!$OMP i,j,k, &
+#endif
+!$OMP one_minus_sum_beta_use,mul,muvl,muhl,eta_aniso, &
+!$OMP kappavl,kappahl,rhovpvsq,rhovphsq,rhovsvsq,rhovshsq, &
+!$OMP c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26,c33,c34,c35,c36,c44,c45,c46,c55,c56,c66, &
+!$OMP theta,phi)
 !$OMP DO
     do ispec = 1,NSPEC_CRUST_MANTLE
 
@@ -491,10 +495,14 @@
 !$OMP ENDDO
 !$OMP END PARALLEL
 
+    ! stats
+    call sum_all_i(icount,count_glob)
+    call sum_all_i(icount_iso,count_iso_glob)
+
     ! user output
     if (myrank == 0) then
-      write(IMAIN,*) "  tiso elements = ",icount
-      write(IMAIN,*) "  iso elements  = ",icount_iso
+      write(IMAIN,*) "  tiso elements = ",count_glob
+      write(IMAIN,*) "  iso elements  = ",count_iso_glob
       call flush_IMAIN()
     endif
     if (icount > NSPECMAX_TISO_MANTLE) stop 'Error invalid number of tiso elements in prepare_timerun_aniso'
@@ -504,6 +512,9 @@
   ! since we scale muv and c11,.. stores we must divide with this factor to use the relaxed moduli for the modulus defect
   ! calculation in updating the memory variables
   if (ATTENUATION_VAL) then
+
+    if (ATTENUATION_3D_VAL .or. ATTENUATION_1D_WITH_3D_STORAGE_VAL) then
+      ! 3D storage arrays
 ! openmp solver
 !$OMP PARALLEL DEFAULT(SHARED) &
 !$OMP PRIVATE(ispec,i_SLS, &
@@ -514,29 +525,37 @@
 #endif
 !$OMP one_minus_sum_beta_use)
 !$OMP DO
-    do ispec = 1,NSPEC_CRUST_MANTLE
-      DO_LOOP_IJK
-        ! gets factor
-        if (ATTENUATION_3D_VAL .or. ATTENUATION_1D_WITH_3D_STORAGE_VAL) then
+      do ispec = 1,NSPEC_CRUST_MANTLE
+        DO_LOOP_IJK
+          ! gets factor
           one_minus_sum_beta_use = one_minus_sum_beta_crust_mantle(INDEX_IJK,ispec)
-        else
-          one_minus_sum_beta_use = one_minus_sum_beta_crust_mantle(1,1,1,ispec)
-        endif
+
+          ! corrects factor_common to obtain relaxed moduli in moduli defect
+          do i_SLS = 1,N_SLS
+            factor_common_crust_mantle(INDEX_IJK,i_SLS,ispec) = &
+                factor_common_crust_mantle(INDEX_IJK,i_SLS,ispec) / one_minus_sum_beta_use
+          enddo
+        ENDDO_LOOP_IJK
+      enddo
+!$OMP ENDDO
+!$OMP END PARALLEL
+
+    else
+      ! 1d storage arrays
+      ! uses dimensions one_minums_sum_beta(1,1,1,NSPEC) and factor_common(1,1,1,N_SLS,NSPEC)
+      do ispec = 1,NSPEC_CRUST_MANTLE
+        ! i == j == k == 1
+        ! gets factor
+        one_minus_sum_beta_use = one_minus_sum_beta_crust_mantle(1,1,1,ispec)
 
         ! corrects factor_common to obtain relaxed moduli in moduli defect
         do i_SLS = 1,N_SLS
-          if (ATTENUATION_3D_VAL .or. ATTENUATION_1D_WITH_3D_STORAGE_VAL) then
-            factor_common_crust_mantle(INDEX_IJK,i_SLS,ispec) = &
-                factor_common_crust_mantle(INDEX_IJK,i_SLS,ispec) / one_minus_sum_beta_use
-          else
-            factor_common_crust_mantle(1,1,1,i_SLS,ispec) = &
-                factor_common_crust_mantle(1,1,1,i_SLS,ispec) / one_minus_sum_beta_use
-          endif
+          factor_common_crust_mantle(1,1,1,i_SLS,ispec) = &
+              factor_common_crust_mantle(1,1,1,i_SLS,ispec) / one_minus_sum_beta_use
         enddo
-      ENDDO_LOOP_IJK
-    enddo
-!$OMP ENDDO
-!$OMP END PARALLEL
+      enddo
+    endif
+
   endif ! ATTENUATION_VAL
 
   ! inner core
@@ -631,9 +650,12 @@
 !$OMP ENDDO
 !$OMP END PARALLEL
 
+      ! stats
+      call sum_all_i(icount,count_glob)
+
       ! user output
       if (myrank == 0) then
-        write(IMAIN,*) "  aniso elements = ",icount
+        write(IMAIN,*) "  aniso elements = ",count_glob
         call flush_IMAIN()
       endif
     endif ! ATTENUATION
@@ -689,9 +711,12 @@
 !$OMP ENDDO
 !$OMP END PARALLEL
 
+      ! stats
+      call sum_all_i(icount_iso,count_iso_glob)
+
       ! user output
       if (myrank == 0) then
-        write(IMAIN,*) "  iso elements  = ",icount_iso
+        write(IMAIN,*) "  iso elements  = ",count_iso_glob
         call flush_IMAIN()
       endif
     endif ! ATTENUATION
@@ -703,6 +728,8 @@
     ! since we scale muv and c11,.. stores we must divide with this factor to use the relaxed moduli for the modulus defect
     ! calculation in updating the memory variables
 
+    if (ATTENUATION_3D_VAL .or. ATTENUATION_1D_WITH_3D_STORAGE_VAL) then
+      ! 3D storage arrays
 ! openmp solver
 !$OMP PARALLEL DEFAULT(SHARED) &
 !$OMP PRIVATE(ispec,i_SLS, &
@@ -713,32 +740,43 @@
 #endif
 !$OMP one_minus_sum_beta_use)
 !$OMP DO
-    do ispec = 1,NSPEC_INNER_CORE
-      ! exclude fictitious elements in central cube
-      if (idoubling_inner_core(ispec) == IFLAG_IN_FICTITIOUS_CUBE) cycle
+      do ispec = 1,NSPEC_INNER_CORE
+        ! exclude fictitious elements in central cube
+        if (idoubling_inner_core(ispec) == IFLAG_IN_FICTITIOUS_CUBE) cycle
 
-      DO_LOOP_IJK
-        ! gets factor
-        if (ATTENUATION_3D_VAL .or. ATTENUATION_1D_WITH_3D_STORAGE_VAL) then
+        DO_LOOP_IJK
+          ! gets factor
           one_minus_sum_beta_use = one_minus_sum_beta_inner_core(INDEX_IJK,ispec)
-        else
-          one_minus_sum_beta_use = one_minus_sum_beta_inner_core(1,1,1,ispec)
-        endif
+
+          ! corrects factor_common to obtain relaxed moduli in moduli defect
+          do i_SLS = 1,N_SLS
+            factor_common_inner_core(INDEX_IJK,i_SLS,ispec) = &
+                factor_common_inner_core(INDEX_IJK,i_SLS,ispec) / one_minus_sum_beta_use
+          enddo
+        ENDDO_LOOP_IJK
+      enddo
+!$OMP ENDDO
+!$OMP END PARALLEL
+
+    else
+      ! 1d storage arrays
+      ! uses dimensions one_minums_sum_beta(1,1,1,NSPEC) and factor_common(1,1,1,N_SLS,NSPEC)
+      do ispec = 1,NSPEC_INNER_CORE
+        ! exclude fictitious elements in central cube
+        if (idoubling_inner_core(ispec) == IFLAG_IN_FICTITIOUS_CUBE) cycle
+
+        ! i == j == k == 1
+        ! gets factor
+        one_minus_sum_beta_use = one_minus_sum_beta_inner_core(1,1,1,ispec)
 
         ! corrects factor_common to obtain relaxed moduli in moduli defect
         do i_SLS = 1,N_SLS
-          if (ATTENUATION_3D_VAL .or. ATTENUATION_1D_WITH_3D_STORAGE_VAL) then
-            factor_common_inner_core(INDEX_IJK,i_SLS,ispec) = &
-                factor_common_inner_core(INDEX_IJK,i_SLS,ispec) / one_minus_sum_beta_use
-          else
-            factor_common_inner_core(1,1,1,i_SLS,ispec) = &
-                factor_common_inner_core(1,1,1,i_SLS,ispec) / one_minus_sum_beta_use
-          endif
+          factor_common_inner_core(1,1,1,i_SLS,ispec) = &
+              factor_common_inner_core(1,1,1,i_SLS,ispec) / one_minus_sum_beta_use
         enddo
-      ENDDO_LOOP_IJK
-    enddo
-!$OMP ENDDO
-!$OMP END PARALLEL
+      enddo
+    endif
+
   endif ! ATTENUATION
 
   ! synchronizes processes

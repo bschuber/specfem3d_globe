@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -47,6 +47,8 @@
 !--------------------------------------------------------------------------------------------------
 
   module model_crust_2_0_par
+
+  implicit none
 
   ! crustal_model_constants
   ! crustal model parameters for crust2.0
@@ -285,7 +287,7 @@
     write(IMAIN,*) 'Error opening "', trim(CNtype2), '": ', ier
     call flush_IMAIN()
     ! stop
-    call exit_MPI(0,'Error model crust2.0')
+    call exit_MPI(0,'Error opening file for model crust2.0')
   endif
 
   do ila = 1,CRUST_NLA/2
@@ -296,7 +298,8 @@
   open(unit = IIN,file=CNtype2_key_modif,status='old',action='read',iostat=ier)
   if (ier /= 0) then
     write(IMAIN,*) 'Error opening "', trim(CNtype2_key_modif), '": ', ier
-    call exit_MPI(0,'Error model crust2.0')
+    call flush_IMAIN()
+    call exit_MPI(0,'Error opening file for model crust2.0')
   endif
 
   h_moho_min = HUGEVAL
@@ -392,10 +395,10 @@
   endif
 
   ! makes sure lat/lon are within crust2.0 range
-  if (lat == 90.0d0) lat=89.9999d0
-  if (lat == -90.0d0) lat=-89.9999d0
-  if (lon == 180.0d0) lon=179.9999d0
-  if (lon == -180.0d0) lon=-179.9999d0
+  if (lat == 90.0d0) lat = 89.9999d0
+  if (lat == -90.0d0) lat = -89.9999d0
+  if (lon == 180.0d0) lon = 179.9999d0
+  if (lon == -180.0d0) lon = -179.9999d0
 
   ! sets up smoothing points based on cap smoothing
   cap_degree = CAP_SMOOTHING_DEGREE_DEFAULT

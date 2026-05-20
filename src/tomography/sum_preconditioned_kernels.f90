@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -76,7 +76,7 @@ program sum_preconditioned_kernels_globe
   kernel_list(:) = ''
 
   ! reads in event list
-  nker=0
+  nker = 0
   open(unit=IIN,file=trim(kernel_file_list),status='old',action='read',iostat=ier)
   if (ier /= 0) then
      print *,'Error opening ',trim(kernel_file_list),myrank
@@ -93,6 +93,23 @@ program sum_preconditioned_kernels_globe
   if (myrank == 0) then
     write(*,*) '  ',nker,' events'
     write(*,*)
+  endif
+
+  ! reads mesh parameters
+  if (myrank == 0) then
+    ! reads mesh_parameters.bin file from topo/
+    LOCAL_PATH = INPUT_DATABASES_DIR        ! 'topo/' should hold mesh_parameters.bin file
+    call read_mesh_parameters()
+  endif
+  ! broadcast parameters to all processes
+  call bcast_mesh_parameters()
+
+  ! user output
+  if (myrank == 0) then
+    print *,'mesh parameters (from topo/ directory):'
+    print *,'  NSPEC_CRUST_MANTLE = ',NSPEC_CRUST_MANTLE
+    print *,'  NPROCTOT           = ',NPROCTOT_VAL
+    print *
   endif
 
   ! checks if number of MPI process as specified
@@ -372,7 +389,7 @@ subroutine invert_hess( hess_matrix )
   maxh = maxval( abs(hess_matrix) )
 
   ! determines maximum from all slices on main
-  call max_allreduce_cr(maxh,maxh_all)
+  call max_all_all_cr(maxh,maxh_all)
 
   ! user output
   if (myrank == 0) then

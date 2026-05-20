@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -89,7 +89,7 @@
 
   implicit none
 
-  character(len=*) :: error_msg
+  character(len=*), intent(in) :: error_msg
 
   ! write error message to screen
   write(*,*) error_msg(1:len(error_msg))

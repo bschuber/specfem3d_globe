@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -187,8 +187,18 @@
   call read_adios_perform(myadios_file)
   call delete_adios_selection(sel)
 
+  ! full gravity
+  if (FULL_GRAVITY_VAL) then
+    !TODO: implement full gravity adios read forward
+    stop 'FULL_GRAVITY read_intermediate_forward_arrays_adios() not fully implemented yet'
+    !read(IIN) neq1
+    !allocate(pgrav1_oldrun(0:neq1))
+    !read(IIN) pgrav1_oldrun
+  endif
+
   ! closes ADIOS handler to the restart file.
   call close_file_adios_read_and_finalize_method(myadios_file)
+  call delete_adios_group(myadios_group,group_name)
 
   end subroutine read_intermediate_forward_arrays_adios
 
@@ -343,8 +353,18 @@
     call delete_adios_selection(sel)
   endif
 
+  if (FULL_GRAVITY_VAL) then
+    ! Read in the gravity
+    !TODO: implement full gravity adios read forward
+    stop 'FULL_GRAVITY read_forward_arrays_adios() not fully implemented yet'
+    !read(IIN) b_neq_read
+    !read(IIN) b_neq1_read
+    !read(IIN) b_pgrav1
+  endif
+
   ! closes ADIOS handler to the restart file.
   call close_file_adios_read_and_finalize_method(myadios_file)
+  call delete_adios_group(myadios_group,group_name)
 
   end subroutine read_forward_arrays_adios
 
@@ -365,6 +385,7 @@
   implicit none
   ! Arguments
   integer, intent(in) :: iteration_on_subset_tmp
+
   ! Local parameters
   character(len=MAX_STRING_LEN) :: file_name,group_name
   ! ADIOS variables
@@ -385,11 +406,11 @@
   ! selections array
   sel_num = 0
 
-  ! iterations here go down from N to 1, but ADIOS files has steps 0..N-1
-  step = iteration_on_subset_tmp - 1
-
   ! file handling
   if (ADIOS_SAVE_ALL_SNAPSHOTS_IN_ONE_FILE) then
+    ! iterations here go down from N to 1, but ADIOS files has steps 0..N-1
+    step = iteration_on_subset_tmp - 1
+
     ! single file for all steps
     do_open_file = .false.
     do_close_file = .false.
@@ -403,7 +424,11 @@
     if (.not. is_initialized_fwd_group) do_open_file = .true.
     ! close at last step (step counting down from N-1 to 0)
     if (step == 0) do_close_file = .true.
+
   else
+    ! single ADIOS files for each subset with step 0 entry
+    step = 0
+
     ! for each step a single file
     do_open_file = .true.
     do_close_file = .true.
@@ -440,8 +465,8 @@
   !
   ! checks if correct snapshot number of wavefields
   call read_adios_scalar(myadios_fwd_file,myadios_fwd_group,myrank,"iteration",t_tmp,step)
-  if (t_tmp /= step + 1) then
-    print *,'Error: invalid iteration step found in reading undoatt arrays: found ',t_tmp,' instead of ',step+1
+  if (t_tmp /= iteration_on_subset_tmp) then
+    print *,'Error: invalid iteration step found in reading undoatt arrays: found ',t_tmp,' instead of ',iteration_on_subset_tmp
     call exit_mpi(myrank,'Invalid iteration step read in read_forward_arrays_undoatt_adios() routine')
   endif
 
@@ -557,10 +582,21 @@
     call delete_adios_selection(sel)
   enddo
 
+  if (FULL_GRAVITY_VAL) then
+    ! Read in the gravity
+    !TODO: implement full gravity adios read forward
+    stop 'FULL_GRAVITY read_forward_arrays_undoatt_adios() not fully implemented yet'
+    !read(IIN) b_neq_read
+    !read(IIN) b_neq1_read
+    !read(IIN) b_pgrav1
+  endif
+
   ! Close ADIOS handler to the restart file.
   ! note: for single file, only close at the very end
   if (do_close_file) then
     call close_file_adios_read_and_finalize_method(myadios_fwd_file)
+    call delete_adios_group(myadios_fwd_group,group_name)
+
     is_initialized_fwd_group = .false.
 
     ! debug

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -29,7 +29,7 @@
 
   use constants, only: IMAIN
 
-  use meshfem3D_par
+  use meshfem_par
 
   implicit none
 
@@ -101,9 +101,12 @@
     ! internal topography
     write(IMAIN,*) 'internal topography 410/660:'
     if ((.not. SUPPRESS_INTERNAL_TOPOGRAPHY) .and. &
-        (THREE_D_MODEL == THREE_D_MODEL_S362ANI .or. THREE_D_MODEL == THREE_D_MODEL_S362WMANI &
-         .or. THREE_D_MODEL == THREE_D_MODEL_S362ANI_PREM .or. THREE_D_MODEL == THREE_D_MODEL_S29EA &
-         .or. THREE_D_MODEL == THREE_D_MODEL_MANTLE_SH)) then
+        (THREE_D_MODEL == THREE_D_MODEL_S362ANI &
+         .or. THREE_D_MODEL == THREE_D_MODEL_S362WMANI &
+         .or. THREE_D_MODEL == THREE_D_MODEL_S362ANI_PREM &
+         .or. THREE_D_MODEL == THREE_D_MODEL_S29EA &
+         .or. THREE_D_MODEL == THREE_D_MODEL_MANTLE_SH &
+         .or. THREE_D_MODEL == THREE_D_MODEL_SPIRAL)) then
       write(IMAIN,*) '  incorporating element stretching for 3-D internal surfaces'
     else
       write(IMAIN,*) '  no element stretching for 3-D internal surfaces'
@@ -127,12 +130,13 @@
 
   subroutine sm_output_info()
 
-  use constants, only: IMAIN,NGLLX,NGLLY,NGLLZ,NGNOD,NGNOD2D,N_SLS
+  use constants, only: IMAIN,NGLLX,NGLLY,NGLLZ,NGNOD,NGNOD2D,N_SLS,ASSUME_PERFECT_SPHERE, &
+    USE_OLD_VERSION_FORMAT
   use shared_parameters, only: R_PLANET_KM
 
-  use meshfem3D_models_par
+  use meshfem_models_par
 
-  use meshfem3D_par, only: &
+  use meshfem_par, only: &
     MODEL,NEX_XI,NEX_ETA, &
     NPROC_XI,NPROC_ETA,NPROC,NCHUNKS,NPROCTOT, &
     R_CENTRAL_CUBE
@@ -161,6 +165,12 @@
   write(IMAIN,*) 'Surface shape functions defined by NGNOD2D = ',NGNOD2D,' control nodes'
   write(IMAIN,*)
 
+  ! backward compatibility
+  if (USE_OLD_VERSION_FORMAT) then
+    write(IMAIN,*) 'using old version backward compatibility (versions 7.0 to 8.0)'
+    write(IMAIN,*)
+  endif
+
   ! model user parameters
   write(IMAIN,*) 'model: ',trim(MODEL)
   if (OCEANS) then
@@ -179,7 +189,15 @@
     write(IMAIN,*) '  no surface topography'
   endif
   if (GRAVITY) then
-    write(IMAIN,*) '  incorporating self-gravitation (Cowling approximation)'
+    if (FULL_GRAVITY) then
+      if (ADD_TRINF) then
+        write(IMAIN,*) '  incorporating full self-gravitation (with transition layer)'
+      else
+        write(IMAIN,*) '  incorporating full self-gravitation (without transition layer)'
+      endif
+    else
+      write(IMAIN,*) '  incorporating self-gravitation (Cowling approximation)'
+    endif
   else
     write(IMAIN,*) '  no self-gravitation'
   endif
@@ -191,9 +209,11 @@
   if (ATTENUATION) then
     write(IMAIN,*) '  incorporating attenuation using ',N_SLS,' standard linear solids'
     if (ATTENUATION_GLL ) then
-       write(IMAIN,*)'  using GLL attenuation model'
+      write(IMAIN,*) '  using GLL attenuation model'
     else if (ATTENUATION_3D) then
-       write(IMAIN,*)'  using 3D attenuation model'
+      write(IMAIN,*) '  using 3D attenuation model'
+    else if (ATTENUATION_3D_BERKELEY) then
+      write(IMAIN,*) '  using 3D Berkeley attenuation model'
     endif
   else
     write(IMAIN,*) '  no attenuation'
@@ -237,7 +257,10 @@
     write(IMAIN,*) '  no general mantle anisotropy'
   endif
   write(IMAIN,*)
-
+  if (ASSUME_PERFECT_SPHERE) then
+    write(IMAIN,*) '  assuming perfect sphere'
+  endif
+  write(IMAIN,*)
   write(IMAIN,*) 'Reference radius of the globe used is ',R_PLANET_KM,' km'
   write(IMAIN,*)
   write(IMAIN,*) 'Central cube is at a radius of ',R_CENTRAL_CUBE/1000.d0,' km'

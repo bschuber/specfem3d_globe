@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -39,9 +39,12 @@
   implicit none
 
   ! local parameters
-  !integer :: ier
   real :: free_mb,used_mb,total_mb
   logical :: USE_3D_ATTENUATION_ARRAYS
+  ! local source arrays
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: stf_local,b_stf_local
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: sourcearrays_local
+  integer, dimension(:), allocatable :: ispec_selected_source_local
 
   ! checks if anything to do
   if (.not. GPU_MODE) return
@@ -63,12 +66,17 @@
   ! evaluates memory required
   call memory_eval_gpu()
 
+  ! creates local source arrays for gpu simulations
+  call prepare_local_gpu_source_arrays()
+
   ! prepares general fields on GPU
   call prepare_constants_device(Mesh_pointer,myrank,NGLLX, &
                                 hprime_xx,hprimewgll_xx, &
                                 wgllwgll_xy,wgllwgll_xz,wgllwgll_yz, &
-                                NSOURCES, nsources_local, sourcearrays, &
-                                islice_selected_source,ispec_selected_source, &
+                                NSOURCES, nsources_local, &
+                                sourcearrays_local, stf_local, b_stf_local, &
+                                ispec_selected_source_local, &
+                                ispec_selected_source, &
                                 nrec, nrec_local, number_receiver_global, &
                                 islice_selected_rec,ispec_selected_rec, &
                                 NSPEC_CRUST_MANTLE,NGLOB_CRUST_MANTLE, &
@@ -93,7 +101,10 @@
                                 deltat, &
                                 GPU_ASYNC_COPY, &
                                 hxir_store,hetar_store,hgammar_store,nu_rec, &
-                                SAVE_SEISMOGRAMS_STRAIN,CUSTOM_REAL)
+                                nlength_seismogram, &
+                                SAVE_SEISMOGRAMS_STRAIN,CUSTOM_REAL, &
+                                USE_LDDRK, &
+                                NSTEP,NSTAGE_TIME_SCHEME)
   call synchronize_all()
 
   if (SIMULATION_TYPE == 2 .or. SIMULATION_TYPE == 3) then
@@ -201,30 +212,14 @@
     call synchronize_all()
 
     call prepare_fields_absorb_device(Mesh_pointer, &
-                                      nspec2D_xmin_crust_mantle,nspec2D_xmax_crust_mantle, &
-                                      nspec2D_ymin_crust_mantle,nspec2D_ymax_crust_mantle, &
-                                      NSPEC2DMAX_XMIN_XMAX_CM,NSPEC2DMAX_YMIN_YMAX_CM, &
-                                      nimin_crust_mantle,nimax_crust_mantle, &
-                                      njmin_crust_mantle,njmax_crust_mantle, &
-                                      nkmin_xi_crust_mantle,nkmin_eta_crust_mantle, &
-                                      ibelm_xmin_crust_mantle,ibelm_xmax_crust_mantle, &
-                                      ibelm_ymin_crust_mantle,ibelm_ymax_crust_mantle, &
-                                      normal_xmin_crust_mantle,normal_xmax_crust_mantle, &
-                                      normal_ymin_crust_mantle,normal_ymax_crust_mantle, &
-                                      jacobian2D_xmin_crust_mantle,jacobian2D_xmax_crust_mantle, &
-                                      jacobian2D_ymin_crust_mantle,jacobian2D_ymax_crust_mantle, &
+                                      num_abs_boundary_faces_crust_mantle, &
+                                      abs_boundary_ispec_crust_mantle,abs_boundary_npoin_crust_mantle, &
+                                      abs_boundary_ijk_crust_mantle,abs_boundary_jacobian2Dw_crust_mantle, &
+                                      abs_boundary_normal_crust_mantle, &
                                       rho_vp_crust_mantle,rho_vs_crust_mantle, &
-                                      nspec2D_xmin_outer_core,nspec2D_xmax_outer_core, &
-                                      nspec2D_ymin_outer_core,nspec2D_ymax_outer_core, &
-                                      nspec2D_zmin_outer_core, &
-                                      NSPEC2DMAX_XMIN_XMAX_OC,NSPEC2DMAX_YMIN_YMAX_OC, &
-                                      nimin_outer_core,nimax_outer_core, &
-                                      njmin_outer_core,njmax_outer_core, &
-                                      nkmin_xi_outer_core,nkmin_eta_outer_core, &
-                                      ibelm_xmin_outer_core,ibelm_xmax_outer_core, &
-                                      ibelm_ymin_outer_core,ibelm_ymax_outer_core, &
-                                      jacobian2D_xmin_outer_core,jacobian2D_xmax_outer_core, &
-                                      jacobian2D_ymin_outer_core,jacobian2D_ymax_outer_core, &
+                                      num_abs_boundary_faces_outer_core, &
+                                      abs_boundary_ispec_outer_core,abs_boundary_npoin_outer_core, &
+                                      abs_boundary_ijk_outer_core,abs_boundary_jacobian2Dw_outer_core, &
                                       vp_outer_core)
     call synchronize_all()
   endif
@@ -242,7 +237,8 @@
                                   num_interfaces_inner_core,max_nibool_interfaces_ic, &
                                   nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                                   num_interfaces_outer_core,max_nibool_interfaces_oc, &
-                                  nibool_interfaces_outer_core,ibool_interfaces_outer_core)
+                                  nibool_interfaces_outer_core,ibool_interfaces_outer_core, &
+                                  USE_CUDA_AWARE_MPI)
   call synchronize_all()
 
   ! prepares fields on GPU for noise simulations
@@ -432,6 +428,9 @@
     call flush_IMAIN()
   endif
 
+  ! frees temporary arrays
+  deallocate(stf_local,b_stf_local,sourcearrays_local,ispec_selected_source_local)
+
   ! synchronizes processes
   call synchronize_all()
 
@@ -442,8 +441,8 @@
     implicit none
 
     ! local parameters
-    double precision :: memory_size
-    integer,parameter :: NGLL2 = 25
+    double precision :: memory_size,memory_size_max
+    integer,parameter :: NGLL2 = NGLLSQUARE
     integer,parameter :: NGLL3 = 125
     integer,parameter :: NGLL3_PADDED = 128
     integer :: NSPEC_AB,NGLOB_AB
@@ -461,14 +460,32 @@
 
     ! sources
     if (SIMULATION_TYPE == 1 .or. SIMULATION_TYPE == 3) then
+      ! full NSOURCES not needed anymore...
       ! d_sourcearrays
-      memory_size = memory_size + NGLL3 * NSOURCES * NDIM * dble(CUSTOM_REAL)
+      !memory_size = memory_size + NGLL3 * NSOURCES * NDIM * dble(CUSTOM_REAL)
+      ! d_islice_selected_source,d_ispec_selected_source
+      !memory_size = memory_size + 2.d0 * NSOURCES * dble(SIZE_INTEGER)
+      ! local sources only
+      ! d_sourcearrays_local
+      memory_size = memory_size + NDIM * NGLL3 * nsources_local * dble(CUSTOM_REAL)
+      ! d_stf_local
+      memory_size = memory_size + nsources_local * NSTEP * NSTAGE_TIME_SCHEME *  dble(CUSTOM_REAL)
+      if (SIMULATION_TYPE == 3 .and. USE_LDDRK .and. (.not. UNDO_ATTENUATION)) then
+        ! d_b_stf_local
+        memory_size = memory_size + nsources_local * NSTEP * NSTAGE_TIME_SCHEME *  dble(CUSTOM_REAL)
+      endif
+      ! d_ispec_selected_source_local
+      memory_size = memory_size + nsources_local * dble(SIZE_INTEGER)
     endif
-    ! d_islice_selected_source,d_ispec_selected_source
-    memory_size = memory_size + 2.0 * NSOURCES * dble(SIZE_INTEGER)
+    if (SIMULATION_TYPE == 2) then
+      ! d_ispec_selected_source
+      memory_size = memory_size + NSOURCES * dble(SIZE_INTEGER)
+    endif
 
     ! receivers
-    !d_number_receiver_global
+    ! d_seismograms
+    memory_size = memory_size + NDIM * nrec_local * nlength_seismogram * dble(CUSTOM_REAL)
+    ! d_number_receiver_global
     memory_size = memory_size + nrec_local * dble(SIZE_INTEGER)
     ! d_station_seismo_field
     memory_size = memory_size + NDIM * NGLL3 * nrec_local * dble(CUSTOM_REAL)
@@ -478,7 +495,6 @@
     endif
     ! d_ispec_selected_rec
     memory_size = memory_size + nrec * dble(SIZE_INTEGER)
-
     ! d_adj_source_adjoint
     memory_size = memory_size + NDIM *  nadj_rec_local * dble(CUSTOM_REAL)
 
@@ -497,9 +513,9 @@
       ! d_gravity_pre_store_inner_core
       memory_size = memory_size + NDIM * NGLOB_INNER_CORE * dble(CUSTOM_REAL)
       ! d_gravity_H_crust_mantle
-      memory_size = memory_size + 6 * NGLOB_CRUST_MANTLE * dble(CUSTOM_REAL)
+      memory_size = memory_size + 6.d0 * NGLOB_CRUST_MANTLE * dble(CUSTOM_REAL)
       ! d_gravity_H_inner_core
-      memory_size = memory_size + 6 * NGLOB_INNER_CORE * dble(CUSTOM_REAL)
+      memory_size = memory_size + 6.d0 * NGLOB_INNER_CORE * dble(CUSTOM_REAL)
     endif
 
     ! attenuation
@@ -535,28 +551,22 @@
     if (NCHUNKS_VAL /= 6 .and. ABSORBING_CONDITIONS) then
       ! d_rho_vp_crust_mantle,..
       memory_size = memory_size + 2.d0 * NGLL3 * NSPEC_CRUST_MANTLE * dble(CUSTOM_REAL)
-      ! d_nkmin_xi_crust_mantle,..,d_nkmin_eta_crust_mantle,..
-      NSPEC_2 = NSPEC2DMAX_XMIN_XMAX_CM + NSPEC2DMAX_YMIN_YMAX_CM
-      memory_size = memory_size + 6.d0 * NSPEC_2 * dble(SIZE_INTEGER)
-      ! d_ibelm_xmin_crust_mantle,..
-      NSPEC_2 = nspec2D_xmin_crust_mantle + nspec2D_xmax_crust_mantle
-      memory_size = memory_size + NSPEC_2 * dble(SIZE_INTEGER)
-      ! d_normal_xmax_crust_mantle,..
-      memory_size = memory_size + NDIM * NGLL2 * NSPEC_2 * dble(CUSTOM_REAL)
-      ! d_jacobian2D_xmax_crust_mantle,..
-      memory_size = memory_size + NGLL2 * NSPEC_2 * dble(CUSTOM_REAL)
-      ! d_ibelm_ymin_crust_mantle
-      NSPEC_2 = nspec2D_ymin_crust_mantle + nspec2D_ymax_crust_mantle
-      memory_size = memory_size + NSPEC_2 * dble(SIZE_INTEGER)
-      ! d_normal_ymin_crust_mantle,..
-      memory_size = memory_size + NDIM * NGLL2 * NSPEC_2 * dble(CUSTOM_REAL)
-      ! d_jacobian2D_ymin_crust_mantle,..
-      memory_size = memory_size + NGLL2 * NSPEC_2 * dble(CUSTOM_REAL)
+      ! d_abs_boundary_ispec, **_npoin
+      memory_size = memory_size + 2.d0 * num_abs_boundary_faces_crust_mantle * dble(SIZE_INTEGER)
+      ! d_abs_boundary_ijk
+      memory_size = memory_size + 3.d0 * NGLLSQUARE * num_abs_boundary_faces_crust_mantle * dble(SIZE_INTEGER)
+      ! d_abs_boundary_normal
+      memory_size = memory_size + NDIM * NGLLSQUARE * num_abs_boundary_faces_crust_mantle * dble(CUSTOM_REAL)
+      ! d_abs_boundary_jacobian2Dw
+      memory_size = memory_size + NGLLSQUARE * num_abs_boundary_faces_crust_mantle * dble(CUSTOM_REAL)
       ! d_vp_outer_core
       memory_size = memory_size + NGLL3 * NSPEC_OUTER_CORE * dble(CUSTOM_REAL)
-      ! d_nkmin_xi_outer_core,..,d_nkmin_eta_outer_core,..
-      NSPEC_2 = NSPEC2DMAX_XMIN_XMAX_OC + NSPEC2DMAX_YMIN_YMAX_OC
-      memory_size = memory_size + 6.d0 * NSPEC_2 * dble(SIZE_INTEGER)
+      ! d_abs_boundary_ispec, **_npoin
+      memory_size = memory_size + 2.d0 * num_abs_boundary_faces_outer_core * dble(SIZE_INTEGER)
+      ! d_abs_boundary_ijk
+      memory_size = memory_size + 3.d0 * NGLLSQUARE * num_abs_boundary_faces_outer_core * dble(SIZE_INTEGER)
+      ! d_abs_boundary_jacobian2Dw
+      memory_size = memory_size + NGLLSQUARE * num_abs_boundary_faces_outer_core * dble(CUSTOM_REAL)
     endif
 
     ! MPI buffers
@@ -621,7 +631,7 @@
       memory_size = memory_size + 5.d0 * NGLL3_PADDED * NSPEC_INNER_CORE * dble(CUSTOM_REAL)
     endif
     ! d_phase_ispec_inner_crust_mantle
-    memory_size = memory_size + 2 * num_phase_ispec_crust_mantle * dble(SIZE_INTEGER)
+    memory_size = memory_size + 2.d0 * num_phase_ispec_crust_mantle * dble(SIZE_INTEGER)
     ! d_displ,..
     memory_size = memory_size + 3.d0 * NDIM * NGLOB_AB * dble(CUSTOM_REAL)
     ! crust/mantle
@@ -671,14 +681,181 @@
     ! poor estimate for kernel simulations...
     if (SIMULATION_TYPE == 3) memory_size = 2.d0 * memory_size
 
+    ! main process gets maximum for user output
+    call max_all_dp(memory_size,memory_size_max)
+
     ! user output
     if (myrank == 0) then
       write(IMAIN,*)
-      write(IMAIN,*) "  minimum memory requested     : ",sngl(memory_size / 1024.d0 / 1024.d0),"MB per process"
+      write(IMAIN,*) "  minimum memory requested     : ",sngl(memory_size_max / 1024.d0 / 1024.d0),"MB per process"
       write(IMAIN,*)
       call flush_IMAIN()
     endif
 
     end subroutine memory_eval_gpu
+
+    !-------------------------------------------------------------------------------------------
+
+    subroutine prepare_local_gpu_source_arrays()
+
+    implicit none
+    ! local parameters
+    integer :: isource_local,isource,it_tmp,istage,ier
+    real(kind=CUSTOM_REAL) :: stf_used
+    double precision :: timeval,time_t
+    double precision :: stf
+    double precision, external :: get_stf_viscoelastic
+
+    ! allocates source arrays
+    if (nsources_local > 0) then
+      ! prepares source arrays for local sources
+      allocate(stf_local(nsources_local,NSTEP,NSTAGE_TIME_SCHEME), &
+               sourcearrays_local(NDIM,NGLLX,NGLLY,NGLLZ,nsources_local), &
+               ispec_selected_source_local(nsources_local), stat=ier)
+    else
+      ! dummy arrays
+      allocate(stf_local(1,1,1), &
+               sourcearrays_local(1,1,1,1,1), &
+               ispec_selected_source_local(1), stat=ier)
+    endif
+    if (ier /= 0) stop 'Error allocating local source arrays'
+
+    stf_local(:,:,:) = 0.0_CUSTOM_REAL
+    sourcearrays_local(:,:,:,:,:) = 0.0_CUSTOM_REAL
+    ispec_selected_source_local(:) = 0
+
+    ! for backward simulations w/ LDDRK
+    if (nsources_local > 0 .and. SIMULATION_TYPE == 3 .and. USE_LDDRK .and. (.not. UNDO_ATTENUATION)) then
+      allocate(b_stf_local(nsources,NSTEP,NSTAGE_TIME_SCHEME),stat=ier)
+    else
+      ! dummy
+      allocate(b_stf_local(1,1,1),stat=ier)
+    endif
+    if (ier /= 0) stop 'Error allocating local source b_stf_local arrays'
+    b_stf_local(:,:,:) = 0.0_CUSTOM_REAL
+
+    ! checks if anything to do
+    if (NOISE_TOMOGRAPHY /= 0) return
+
+    ! loops over all sources to gather local ones
+    isource_local = 0
+    do isource = 1,NSOURCES
+      if (myrank == islice_selected_source(isource)) then
+        ! counter
+        isource_local = isource_local + 1
+
+        ! checks
+        if (isource_local > nsources_local) call exit_MPI(myrank,'Error local source index exceeds nsources_local')
+
+        ! gets local source element
+        ispec_selected_source_local(isource_local) = ispec_selected_source(isource)
+        sourcearrays_local(:,:,:,:,isource_local) = sourcearrays(:,:,:,:,isource)
+
+        ! forward
+        do it_tmp = 1,NSTEP
+          ! time for simulation
+          do istage = 1, NSTAGE_TIME_SCHEME ! is equal to 1 if Newmark because only one stage then
+            ! sets current initial time
+            if (USE_LDDRK) then
+              ! LDDRK
+              ! note: the LDDRK scheme updates displacement after the stiffness computations and
+              !       after adding boundary/coupling/source terms.
+              !       thus, at each time loop step it, displ(:) is still at (n) and not (n+1) like for the Newmark scheme
+              !       when entering this routine. we therefore at an additional -DT to have the corresponding timing
+              !       for the source.
+              time_t = dble(it_tmp-1-1)*DT + dble(C_LDDRK(istage))*DT - t0
+            else
+              time_t = dble(it_tmp-1)*DT - t0
+            endif
+
+            ! sets current time for this source
+            timeval = time_t - tshift_src(isource)
+
+            ! source time function value (in range [-1,1]
+            stf = get_stf_viscoelastic(timeval,isource,it_tmp)
+
+            ! distinguishes between single and double precision for reals
+            stf_used = real(stf,kind=CUSTOM_REAL)
+
+            ! stores local source time function
+            ! we use an ordering (isource,it,istage) to make it easier to loop over many local sources
+            ! for a given time in the gpu kernel
+            stf_local(isource_local,it_tmp,istage) = stf_used
+          enddo ! istage
+        enddo
+
+        ! backward
+        if (SIMULATION_TYPE == 3) then
+          ! since there is a different forward and backward timing for the LDDRK scheme,
+          ! we allocate and compute the source time function again for kernel runs in `b_stf_local(:,:,:)`.
+          !
+          ! TODO in future: we might want to allocate only 1 source time function array `stf_local` and
+          !                 make sure that the indexing is producing the same stf values as needed.
+          do it_tmp = 1,NSTEP
+            do istage = 1, NSTAGE_TIME_SCHEME ! is equal to 1 if Newmark because only one stage then
+              ! note on backward/reconstructed wavefields:
+              !       time for b_displ( it ) corresponds to (NSTEP - (it-1) - 1 )*DT - t0  ...
+              !       as we start with saved wavefields b_displ( 1 ) = displ( NSTEP ) which correspond
+              !       to a time (NSTEP - 1)*DT - t0
+              !       (see sources for simulation_type 1 and seismograms)
+              !
+              !       now, at the beginning of the time loop, the numerical Newmark time scheme updates
+              !       the wavefields, that is b_displ( it=1) would correspond to time (NSTEP -1 - 1)*DT - t0.
+              !       however, we read in the backward/reconstructed wavefields at the end of the Newmark time scheme
+              !       in the first (it=1) time loop.
+              !       this leads to the timing (NSTEP-(it-1)-1)*DT-t0-tshift_src for the source time function here
+              !
+              ! sets current initial time
+              if (USE_LDDRK) then
+                ! LDDRK
+                ! note: the LDDRK scheme updates displacement after the stiffness computations and
+                !       after adding boundary/coupling/source terms.
+                !       thus, at each time loop step it, displ(:) is still at (n) and not (n+1) like for the Newmark scheme
+                !       when entering this routine. we therefore at an additional -DT to have the corresponding timing
+                !       for the source.
+                if (UNDO_ATTENUATION) then
+                  ! stepping moves forward from snapshot position
+                  time_t = dble(NSTEP-it_tmp-1)*DT + dble(C_LDDRK(istage))*DT - t0
+                else
+                  ! stepping backwards
+                  time_t = dble(NSTEP-it_tmp-1)*DT - dble(C_LDDRK(istage))*DT - t0
+                endif
+              else
+                time_t = dble(NSTEP-it_tmp)*DT - t0
+              endif
+
+              ! sets current time for this source
+              timeval = time_t - tshift_src(isource)
+
+              ! determines source time function value
+              stf = get_stf_viscoelastic(timeval,isource,it_tmp)
+
+              ! distinguishes between single and double precision for reals
+              stf_used = real(stf,kind=CUSTOM_REAL)
+
+              ! stores local source time function
+              if (USE_LDDRK .and. (.not. UNDO_ATTENUATION)) then
+                ! only needed to store for LDDRK stepping backwards, as LDDRK uses non-symmetric step lengths (C_LDDRK(istage))
+                ! for all other cases, we can use the forward stf_local array with corresponding indexing.
+                ! for example, Newmark stepping:
+                !    backward time_t = dble(NSTEP-it_tmp)*DT - t0 with it_tmp 1..NSTEP
+                !    forward  time_t = dble(it_tmp-1)*DT - t0  with it_tmp 1..NSTEP
+                !    -> backward indexing:
+                !         it_tmp_backward == 1      -> it_tmp_forward = NSTEP
+                !         it_tmp_backward == 2      -> it_tmp_forward = NSTEP-1
+                !         ..
+                !         it_tmp_backward == NSTEP  -> it_tmp_forward = 1
+                !         and b_stf_local == stf_local(istage, NSTEP-(it_tmp_backward-1), isource_local)
+                b_stf_local(isource_local,it_tmp,istage) = stf_used
+              endif
+            enddo ! istage
+          enddo
+        endif   ! backward
+
+      endif
+    enddo  ! NSOURCES
+
+    end subroutine prepare_local_gpu_source_arrays
+
 
   end subroutine prepare_GPU

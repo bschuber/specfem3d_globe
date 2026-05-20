@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -111,36 +111,40 @@
 
   ! gets attenuation values
   ! CRUST_MANTLE ATTENUATION
-  call get_attenuation_model_3D(IREGION_CRUST_MANTLE, &
-                                one_minus_sum_beta_crust_mantle, &
-                                factor_common_crust_mantle, &
-                                factor_scale_crust_mantle, &
-                                factor_scale_relaxed_crust_mantle, &
-                                tau_sigma_dble, &
-                                NSPEC_CRUST_MANTLE,f0_reference)
-
-  call bcast_attenuation_model_3D(one_minus_sum_beta_crust_mantle, &
+  if (NSPEC_CRUST_MANTLE > 0) then
+    call get_attenuation_model_3D(IREGION_CRUST_MANTLE, &
+                                  one_minus_sum_beta_crust_mantle, &
                                   factor_common_crust_mantle, &
                                   factor_scale_crust_mantle, &
                                   factor_scale_relaxed_crust_mantle, &
                                   tau_sigma_dble, &
-                                  NSPEC_CRUST_MANTLE)
+                                  NSPEC_CRUST_MANTLE,f0_reference)
+
+    call bcast_attenuation_model_3D(one_minus_sum_beta_crust_mantle, &
+                                    factor_common_crust_mantle, &
+                                    factor_scale_crust_mantle, &
+                                    factor_scale_relaxed_crust_mantle, &
+                                    tau_sigma_dble, &
+                                    NSPEC_CRUST_MANTLE)
+  endif
 
   ! INNER_CORE ATTENUATION
-  call get_attenuation_model_3D(IREGION_INNER_CORE, &
-                                one_minus_sum_beta_inner_core, &
-                                factor_common_inner_core, &
-                                factor_scale_inner_core, &
-                                factor_scale_relaxed_inner_core, &
-                                tau_sigma_dble, &
-                                NSPEC_INNER_CORE,f0_reference)
-
-  call bcast_attenuation_model_3D(one_minus_sum_beta_inner_core, &
+  if (NSPEC_INNER_CORE > 0) then
+    call get_attenuation_model_3D(IREGION_INNER_CORE, &
+                                  one_minus_sum_beta_inner_core, &
                                   factor_common_inner_core, &
                                   factor_scale_inner_core, &
                                   factor_scale_relaxed_inner_core, &
                                   tau_sigma_dble, &
-                                  NSPEC_INNER_CORE)
+                                  NSPEC_INNER_CORE,f0_reference)
+
+    call bcast_attenuation_model_3D(one_minus_sum_beta_inner_core, &
+                                    factor_common_inner_core, &
+                                    factor_scale_inner_core, &
+                                    factor_scale_relaxed_inner_core, &
+                                    tau_sigma_dble, &
+                                    NSPEC_INNER_CORE)
+  endif
 
   ! debug
   !if (myrank == 0) print *,'debug: original moduli muv',muvstore_crust_mantle(1,1,1,1000),muvstore_crust_mantle(3,3,3,3000)
@@ -273,10 +277,10 @@
             L_dble = 0.5d0 * (d44 + d55)
             F_dble = 0.5d0 * (d13 + d23)
 
-            eta_aniso = F_dble / (A_dble - 2.d0*L_dble)   ! eta = F / (A-2L)
+            eta_aniso = real(F_dble / (A_dble - 2.d0*L_dble),kind=CUSTOM_REAL)   ! eta = F / (A-2L)
 
-            muvl = L_dble * scale_factor_minus_one     ! c44 - > L - > muv
-            muhl = N_dble * scale_factor_minus_one     ! c66 - > N - > muh
+            muvl = real(L_dble * scale_factor_minus_one,kind=CUSTOM_REAL)     ! c44 - > L - > muv
+            muhl = real(N_dble * scale_factor_minus_one,kind=CUSTOM_REAL)     ! c66 - > N - > muh
 
             d11 = d11 + FOUR_THIRDS * muhl ! * minus_sum_beta * mul
             d12 = d12 - TWO_THIRDS * muhl
@@ -323,7 +327,7 @@
             c66store_crust_mantle(i,j,k,ispec) = real(g66,kind=CUSTOM_REAL)
 
             ! for attenuation
-            muvstore_crust_mantle(i,j,k,ispec) = L_dble * scale_factor
+            muvstore_crust_mantle(i,j,k,ispec) = real(L_dble * scale_factor,kind=CUSTOM_REAL)
 
           else
             ! isotropic or transverse isotropic element
@@ -332,11 +336,11 @@
               muvstore_crust_mantle_3dmovie(i,j,k,ispec) = muvstore_crust_mantle(i,j,k,ispec)
             endif
 
-            muvstore_crust_mantle(i,j,k,ispec) = muvstore_crust_mantle(i,j,k,ispec) * scale_factor
+            muvstore_crust_mantle(i,j,k,ispec) = real(muvstore_crust_mantle(i,j,k,ispec) * scale_factor,kind=CUSTOM_REAL)
 
             ! scales transverse isotropic values for mu_h
             if (ispec_is_tiso_crust_mantle(ispec)) then
-              muhstore_crust_mantle(i,j,k,ispec) = muhstore_crust_mantle(i,j,k,ispec) * scale_factor
+              muhstore_crust_mantle(i,j,k,ispec) = real(muhstore_crust_mantle(i,j,k,ispec) * scale_factor,kind=CUSTOM_REAL)
             endif
           endif
 
@@ -365,19 +369,19 @@
 
             mul = c44store_inner_core(i,j,k,ispec)
             c11store_inner_core(i,j,k,ispec) = c11store_inner_core(i,j,k,ispec) &
-                    + FOUR_THIRDS * scale_factor_minus_one * mul
+                    + real(FOUR_THIRDS * scale_factor_minus_one * mul,kind=CUSTOM_REAL)
             c12store_inner_core(i,j,k,ispec) = c12store_inner_core(i,j,k,ispec) &
-                    - TWO_THIRDS * scale_factor_minus_one * mul
+                    - real(TWO_THIRDS * scale_factor_minus_one * mul,kind=CUSTOM_REAL)
             c13store_inner_core(i,j,k,ispec) = c13store_inner_core(i,j,k,ispec) &
-                    - TWO_THIRDS * scale_factor_minus_one * mul
+                    - real(TWO_THIRDS * scale_factor_minus_one * mul,kind=CUSTOM_REAL)
             c33store_inner_core(i,j,k,ispec) = c33store_inner_core(i,j,k,ispec) &
-                    + FOUR_THIRDS * scale_factor_minus_one * mul
+                    + real(FOUR_THIRDS * scale_factor_minus_one * mul,kind=CUSTOM_REAL)
             c44store_inner_core(i,j,k,ispec) = c44store_inner_core(i,j,k,ispec) &
-                    + scale_factor_minus_one * mul
+                    + real(scale_factor_minus_one * mul,kind=CUSTOM_REAL)
             ! for attenuation
-            muvstore_inner_core(i,j,k,ispec) = mul * scale_factor
+            muvstore_inner_core(i,j,k,ispec) = real(mul * scale_factor,kind=CUSTOM_REAL)
           else
-            muvstore_inner_core(i,j,k,ispec) = muvstore_inner_core(i,j,k,ispec) * scale_factor
+            muvstore_inner_core(i,j,k,ispec) = real(muvstore_inner_core(i,j,k,ispec) * scale_factor,kind=CUSTOM_REAL)
           endif
         enddo
       enddo
@@ -444,6 +448,8 @@
     if (ADIOS_FOR_SOLVER_MESHFILES) then
       ! adios file output
       call save_forward_model_at_shifted_frequency_adios(factor_scale_relaxed_crust_mantle,factor_scale_relaxed_inner_core)
+    else if (HDF5_ENABLED) then
+      call save_forward_model_at_shifted_frequency_hdf5(factor_scale_relaxed_crust_mantle,factor_scale_relaxed_inner_core)
     else
       ! outputs model files in binary format
       call save_forward_model_at_shifted_frequency(factor_scale_relaxed_crust_mantle,factor_scale_relaxed_inner_core)

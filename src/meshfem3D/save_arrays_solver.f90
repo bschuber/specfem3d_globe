@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -32,11 +32,11 @@
 
   use shared_parameters, only: ATT_F_C_SOURCE
 
-  use meshfem3D_models_par, only: &
+  use meshfem_models_par, only: &
     OCEANS,TRANSVERSE_ISOTROPY,ANISOTROPIC_3D_MANTLE, &
     ANISOTROPIC_INNER_CORE,ATTENUATION
 
-  use meshfem3D_par, only: &
+  use meshfem_par, only: &
     nspec,nglob,iregion_code, &
     NCHUNKS,ABSORBING_CONDITIONS, &
     ROTATION,EXACT_MASS_MATRIX_FOR_ROTATION, &
@@ -313,6 +313,8 @@
       write(filename,'(a,i6.6)') trim(OUTPUT_FILES)//'/ispec_is_tiso',myrank
       call write_VTK_data_elem_l(nspec,nglob,xstore_glob,ystore_glob,zstore_glob,ibool, &
                                  ispec_is_tiso,filename)
+      ! debug
+      print *,'debug: rank',myrank,' tiso count = ',count(ispec_is_tiso)
     endif
   endif
 
@@ -326,16 +328,22 @@
 
   subroutine save_arrays_solver_MPI()
 
-  use meshfem3D_par, only: &
+  use meshfem_par, only: &
     iregion_code,LOCAL_PATH, &
     IREGION_CRUST_MANTLE,IREGION_OUTER_CORE,IREGION_INNER_CORE, &
+    IREGION_TRINFINITE,IREGION_INFINITE, &
     ADIOS_FOR_MPI_ARRAYS
+
+  use shared_parameters, only: HDF5_ENABLED
 
 !  use MPI_interfaces_par
 
   use MPI_crust_mantle_par
   use MPI_outer_core_par
   use MPI_inner_core_par
+
+  use MPI_infinite_par
+  use MPI_trinfinite_par
 
   implicit none
 
@@ -351,6 +359,15 @@
                                   num_phase_ispec_crust_mantle,phase_ispec_inner_crust_mantle, &
                                   num_colors_outer_crust_mantle,num_colors_inner_crust_mantle, &
                                   num_elem_colors_crust_mantle)
+    else if (HDF5_ENABLED) then
+      call save_MPI_arrays_hdf5(IREGION_CRUST_MANTLE,LOCAL_PATH, &
+                            num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
+                            my_neighbors_crust_mantle,nibool_interfaces_crust_mantle, &
+                            ibool_interfaces_crust_mantle, &
+                            nspec_inner_crust_mantle,nspec_outer_crust_mantle, &
+                            num_phase_ispec_crust_mantle,phase_ispec_inner_crust_mantle, &
+                            num_colors_outer_crust_mantle,num_colors_inner_crust_mantle, &
+                            num_elem_colors_crust_mantle)
     else
       call save_MPI_arrays(IREGION_CRUST_MANTLE,LOCAL_PATH, &
                             num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
@@ -373,6 +390,15 @@
                                   num_phase_ispec_outer_core,phase_ispec_inner_outer_core, &
                                   num_colors_outer_outer_core,num_colors_inner_outer_core, &
                                   num_elem_colors_outer_core)
+    else if (HDF5_ENABLED) then
+      call save_MPI_arrays_hdf5(IREGION_OUTER_CORE,LOCAL_PATH, &
+                            num_interfaces_outer_core,max_nibool_interfaces_oc, &
+                            my_neighbors_outer_core,nibool_interfaces_outer_core, &
+                            ibool_interfaces_outer_core, &
+                            nspec_inner_outer_core,nspec_outer_outer_core, &
+                            num_phase_ispec_outer_core,phase_ispec_inner_outer_core, &
+                            num_colors_outer_outer_core,num_colors_inner_outer_core, &
+                            num_elem_colors_outer_core)
     else
       call save_MPI_arrays(IREGION_OUTER_CORE,LOCAL_PATH, &
                             num_interfaces_outer_core,max_nibool_interfaces_oc, &
@@ -395,6 +421,16 @@
                                   num_phase_ispec_inner_core,phase_ispec_inner_inner_core, &
                                   num_colors_outer_inner_core,num_colors_inner_inner_core, &
                                   num_elem_colors_inner_core)
+    else if (HDF5_ENABLED) then
+      call save_MPI_arrays_hdf5(IREGION_INNER_CORE,LOCAL_PATH, &
+                            num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                            my_neighbors_inner_core,nibool_interfaces_inner_core, &
+                            ibool_interfaces_inner_core, &
+                            nspec_inner_inner_core,nspec_outer_inner_core, &
+                            num_phase_ispec_inner_core,phase_ispec_inner_inner_core, &
+                            num_colors_outer_inner_core,num_colors_inner_inner_core, &
+                            num_elem_colors_inner_core)
+
     else
       call save_MPI_arrays(IREGION_INNER_CORE,LOCAL_PATH, &
                             num_interfaces_inner_core,max_nibool_interfaces_ic, &
@@ -405,6 +441,69 @@
                             num_colors_outer_inner_core,num_colors_inner_inner_core, &
                             num_elem_colors_inner_core)
     endif
+
+  case (IREGION_TRINFINITE)
+    ! transition infinite
+    if (ADIOS_FOR_MPI_ARRAYS) then
+      call save_MPI_arrays_adios(IREGION_TRINFINITE,LOCAL_PATH, &
+                                  num_interfaces_trinfinite,max_nibool_interfaces_trinfinite, &
+                                  my_neighbors_trinfinite,nibool_interfaces_trinfinite, &
+                                  ibool_interfaces_trinfinite, &
+                                  nspec_inner_trinfinite,nspec_outer_trinfinite, &
+                                  num_phase_ispec_trinfinite,phase_ispec_inner_trinfinite, &
+                                  num_colors_outer_trinfinite,num_colors_inner_trinfinite, &
+                                  num_elem_colors_trinfinite)
+    else if (HDF5_ENABLED) then
+      call save_MPI_arrays_hdf5(IREGION_TRINFINITE,LOCAL_PATH, &
+                            num_interfaces_trinfinite,max_nibool_interfaces_trinfinite, &
+                            my_neighbors_trinfinite,nibool_interfaces_trinfinite, &
+                            ibool_interfaces_trinfinite, &
+                            nspec_inner_trinfinite,nspec_outer_trinfinite, &
+                            num_phase_ispec_trinfinite,phase_ispec_inner_trinfinite, &
+                            num_colors_outer_trinfinite,num_colors_inner_trinfinite, &
+                            num_elem_colors_trinfinite)
+    else
+      call save_MPI_arrays(IREGION_TRINFINITE,LOCAL_PATH, &
+                            num_interfaces_trinfinite,max_nibool_interfaces_trinfinite, &
+                            my_neighbors_trinfinite,nibool_interfaces_trinfinite, &
+                            ibool_interfaces_trinfinite, &
+                            nspec_inner_trinfinite,nspec_outer_trinfinite, &
+                            num_phase_ispec_trinfinite,phase_ispec_inner_trinfinite, &
+                            num_colors_outer_trinfinite,num_colors_inner_trinfinite, &
+                            num_elem_colors_trinfinite)
+    endif
+
+  case (IREGION_INFINITE)
+    ! infinite region
+    if (ADIOS_FOR_MPI_ARRAYS) then
+      call save_MPI_arrays_adios(IREGION_INFINITE,LOCAL_PATH, &
+                                  num_interfaces_infinite,max_nibool_interfaces_infinite, &
+                                  my_neighbors_infinite,nibool_interfaces_infinite, &
+                                  ibool_interfaces_infinite, &
+                                  nspec_inner_infinite,nspec_outer_infinite, &
+                                  num_phase_ispec_infinite,phase_ispec_inner_infinite, &
+                                  num_colors_outer_infinite,num_colors_inner_infinite, &
+                                  num_elem_colors_infinite)
+    else if (HDF5_ENABLED) then
+      call save_MPI_arrays_hdf5(IREGION_INFINITE,LOCAL_PATH, &
+                            num_interfaces_infinite,max_nibool_interfaces_infinite, &
+                            my_neighbors_infinite,nibool_interfaces_infinite, &
+                            ibool_interfaces_infinite, &
+                            nspec_inner_infinite,nspec_outer_infinite, &
+                            num_phase_ispec_infinite,phase_ispec_inner_infinite, &
+                            num_colors_outer_infinite,num_colors_inner_infinite, &
+                            num_elem_colors_infinite)
+    else
+      call save_MPI_arrays(IREGION_INFINITE,LOCAL_PATH, &
+                            num_interfaces_infinite,max_nibool_interfaces_infinite, &
+                            my_neighbors_infinite,nibool_interfaces_infinite, &
+                            ibool_interfaces_infinite, &
+                            nspec_inner_infinite,nspec_outer_infinite, &
+                            num_phase_ispec_infinite,phase_ispec_inner_infinite, &
+                            num_colors_outer_infinite,num_colors_inner_infinite, &
+                            num_elem_colors_infinite)
+    endif
+
   end select
 
   end subroutine save_arrays_solver_MPI
@@ -444,8 +543,7 @@
 
   ! mesh coloring
   integer,intent(in) :: num_colors_outer,num_colors_inner
-  integer, dimension(num_colors_outer + num_colors_inner),intent(in) :: &
-    num_elem_colors
+  integer, dimension(num_colors_outer + num_colors_inner),intent(in) :: num_elem_colors
 
   ! local parameters
   character(len=MAX_STRING_LEN) :: prname
@@ -493,7 +591,7 @@
 
   use constants, only: myrank,IOUT,SUPPRESS_CRUSTAL_MESH
 
-  use meshfem3D_models_par, only: &
+  use meshfem_models_par, only: &
     HONOR_1D_SPHERICAL_MOHO
 
 ! boundary kernels
@@ -543,4 +641,173 @@
   close(IOUT)
 
   end subroutine save_arrays_boundary
+
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  subroutine save_arrays_mesh_parameters()
+
+! stores same parameters as would have been saved in values_from_mesher.h,
+! for solver to read in at runtime to avoid static compilation
+
+  use meshfem_models_par
+  use meshfem_par
+  use regions_mesh_par2
+
+  implicit none
+
+  ! local parameters
+  integer :: ier
+  integer :: NGLOB_XY_CM,NGLOB_XY_IC
+  character(len=MAX_STRING_LEN) :: filename
+
+  ! create full name with path
+  filename = trim(LOCAL_PATH) // "/mesh_parameters.bin"
+
+  ! saves simulation parameters for solver
+  open(unit=IOUT,file=trim(filename),status='unknown',form='unformatted',action='write',iostat=ier)
+  if (ier /= 0 ) call exit_mpi(myrank,'Error opening solver_parameters.bin file')
+
+  ! values from mesher as saved by save_header_file.F90
+  write(IOUT) NEX_XI
+  write(IOUT) NEX_ETA
+
+  write(IOUT) NSPEC_REGIONS(IREGION_CRUST_MANTLE)
+  write(IOUT) NSPEC_REGIONS(IREGION_OUTER_CORE)
+  write(IOUT) NSPEC_REGIONS(IREGION_INNER_CORE)
+  write(IOUT) NSPEC_REGIONS(IREGION_TRINFINITE)
+  write(IOUT) NSPEC_REGIONS(IREGION_INFINITE)
+
+  write(IOUT) NGLOB_REGIONS(IREGION_CRUST_MANTLE)
+  write(IOUT) NGLOB_REGIONS(IREGION_OUTER_CORE)
+  write(IOUT) NGLOB_REGIONS(IREGION_INNER_CORE)
+  write(IOUT) NGLOB_REGIONS(IREGION_TRINFINITE)
+  write(IOUT) NGLOB_REGIONS(IREGION_INFINITE)
+
+  write(IOUT) NSPECMAX_ANISO_IC
+
+  write(IOUT) NSPECMAX_ISO_MANTLE
+  write(IOUT) NSPECMAX_TISO_MANTLE
+  write(IOUT) NSPECMAX_ANISO_MANTLE
+
+
+  ! this to allow for code elimination by the compiler in the solver for performance
+  write(IOUT) TRANSVERSE_ISOTROPY
+
+  write(IOUT) ANISOTROPIC_3D_MANTLE
+  write(IOUT) ANISOTROPIC_INNER_CORE
+
+  write(IOUT) ATTENUATION
+  if (ATTENUATION_3D) then
+    write(IOUT) ATTENUATION_3D
+  else if (ATTENUATION_3D_BERKELEY) then
+    write(IOUT) ATTENUATION_3D_BERKELEY
+  else
+    write(IOUT) ATTENUATION_3D
+  endif
+
+  write(IOUT) ELLIPTICITY
+  write(IOUT) GRAVITY
+  write(IOUT) OCEANS
+
+  ! full gravity support
+  write(IOUT) FULL_GRAVITY
+
+  if (TOPOGRAPHY .or. OCEANS) then
+    write(IOUT) NX_BATHY
+    write(IOUT) NY_BATHY
+  else
+    write(IOUT) 0
+    write(IOUT) 0
+  endif
+
+  write(IOUT) ROTATION
+  write(IOUT) EXACT_MASS_MATRIX_FOR_ROTATION
+
+  write(IOUT) PARTIAL_PHYS_DISPERSION_ONLY
+
+  write(IOUT) NPROC_XI
+  write(IOUT) NPROC_ETA
+  write(IOUT) NCHUNKS
+  write(IOUT) NPROCTOT
+
+  write(IOUT) ATT1
+  write(IOUT) ATT2
+  write(IOUT) ATT3
+  write(IOUT) ATT4
+  write(IOUT) ATT5
+
+  write(IOUT) NSPEC2DMAX_XMIN_XMAX(IREGION_CRUST_MANTLE)
+  write(IOUT) NSPEC2DMAX_YMIN_YMAX(IREGION_CRUST_MANTLE)
+  write(IOUT) NSPEC2D_BOTTOM(IREGION_CRUST_MANTLE)
+  write(IOUT) NSPEC2D_TOP(IREGION_CRUST_MANTLE)
+
+  write(IOUT) NSPEC2DMAX_XMIN_XMAX(IREGION_INNER_CORE)
+  write(IOUT) NSPEC2DMAX_YMIN_YMAX(IREGION_INNER_CORE)
+  write(IOUT) NSPEC2D_BOTTOM(IREGION_INNER_CORE)
+  write(IOUT) NSPEC2D_TOP(IREGION_INNER_CORE)
+
+  write(IOUT) NSPEC2DMAX_XMIN_XMAX(IREGION_OUTER_CORE)
+  write(IOUT) NSPEC2DMAX_YMIN_YMAX(IREGION_OUTER_CORE)
+  write(IOUT) NSPEC2D_BOTTOM(IREGION_OUTER_CORE)
+  write(IOUT) NSPEC2D_TOP(IREGION_OUTER_CORE)
+
+  write(IOUT) NSPEC2DMAX_XMIN_XMAX(IREGION_TRINFINITE)
+  write(IOUT) NSPEC2DMAX_YMIN_YMAX(IREGION_TRINFINITE)
+  write(IOUT) NSPEC2D_BOTTOM(IREGION_TRINFINITE)
+  write(IOUT) NSPEC2D_TOP(IREGION_TRINFINITE)
+
+  write(IOUT) NSPEC2DMAX_XMIN_XMAX(IREGION_INFINITE)
+  write(IOUT) NSPEC2DMAX_YMIN_YMAX(IREGION_INFINITE)
+  write(IOUT) NSPEC2D_BOTTOM(IREGION_INFINITE)
+  write(IOUT) NSPEC2D_TOP(IREGION_INFINITE)
+
+  ! for boundary kernels
+  NSPEC2D_CMB = NSPEC2D_BOTTOM(IREGION_CRUST_MANTLE)
+  NSPEC2D_ICB = NSPEC2D_BOTTOM(IREGION_OUTER_CORE)
+
+  write(IOUT) NSPEC2D_MOHO
+  write(IOUT) NSPEC2D_400
+  write(IOUT) NSPEC2D_670
+  write(IOUT) NSPEC2D_CMB
+  write(IOUT) NSPEC2D_ICB
+
+  ! in the case of Stacey boundary conditions, add C*delta/2 contribution to the mass matrix
+  ! on the Stacey edges for the crust_mantle and outer_core regions but not for the inner_core region
+  ! thus the mass matrix must be replaced by three mass matrices including the "C" damping matrix
+  !
+  ! if absorbing_conditions are not set or if NCHUNKS=6, only one mass matrix is needed
+  ! for the sake of performance, only "rmassz" array will be filled and "rmassx" & "rmassy" will be fictitious / unused
+  NGLOB_XY_CM = 0
+  NGLOB_XY_IC = 0
+
+  if (NCHUNKS /= 6 .and. ABSORBING_CONDITIONS) then
+    NGLOB_XY_CM = NGLOB_REGIONS(IREGION_CRUST_MANTLE)
+  endif
+
+  if (ROTATION .and. EXACT_MASS_MATRIX_FOR_ROTATION) then
+    NGLOB_XY_CM = NGLOB_REGIONS(IREGION_CRUST_MANTLE)
+    NGLOB_XY_IC = NGLOB_REGIONS(IREGION_INNER_CORE)
+  endif
+
+  write(IOUT) NGLOB_XY_CM
+  write(IOUT) NGLOB_XY_IC
+
+  write(IOUT) ATTENUATION_1D_WITH_3D_STORAGE
+
+  ! for UNDO_ATTENUATION
+  write(IOUT) UNDO_ATTENUATION
+  write(IOUT) NT_DUMP_ATTENUATION_optimal
+
+  ! mesh geometry (with format specifier to avoid writing double values on a newline)
+  write(IOUT) ANGULAR_WIDTH_ETA_IN_DEGREES
+  write(IOUT) ANGULAR_WIDTH_XI_IN_DEGREES
+  write(IOUT) CENTER_LATITUDE_IN_DEGREES
+  write(IOUT) CENTER_LONGITUDE_IN_DEGREES
+  write(IOUT) GAMMA_ROTATION_AZIMUTH
+
+  close(IOUT)
+
+  end subroutine save_arrays_mesh_parameters
 

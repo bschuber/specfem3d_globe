@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -38,7 +38,7 @@ module AVS_DX_surface_mod
     integer(kind=4), dimension(:), allocatable :: idoubling, iglob1, iglob2, &
         iglob3, iglob4
     real(kind=4), dimension(:), allocatable :: dvp, dvs
-  endtype
+  endtype avs_dx_surface_t
 
 contains
 
@@ -76,8 +76,8 @@ subroutine define_AVS_DX_surfaces_data_adios(nspec,iboun, &
   integer(kind=8) :: local_dim
 
   ! Dummy arrays for type inference inside adios helpers
-  real(kind=4),    dimension(1) :: dummy_real1d
-  integer(kind=4), dimension(1) :: dummy_int1d
+  real(kind=4),    dimension(:), allocatable :: dummy_real1d
+  integer(kind=4), dimension(:), allocatable :: dummy_int1d
 
   ! erase the logical mask used to mark points already found
   mask_ibool(:) = .false.
@@ -128,6 +128,14 @@ subroutine define_AVS_DX_surfaces_data_adios(nspec,iboun, &
   allocate(avs_dx_adios%iglob4(nspecface), stat=ierr)
   if (ierr /= 0) call exit_MPI(myrank, "Error allocating iglob4.")
 
+  allocate(dummy_real1d(npoin), stat=ierr)
+  if (ierr /= 0) call exit_MPI(myrank, "Error allocating dummy_real.")
+  dummy_real1d(:) = 0.0
+
+  allocate(dummy_int1d(nspecface), stat=ierr)
+  if (ierr /= 0) call exit_MPI(myrank, "Error allocating dummy_real.")
+  dummy_int1d(:) = 0
+
   !--- Variables for '...AVS_DXpointschunk.txt'
   local_dim = npoin
   call define_adios_global_array1D(myadios_group, group_size_inc, local_dim, &
@@ -157,11 +165,19 @@ subroutine define_AVS_DX_surfaces_data_adios(nspec,iboun, &
     if (ierr /= 0) call exit_MPI(myrank, "Error allocating dvp.")
     allocate(avs_dx_adios%dvs(nspecface), stat=ierr)
     if (ierr /= 0) call exit_MPI(myrank, "Error allocating dvs.")
+
+    ! re-allocates dummy with correct size
+    allocate(dummy_real1d(nspecface), stat=ierr)
+    if (ierr /= 0) call exit_MPI(myrank, "Error allocating dummy_real.")
+    dummy_real1d(:) = 0.0
+
     call define_adios_global_array1D(myadios_group, group_size_inc, local_dim, &
                                      '', "elements_surfaces/dvp", dummy_real1d)
     call define_adios_global_array1D(myadios_group, group_size_inc, local_dim, &
                                      '', "elements_surfaces/dvs", dummy_real1d)
   endif
+
+  deallocate(dummy_real1d,dummy_int1d)
 
 end subroutine define_AVS_DX_surfaces_data_adios
 
@@ -194,7 +210,7 @@ end subroutine define_AVS_DX_surfaces_data_adios
 
   double precision r,rho,vp,vs,Qkappa,Qmu
   double precision vpv,vph,vsv,vsh,eta_aniso
-  double precision x,y,z,theta,phi_dummy,cost,p20,ell,factor
+  double precision x,y,z
   real(kind=CUSTOM_REAL) dvp,dvs
 
   double precision xstore(NGLLX,NGLLY,NGLLZ,nspec)
@@ -331,7 +347,7 @@ end subroutine define_AVS_DX_surfaces_data_adios
 
       if (MODEL_3D_MANTLE_PERTUBATIONS) then
         !   pick a point within the element and get its radius
-        r=dsqrt(xstore(2,2,2,ispec)**2 &
+        r = dsqrt(xstore(2,2,2,ispec)**2 &
             + ystore(2,2,2,ispec)**2+zstore(2,2,2,ispec)**2)
 
         if (r > RCMB/R_PLANET .and. r < R_UNIT_SPHERE) then
@@ -339,26 +355,22 @@ end subroutine define_AVS_DX_surfaces_data_adios
           dvp = 0.0
           dvs = 0.0
           np  = 0
-          do k=2,NGLLZ-1
-            do j=2,NGLLY-1
-              do i=2,NGLLX-1
-                np=np+1
-                x=xstore(i,j,k,ispec)
-                y=ystore(i,j,k,ispec)
-                z=zstore(i,j,k,ispec)
-                r=dsqrt(x*x+y*y+z*z)
+          do k = 2,NGLLZ-1
+            do j = 2,NGLLY-1
+              do i = 2,NGLLX-1
+                np = np+1
+                x = xstore(i,j,k,ispec)
+                y = ystore(i,j,k,ispec)
+                z = zstore(i,j,k,ispec)
+
                 ! take out ellipticity
                 if (ELLIPTICITY) then
-                  call xyz_2_rthetaphi_dble(x,y,z,r,theta,phi_dummy)
-                  cost=dcos(theta)
-! this is the Legendre polynomial of degree two, P2(cos(theta)), see the discussion above eq (14.4) in Dahlen and Tromp (1998)
-                  p20=0.5d0*(3.0d0*cost*cost-1.0d0)
-! get ellipticity using spline evaluation
-                  call spline_evaluation(rspl,ellipicity_spline,ellipicity_spline2,nspl,r,ell)
-! this is eq (14.4) in Dahlen and Tromp (1998)
-                  factor=ONE-(TWO/3.0d0)*ell*p20
-                  r=r/factor
+                  ! removes ellipticity stretch from position x/y/z
+                  call revert_ellipticity(x,y,z,nspl,rspl,ellipicity_spline,ellipicity_spline2)
                 endif
+
+                ! updates radius
+                r = dsqrt(x*x+y*y+z*z)
 
                 ! gets reference model values: rho,vpv,vph,vsv,vsh and eta_aniso
                 call meshfem3D_models_get1D_val(iregion_code, &
@@ -506,4 +518,4 @@ subroutine free_AVS_DX_surfaces_data_adios(avs_dx_adios, MODEL_3D_MANTLE_PERTUBA
 end subroutine free_AVS_DX_surfaces_data_adios
 
 
-end module
+end module AVS_DX_surface_mod

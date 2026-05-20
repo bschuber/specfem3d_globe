@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -56,11 +56,12 @@
     REFERENCE_1D_MODEL,REFERENCE_CRUSTAL_MODEL, &
     THREE_D_MODEL,THREE_D_MODEL_IC, &
     MODEL_GLL,MODEL_GLL_TYPE, &
-    ANISOTROPIC_3D_MANTLE,ANISOTROPIC_INNER_CORE,ATTENUATION_3D, &
+    ANISOTROPIC_3D_MANTLE,ANISOTROPIC_INNER_CORE,ATTENUATION_3D,ATTENUATION_3D_BERKELEY, &
     ATTENUATION_GLL, CASE_3D,CRUSTAL,HETEROGEN_3D_MANTLE, &
     HONOR_1D_SPHERICAL_MOHO, MODEL_3D_MANTLE_PERTUBATIONS, &
     ONE_CRUST, TRANSVERSE_ISOTROPY, OCEANS,TOPOGRAPHY, &
-    CEM_REQUEST,CEM_ACCEPT
+    CEM_REQUEST,CEM_ACCEPT, &
+    EMC_MODEL,EMC_MODEL_TISO,EMC_MODEL_QMU
 
   implicit none
 
@@ -68,7 +69,6 @@
   character(len=64) :: ending
   character(len=MAX_STRING_LEN) :: MODEL_ROOT,MODEL_L
   integer :: impose_crust
-  integer :: irange,i
 
   ! defaults:
   !
@@ -89,13 +89,7 @@
   !  to .false. for a 1D crustal model.
 
   ! converts all string characters to lowercase (to make user input case-insensitive)
-  MODEL_L = MODEL
-  irange = iachar('a') - iachar('A')
-  do i = 1,len_trim(MODEL_L)
-    if (lge(MODEL_L(i:i),'A') .and. lle(MODEL_L(i:i),'Z')) then
-      MODEL_L(i:i) = achar(iachar(MODEL_L(i:i)) + irange)
-    endif
-  enddo
+  call convert_to_lowercase(MODEL,MODEL_L)
   MODEL_ROOT = MODEL_L ! sets root name of model to original one
 
   ! note: in the following we check the model name and see if some specific ending has been appended
@@ -224,6 +218,27 @@
     ! in case it has an ending for the crust, remove it from the name
     MODEL_ROOT = MODEL_ROOT(1: len_trim(MODEL_ROOT)-12)
   endif
+  ! checks with '_crustSPIRAL' option
+  if (len_trim(MODEL_ROOT) > 12 ) ending = MODEL_ROOT(len_trim(MODEL_ROOT)-11:len_trim(MODEL_ROOT))
+  if (trim(ending) == '_crustspiral') then
+    impose_crust = ICRUST_SPIRAL
+    ! in case it has an ending for the crust, remove it from the name
+    MODEL_ROOT = MODEL_ROOT(1: len_trim(MODEL_ROOT)-12)
+  endif
+  ! checks with '_crustSHmars' option
+  if (len_trim(MODEL_ROOT) > 12 ) ending = MODEL_ROOT(len_trim(MODEL_ROOT)-11:len_trim(MODEL_ROOT))
+  if (trim(ending) == '_crustshmars') then
+    impose_crust = ICRUST_SH_MARS
+    ! in case it has an ending for the crust, remove it from the name
+    MODEL_ROOT = MODEL_ROOT(1: len_trim(MODEL_ROOT)-12)
+  endif
+  ! checks with '_crustBrk' option
+  if (len_trim(MODEL_ROOT) > 9 ) ending = MODEL_ROOT(len_trim(MODEL_ROOT)-8:len_trim(MODEL_ROOT))
+  if (trim(ending) == '_crustbrk') then
+    impose_crust = ICRUST_BERKELEY
+    ! in case it has an ending for the crust, remove it from the name
+    MODEL_ROOT = MODEL_ROOT(1: len_trim(MODEL_ROOT)-9)
+  endif
 
   ! save main model name (without appended options)
   MODEL_NAME = trim(MODEL_ROOT)
@@ -251,6 +266,7 @@
 
   ! uses 1D attenuation model by default
   ATTENUATION_3D = .false.
+  ATTENUATION_3D_BERKELEY = .false.
 
   ! no crustal mesh stretching and 3D crust models by default
   CASE_3D = .false.
@@ -271,6 +287,11 @@
   CEM_REQUEST = .false.
   CEM_ACCEPT  = .false.
 
+  ! no EMC model by default
+  EMC_MODEL = .false.
+  EMC_MODEL_TISO = .false.
+  EMC_MODEL_QMU = .false.
+
   ! no 3D model by default
   THREE_D_MODEL = 0
   TRANSVERSE_ISOTROPY = .false.
@@ -278,11 +299,28 @@
   ! model specifics
   select case (trim(MODEL_NAME))
 
+  !-----------------------------------------------------------------------
+  !
   ! 1-D models
+  !
+  !-----------------------------------------------------------------------
+
+  ! 1-D reference models
+
+  ! Earth
   case ('1d_isotropic_prem')
     HONOR_1D_SPHERICAL_MOHO = .true.
 
   case ('1d_transversely_isotropic_prem')
+    HONOR_1D_SPHERICAL_MOHO = .true.
+    TRANSVERSE_ISOTROPY = .true.
+
+  case ('1d_isotropic_prem2')
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_PREM2
+    HONOR_1D_SPHERICAL_MOHO = .true.
+
+  case ('1d_transversely_isotropic_prem2')
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_PREM2
     HONOR_1D_SPHERICAL_MOHO = .true.
     TRANSVERSE_ISOTROPY = .true.
 
@@ -311,8 +349,18 @@
     HONOR_1D_SPHERICAL_MOHO = .true.
     REFERENCE_1D_MODEL = REFERENCE_MODEL_1DREF
 
+  case ('1d_ccrem')
+    HONOR_1D_SPHERICAL_MOHO = .true.
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_CCREM
+
+  case ('1d_berkeley')
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_SEMUCB
+    TRANSVERSE_ISOTROPY = .true.
+    HONOR_1D_SPHERICAL_MOHO = .true.
+
+  ! Mars 1D models
   case ('1d_sohl')
-    ! Mars
+    ! Mars model A
     TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
     HONOR_1D_SPHERICAL_MOHO = .true.
     REFERENCE_1D_MODEL = REFERENCE_MODEL_SOHL
@@ -327,7 +375,7 @@
     REFERENCE_CRUSTAL_MODEL = ICRUST_CRUSTMAPS
 
   case ('1d_sohl_b')
-    ! Mars
+    ! Mars model B
     TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
     HONOR_1D_SPHERICAL_MOHO = .true.
     REFERENCE_1D_MODEL = REFERENCE_MODEL_SOHL_B
@@ -356,6 +404,22 @@
     REFERENCE_1D_MODEL = REFERENCE_MODEL_CASE65TAY
     REFERENCE_CRUSTAL_MODEL = ICRUST_CRUSTMAPS
 
+  case('1d_mars','mars_1d')
+    ! Mars
+    TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
+    HONOR_1D_SPHERICAL_MOHO = .true.
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_MARS_1D
+
+  case('1d_mars_3d_crust','mars_1d_3d_crust')
+    ! Mars
+    TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
+    CASE_3D = .true.
+    CRUSTAL = .true.
+    ONE_CRUST = .true.
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_MARS_1D
+    REFERENCE_CRUSTAL_MODEL = ICRUST_CRUSTMAPS
+
+  ! Moon 1D models
   case('vpremoon')
     ! Moon
     TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
@@ -369,7 +433,13 @@
     REFERENCE_1D_MODEL = REFERENCE_MODEL_MOON_MEENA
     stop 'model MOON_MEENA is not fully implemented yet'
 
+  !-----------------------------------------------------------------------
+  !
   ! 3-D models
+  !
+  !-----------------------------------------------------------------------
+
+  ! Earth
   case ('transversely_isotropic_prem_plus_3d_crust_2.0')
     CASE_3D = .true.
     CRUSTAL = .true.
@@ -384,6 +454,28 @@
     impose_crust = ICRUST_CRUST1
 
   case ('transversely_isotropic_prem_plus_3d')
+    CASE_3D = .true.
+    CRUSTAL = .true.
+    ONE_CRUST = .true.
+    TRANSVERSE_ISOTROPY = .true.
+
+  case ('transversely_isotropic_prem2_plus_3d_crust_2.0')
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_PREM2
+    CASE_3D = .true.
+    CRUSTAL = .true.
+    ONE_CRUST = .true.
+    TRANSVERSE_ISOTROPY = .true.
+
+  case ('transversely_isotropic_prem2_plus_3d_crust_1.0')
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_PREM2
+    CASE_3D = .true.
+    CRUSTAL = .true.
+    ONE_CRUST = .true.
+    TRANSVERSE_ISOTROPY = .true.
+    impose_crust = ICRUST_CRUST1
+
+  case ('transversely_isotropic_prem2_plus_3d')
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_PREM2
     CASE_3D = .true.
     CRUSTAL = .true.
     ONE_CRUST = .true.
@@ -422,8 +514,11 @@
     ONE_CRUST = .true.
     TRANSVERSE_ISOTROPY = .true.
 
+  ! Mars
   case('mars_full_sh')
     ! Mars using spherical harmonics model, uses Sohl & Spoon reference model by default
+    ! note: spherical harmonics must be defined as in full_sh format
+    !       with model files in directory folder DATA/full_sphericalharmonic_model/
     REFERENCE_1D_MODEL = REFERENCE_MODEL_SOHL
     ! uses SH crustal model by default
     REFERENCE_CRUSTAL_MODEL = ICRUST_CRUST_SH
@@ -435,6 +530,22 @@
     ONE_CRUST = .true.
     TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
 
+  case('mars_sh_model')
+    ! Mars using spherical harmonics model, uses Case65TAY 1-D reference model by default
+    ! note: spherical harmonics must be defined as in Ana-Catalina Plesa evolution model formats
+    !       with model files specified in file DATA/mars/SH_model/SH_model_files.dat
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_CASE65TAY
+    ! uses SH crustal model by default
+    REFERENCE_CRUSTAL_MODEL = ICRUST_SH_MARS
+    ! 3D mantle model perturbations
+    THREE_D_MODEL = THREE_D_MODEL_SH_MARS
+    MODEL_3D_MANTLE_PERTUBATIONS = .true.
+    CASE_3D = .true.
+    CRUSTAL = .true.
+    ONE_CRUST = .true.
+    TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
+
+  ! Moon
   case ('moon_full_sh')
     ! Moon using spherical harmonics model, uses VPREMOON reference model by default
     REFERENCE_1D_MODEL = REFERENCE_MODEL_VPREMOON
@@ -585,15 +696,36 @@
     THREE_D_MODEL = THREE_D_MODEL_ANISO_MANTLE
     ANISOTROPIC_3D_MANTLE = .true. ! treats mantle elements as fully anisotropic
 
+  case ('spiral')
+    ! uses SPiRaL crustal model by default
+    REFERENCE_CRUSTAL_MODEL = ICRUST_SPIRAL
+    CASE_3D = .true.                      ! crustal moho stretching
+    CRUSTAL = .true.                      ! with 3D crust: depends on 3D mantle reference model
+    ONE_CRUST = .true.                    ! 1 element layer in top crust region
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_1DREF
+    TRANSVERSE_ISOTROPY = .true.          ! to use transverse isotropic PREM 1D ref model
+    MODEL_3D_MANTLE_PERTUBATIONS = .true.
+    THREE_D_MODEL = THREE_D_MODEL_SPIRAL
+    ANISOTROPIC_3D_MANTLE = .true.        ! treats mantle elements as fully anisotropic
+    ATTENUATION_3D = .true.
+
   case ('heterogen')
     ONE_CRUST = .true.
     CASE_3D = .true.
     CRUSTAL = .true.
-    HETEROGEN_3D_MANTLE = .true.  ! adds additional (dvp,dvs,drho) perturbations on top of reference 3D model
+    HETEROGEN_3D_MANTLE = .true.          ! adds additional (dvp,dvs,drho) perturbations on top of reference 3D model
     MODEL_3D_MANTLE_PERTUBATIONS = .true.
     REFERENCE_1D_MODEL = REFERENCE_MODEL_1DREF
     THREE_D_MODEL = THREE_D_MODEL_S362ANI
     TRANSVERSE_ISOTROPY = .true.
+
+  case ('heterogen_prem')
+    !chris changed 2021
+    CRUSTAL = .true.                      ! with 3D crust: depends on 3D mantle reference model
+    HETEROGEN_3D_MANTLE = .true.          ! adds additional (dvp,dvs,drho) perturbations on top of reference 3D model
+    MODEL_3D_MANTLE_PERTUBATIONS = .true.
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_PREM
+    THREE_D_MODEL = THREE_D_MODEL_HETEROGEN_PREM
 
 #ifdef USE_CEM
   case ('cem_request')
@@ -610,8 +742,33 @@
     TRANSVERSE_ISOTROPY = .true.
 #else
   case ('cem_request','cem_accept','cem_gll')
-    print *,'Error model ',trim(MODEL),': package compiled without CEM model support. Please re-configure with --with-cem support.'
-    stop 'Invalid CEM model requested, compiled without CEM support'
+    print *,'Error model ',trim(MODEL),': package compiled without CEM model support.'
+    print *,'Please re-configure with --with-cem or --with-netcdf support.'
+    stop 'Invalid CEM model requested, compiled without CEM/NetCDF support'
+#endif
+
+#ifdef USE_EMC
+  case ('emc_model')
+    EMC_MODEL           = .true.
+    TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
+  case ('emc_model_qmu')
+    EMC_MODEL           = .true.
+    EMC_MODEL_QMU       = .true.  ! uses Qmu from EMC model
+    TRANSVERSE_ISOTROPY = .false. ! enforces isotropic model
+  case ('emc_model_tiso')
+    EMC_MODEL           = .true.
+    EMC_MODEL_TISO      = .true.  ! uses tiso parameterization from EMC model
+    TRANSVERSE_ISOTROPY = .true.  ! uses tiso
+  case ('emc_model_tiso_qmu')
+    EMC_MODEL           = .true.
+    EMC_MODEL_TISO      = .true.  ! uses tiso parameterization from EMC model
+    EMC_MODEL_QMU       = .true.  ! uses Qmu from EMC model
+    TRANSVERSE_ISOTROPY = .true.  ! uses tiso
+#else
+  case ('emc_model')
+    print *,'Error model ',trim(MODEL),': package compiled without EMC model support.'
+    print *,'Please re-configure with --with-emc or --with-netcdf support.'
+    stop 'Invalid EMC model requested, compiled without EMC/NetCDF support'
 #endif
 
   case ('ppm')
@@ -632,15 +789,70 @@
     THREE_D_MODEL = THREE_D_MODEL_GAPP2
     TRANSVERSE_ISOTROPY = .true.
 
+  case('semucb_a3d')
+    ! SEMUCB Berkeley model
+    CASE_3D = .true.                              ! moho stretching
+    CRUSTAL = .true.                              ! berkeley crustal model will be used
+    ONE_CRUST = .true.
+    TRANSVERSE_ISOTROPY = .true.                  ! uses tiso parameterization
+    MODEL_3D_MANTLE_PERTUBATIONS = .true.         ! uses 3d mantle perturbations
+    THREE_D_MODEL = THREE_D_MODEL_BERKELEY
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_SEMUCB   ! uses berkeley 1D reference
+    REFERENCE_CRUSTAL_MODEL = ICRUST_BERKELEY     ! uses berkeley crust
+
+  case('semucb_a3d_3dq')
+    ! SEMUCB Berkeley model with 3D Q model added
+    CASE_3D = .true.                              ! moho stretching
+    CRUSTAL = .true.                              ! berkeley crustal model will be used
+    ONE_CRUST = .true.
+    TRANSVERSE_ISOTROPY = .true.                  ! uses tiso parameterization
+    ATTENUATION_3D_BERKELEY = .true.              ! uses 3D attenuation model
+    MODEL_3D_MANTLE_PERTUBATIONS = .true.         ! uses 3d mantle perturbations (elastic)
+    THREE_D_MODEL = THREE_D_MODEL_BERKELEY
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_SEMUCB   ! uses berkeley 1D reference
+    REFERENCE_CRUSTAL_MODEL = ICRUST_BERKELEY     ! uses berkeley crust
+
+  case('semucb_a3d_azim')
+    ! Berkeley model with radial and azimuthal anisotropy (Gc,Gs only)
+    CASE_3D = .true.                              ! moho stretching
+    CRUSTAL = .true.                              ! berkeley crustal model will be used
+    ONE_CRUST = .true.
+    TRANSVERSE_ISOTROPY = .true.                  ! uses tiso parameterization (from reference 1D model)
+    MODEL_3D_MANTLE_PERTUBATIONS = .true.         ! uses 3d mantle perturbations
+    THREE_D_MODEL = THREE_D_MODEL_BERKELEY_AZIM
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_SEMUCB   ! uses berkeley 1D reference
+    REFERENCE_CRUSTAL_MODEL = ICRUST_BERKELEY     ! uses berkeley crust
+    ANISOTROPIC_3D_MANTLE = .true.                ! treats mantle elements as fully anisotropic
+
+  case('semucb_a3d_azim_3dq')
+    ! Berkeley model with radial and azimuthal anisotropy (Gc,Gs only) and 3D attenuation
+    CASE_3D = .true.                              ! moho stretching
+    CRUSTAL = .true.                              ! berkeley crustal model will be used
+    ONE_CRUST = .true.
+    TRANSVERSE_ISOTROPY = .true.                  ! uses tiso parameterization (from reference 1D model)
+    ATTENUATION_3D_BERKELEY = .true.              ! uses 3D attenuation model
+    MODEL_3D_MANTLE_PERTUBATIONS = .true.         ! uses 3d mantle perturbations
+    THREE_D_MODEL = THREE_D_MODEL_BERKELEY_AZIM
+    REFERENCE_1D_MODEL = REFERENCE_MODEL_SEMUCB   ! uses berkeley 1D reference
+    REFERENCE_CRUSTAL_MODEL = ICRUST_BERKELEY     ! uses berkeley crust
+    ANISOTROPIC_3D_MANTLE = .true.                ! treats mantle elements as fully anisotropic
+
   case ('ishii')
     ! Ishii et al. (2002) inner core model
     THREE_D_MODEL_IC = THREE_D_MODEL_INNER_CORE_ISHII
     ! takes tiso PREM mantle model as reference
     TRANSVERSE_ISOTROPY = .true.
 
+  !-----------------------------------------------------------------------
+  !
   ! GLL models
+  !
+  !-----------------------------------------------------------------------
+
   ! velocities will get over-imposed onto a default mesh
   ! (mostly used for iterative model updates)
+
+  ! Earth
   case ('gll','gll_tiso')
     ! default GLL model:
     ! will be given on local basis, at all GLL points,
@@ -700,6 +912,7 @@
     THREE_D_MODEL = THREE_D_MODEL_GLL
     ATTENUATION_GLL = .true.
 
+  ! Mars
   case ('gll_mars')
     ! Mars
     ! default GLL model, based on 1D_Sohl_3D_crust
@@ -737,6 +950,7 @@
     MODEL_GLL = .true.
     MODEL_GLL_TYPE = 1 ! (1 == iso) input model files are iso (vp,vs,rho)
 
+  ! Moon
   case ('gll_moon')
     ! Moon, based on VPREMOON
     REFERENCE_1D_MODEL = REFERENCE_MODEL_VPREMOON
@@ -821,25 +1035,28 @@
   if (HONOR_1D_SPHERICAL_MOHO .and. CASE_3D ) &
     stop 'honor 1D spherical moho excludes having 3D crustal mesh stretching'
 
-  ! checks that IASP91, AK135, 1066A, JP1D or SEA1D is isotropic
+  ! checks that IASP91, AK135, 1066A, JP1D, SEA1D or CCREM is isotropic
   if ((REFERENCE_1D_MODEL == REFERENCE_MODEL_IASP91 .or. &
        REFERENCE_1D_MODEL == REFERENCE_MODEL_AK135F_NO_MUD .or. &
        REFERENCE_1D_MODEL == REFERENCE_MODEL_1066A .or. &
        REFERENCE_1D_MODEL == REFERENCE_MODEL_JP1D .or. &
-       REFERENCE_1D_MODEL == REFERENCE_MODEL_SEA1D) .and. TRANSVERSE_ISOTROPY) &
-        stop 'models IASP91, AK135, 1066A, JP1D and SEA1D are currently isotropic'
+       REFERENCE_1D_MODEL == REFERENCE_MODEL_SEA1D .or. &
+       REFERENCE_1D_MODEL == REFERENCE_MODEL_CCREM) .and. TRANSVERSE_ISOTROPY) &
+        stop 'models IASP91, AK135, 1066A, JP1D, SEA1D and CCREM are currently isotropic'
 
   ! Mars
   ! Mars 1D_Sohl is isotropic
   if ((REFERENCE_1D_MODEL == REFERENCE_MODEL_SOHL .or. &
        REFERENCE_1D_MODEL == REFERENCE_MODEL_SOHL_B .or. &
-       REFERENCE_1D_MODEL == REFERENCE_MODEL_CASE65TAY) .and. TRANSVERSE_ISOTROPY) &
-      stop 'models 1D_Sohl, 1D_Sohl_B, 1D_case65TAY are currently isotropic'
+       REFERENCE_1D_MODEL == REFERENCE_MODEL_CASE65TAY .or. &
+       REFERENCE_1D_MODEL == REFERENCE_MODEL_MARS_1D) .and. TRANSVERSE_ISOTROPY) &
+      stop 'models 1D_Sohl, 1D_Sohl_B, 1D_case65TAY, 1D_mars are currently isotropic'
   ! Mars has no ocean
   if ((REFERENCE_1D_MODEL == REFERENCE_MODEL_SOHL .or. &
        REFERENCE_1D_MODEL == REFERENCE_MODEL_SOHL_B .or. &
-       REFERENCE_1D_MODEL == REFERENCE_MODEL_CASE65TAY) .and. OCEANS) &
-    stop 'models 1D_Sohl, 1D_Sohl_B, 1D_case65TAY cannot use an ocean approximation'
+       REFERENCE_1D_MODEL == REFERENCE_MODEL_CASE65TAY .or. &
+       REFERENCE_1D_MODEL == REFERENCE_MODEL_MARS_1D) .and. OCEANS) &
+    stop 'models 1D_Sohl, 1D_Sohl_B, 1D_case65TAY, 1D_mars cannot use an ocean approximation'
 
   ! Moon
   ! Moon is isotropic
@@ -868,6 +1085,8 @@
     REGIONAL_MOHO_MESH,HONOR_DEEP_MOHO, &
     REFERENCE_1D_MODEL
 
+  use model_mars_1d_par, only: MARS_1D_RSURFACE
+
   implicit none
 
 ! note: Please make sure to broadcast the values below in broadcast_computed_parameters.f90
@@ -880,12 +1099,21 @@
   select case(REFERENCE_1D_MODEL)
   case (REFERENCE_MODEL_SOHL, &
         REFERENCE_MODEL_SOHL_B, &
-        REFERENCE_MODEL_CASE65TAY)
+        REFERENCE_MODEL_CASE65TAY, &
+        REFERENCE_MODEL_MARS_1D)
     ! Mars
     ! sets planet
     PLANET_TYPE = IPLANET_MARS
     ! radius
     R_PLANET = MARS_R  ! physical surface radius (in m)
+
+    ! change radius for specific model
+    if (REFERENCE_1D_MODEL == REFERENCE_MODEL_MARS_1D) then
+      ! Mars 1D model
+      ! as defined by DATA/mars/mars_1D.dat, use a radius of 3389.50 km
+      ! this is different to the default Sohl models, which use a radius of 3390.0 km for Mars
+      R_PLANET = MARS_1D_RSURFACE
+    endif
     R_PLANET_KM = R_PLANET / 1000.d0
     R_EARTH = R_PLANET ! overwrites R_EARTH which is still widely used in the code (e.g., to non-dimensionalize)
     R_EARTH_KM = R_PLANET_KM
@@ -984,6 +1212,17 @@
     HONOR_DEEP_MOHO = EARTH_HONOR_DEEP_MOHO
   end select
 
+  ! special cases - additional overwrites
+  ! Berkeley model
+  if (REFERENCE_1D_MODEL == REFERENCE_MODEL_SEMUCB) then
+    ! SEMUCB uses a homogenized crustal model with its own smooth topo
+    ! uses default Berkeley topo
+    PATHNAME_TOPO_FILE = PATHNAME_TOPO_FILE_BERKELEY
+    RESOLUTION_TOPO_FILE = RESOLUTION_TOPO_FILE_BERKELEY
+    NX_BATHY = NX_BATHY_BERKELEY
+    NY_BATHY = NY_BATHY_BERKELEY
+  endif
+
   end subroutine get_model_planet_constants
 
 !
@@ -1009,15 +1248,19 @@
     RHO_TOP_OC,RHO_BOTTOM_OC,RHO_OCEANS
 
   use shared_parameters, only: &
-    HONOR_1D_SPHERICAL_MOHO,CASE_3D,CRUSTAL,REFERENCE_1D_MODEL
+    HONOR_1D_SPHERICAL_MOHO,CASE_3D,CRUSTAL,REFERENCE_1D_MODEL, &
+    NCHUNKS,NEX_XI,NEX_ETA
 
   ! reference models
   use model_prem_par
   use model_sohl_par
   use model_vpremoon_par
+  use model_mars_1d_par
 
   implicit none
 
+  ! local parameters
+  double precision :: CCREM_RSURFACE
 
 ! sets radii in PREM or IASP91 and normalized density at fluid-solid interface on fluid size for coupling
 !
@@ -1061,7 +1304,11 @@
     R771 = PREM_R771
     RTOPDDOUBLEPRIME = PREM_RTOPDDOUBLEPRIME
     RCMB = PREM_RCMB
-    RICB = PREM_RICB
+    if (USE_OLD_VERSION_FORMAT) then
+      RICB = PREM_RICB_OLD
+    else
+      RICB = PREM_RICB
+    endif
 
     ! non-dimensionalizes densities
     ! density ocean
@@ -1152,7 +1399,7 @@
     RHO_BOTTOM_OC = 12168.6383 / RHOAV
 
   case (REFERENCE_MODEL_AK135F_NO_MUD)
-!! DK DK values below entirely checked and fixed by Dimitri Komatitsch in December 2012.
+    ! values below entirely checked and fixed by Dimitri Komatitsch in December 2012.
     ROCEAN = 6368000.d0
     RMIDDLE_CRUST = 6351000.d0
     RMOHO  = 6336000.d0         ! at 35km depth
@@ -1246,6 +1493,46 @@
     R600 = 5771000.d0
     R771 = 5611000.d0
 
+  case (REFERENCE_MODEL_CCREM)
+    ! CCREM
+    ! (same as values in model_ccrem.f90)
+    CCREM_RSURFACE = R_PLANET
+    ROCEAN = CCREM_RSURFACE   ! no ocean
+    RMIDDLE_CRUST = CCREM_RSURFACE - 20000.d0   ! depth = 20 km
+    RMOHO = CCREM_RSURFACE - 35000.d0           ! depth = 35 km
+    R80  = CCREM_RSURFACE - 80000.d00           ! depth = 80 km
+    R220 = CCREM_RSURFACE - 220000.d0           ! depth = 220 km
+    R400 = CCREM_RSURFACE - 410000.d0           ! depth = 410 km - CCREM depth 410km discontinuity
+    R600 = CCREM_RSURFACE - 600000.d0           ! depth = 600 km
+    R670 = CCREM_RSURFACE - 660000.d0           ! depth = 660 km - CCREM depth 660km discontinuity
+    R771 = CCREM_RSURFACE - 771000.d0           ! depth = 771 km (PREM)
+    RTOPDDOUBLEPRIME = CCREM_RSURFACE - 2741000.d0 ! depth = 2741 km (PREM)
+    RCMB = CCREM_RSURFACE - 2891000.d0          ! depth = 2891 km (PREM)
+    RICB = CCREM_RSURFACE - 5153500.d0          ! depth = 5153.5 km
+
+    RHO_TOP_OC = 9.9131d0 * 1000.d0 / RHOAV
+    RHO_BOTTOM_OC = 12.1478d0 * 1000.d0 / RHOAV
+
+  case (REFERENCE_MODEL_SEMUCB)
+    ! Berkeley SEMUCB Model - discontinuities
+    ROCEAN = 6368000.d0
+    RMIDDLE_CRUST = 6356000.d0                  ! depth = 15 km
+    RMOHO = 6341000.d0                          ! moho depth = 30 km
+    R80  = 6291000.d0                           ! depth = 80 km
+    R120 = -1.d0                                ! no d120 discontinuity, set to fictitious value
+    R220 = 6151000.d0                           ! depth = 220 km
+    R400 = 5961000.d0                           ! depth = 410 km
+    R600 = 5771000.d0                           ! depth = 600 km
+    R670 = 5721000.d0                           ! depth = 650 km
+    R771 = 5600000.d0                           ! depth = 771 km
+    RTOPDDOUBLEPRIME = 3630000.d0
+    RCMB = 3480000.d0
+    RICB = 1221500.d0
+
+    RHO_TOP_OC = 9903.4384 / RHOAV
+    RHO_BOTTOM_OC = 12166.5885 / RHOAV
+
+  ! Mars models
   case (REFERENCE_MODEL_SOHL_B)
     ! Mars
     ! Sohl & Spohn, 1997: Model B
@@ -1282,6 +1569,26 @@
     RHO_TOP_OC = 6936.40 / MARS_RHOAV    ! densities fluid outer core (from modSOHL)
     RHO_BOTTOM_OC = 7268.20 / MARS_RHOAV
 
+  case (REFERENCE_MODEL_MARS_1D)
+    ! Mars
+    ROCEAN = R_PLANET   ! no ocean
+    RMIDDLE_CRUST = MARS_1D_RMIDDLE_CRUST
+    RMOHO = MARS_1D_RMOHO
+    R80  = MARS_1D_R80
+    R220 = MARS_1D_R220
+    R400 = MARS_1D_R400
+    R600 = MARS_1D_R600
+    R670 = MARS_1D_R670
+    R771 = MARS_1D_R771
+    RTOPDDOUBLEPRIME = MARS_1D_RTOPDDOUBLEPRIME
+    RCMB = MARS_1D_RCMB
+    RICB = MARS_1D_RICB
+    ! densities
+    RHO_TOP_OC = MARS_1D_RHO_OCEANS / RHOAV
+    RHO_TOP_OC = MARS_1D_RHO_TOP_OC / MARS_RHOAV
+    RHO_BOTTOM_OC = MARS_1D_RHO_BOTTOM_OC / RHOAV
+
+  ! Moon models
   case (REFERENCE_MODEL_MOON_MEENA)
     ! Moon
     ! by Meena Yellapragada
@@ -1343,7 +1650,9 @@
     case default
       RMOHO_FICTITIOUS_IN_MESHER = RMOHO
     end select
+
     R80_FICTITIOUS_IN_MESHER = R80
+
     if (CRUSTAL .and. CASE_3D) then
       !> Hejun
       ! mesh will honor 3D crustal moho topography
@@ -1351,6 +1660,23 @@
       ! moves R80 down to 120km depth in order to have less squeezing for elements below moho
       RMOHO_FICTITIOUS_IN_MESHER = RMOHO_FICTITIOUS_IN_MESHER + RMOHO_STRETCH_ADJUSTMENT
       R80_FICTITIOUS_IN_MESHER = R80_FICTITIOUS_IN_MESHER + R80_STRETCH_ADJUSTMENT
+    endif
+
+    ! "special" model adjustments
+    if (REFERENCE_1D_MODEL == REFERENCE_MODEL_SEMUCB) then
+      ! SEMUCB Berkeley model
+      ! Berkeley uses a 1d moho depth of 30 km
+      ! moves fictitious moho closer to this 1d moho depth
+      RMOHO_FICTITIOUS_IN_MESHER = R_PLANET - 29000.000     ! down at  29 km depth
+      R80_FICTITIOUS_IN_MESHER = R_PLANET - 130000.000      ! down at 130 km depth
+
+      ! coarse global mesh modification (to allow for small testing examples)
+      ! to avoid Jacobian errors around lat/lon ~ 80 deg / 100 deg due to stretching
+      if (NCHUNKS == 6 .and. min(NEX_XI,NEX_ETA) <= 48) then
+        RMOHO_FICTITIOUS_IN_MESHER = R_PLANET - 35000.000   ! down at  35 km depth
+        R80_FICTITIOUS_IN_MESHER = R_PLANET - 140000.000    ! down at 100 km depth
+      endif
+
     endif
   endif
 

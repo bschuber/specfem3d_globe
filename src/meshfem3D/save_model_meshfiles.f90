@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -33,10 +33,11 @@
   use constants
   use shared_parameters, only: R_PLANET,RHOAV
 
-  use meshfem3D_par, only: nspec,iregion_code
+  use meshfem_par, only: nspec,iregion_code
 
-  use meshfem3D_models_par, only: &
-    TRANSVERSE_ISOTROPY,ATTENUATION,ATTENUATION_3D,ATTENUATION_1D_WITH_3D_STORAGE, &
+  use meshfem_models_par, only: &
+    TRANSVERSE_ISOTROPY,ATTENUATION, &
+    ATTENUATION_3D,ATTENUATION_3D_BERKELEY,ATTENUATION_1D_WITH_3D_STORAGE, &
     HETEROGEN_3D_MANTLE,ANISOTROPIC_3D_MANTLE
 
   use regions_mesh_par2, only: &
@@ -52,8 +53,8 @@
   real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: temp_store
 
   ! scaling factors to re-dimensionalize units
-  scaleval1 = sngl( sqrt(PI*GRAV*RHOAV)*(R_PLANET/1000.0d0) )
-  scaleval2 = sngl( RHOAV/1000.0d0 )
+  scaleval1 = real(sqrt(PI*GRAV*RHOAV)*(R_PLANET/1000.0d0),kind=CUSTOM_REAL)
+  scaleval2 = real(RHOAV/1000.0d0,kind=CUSTOM_REAL)
 
   ! uses temporary array
   allocate(temp_store(NGLLX,NGLLY,NGLLZ,nspec),stat=ier)
@@ -149,8 +150,8 @@
   ! anisotropic values
   if (ANISOTROPIC_3D_MANTLE .and. iregion_code == IREGION_CRUST_MANTLE) then
     ! the scale of GPa--[g/cm^3][(km/s)^2]
-    scaleval = dsqrt(PI*GRAV*RHOAV)
-    scale_GPa = (RHOAV/1000.d0)*((R_PLANET*scaleval/1000.d0)**2)
+    scaleval = real(sqrt(PI*GRAV*RHOAV),kind=CUSTOM_REAL)
+    scale_GPa = real((RHOAV/1000.d0)*((R_PLANET*scaleval/1000.d0)**2),kind=CUSTOM_REAL)
 
     ! Gc_prime
     open(unit=IOUT,file=prname(1:len_trim(prname))//'Gc_prime.bin', &
@@ -178,7 +179,7 @@
   ! shear attenuation
   if (ATTENUATION) then
     ! saves Qmu_store to full CUSTOM_REAL array
-    if (ATTENUATION_3D .or. ATTENUATION_1D_WITH_3D_STORAGE) then
+    if (ATTENUATION_3D .or. ATTENUATION_3D_BERKELEY .or. ATTENUATION_1D_WITH_3D_STORAGE) then
       ! attenuation arrays are fully 3D
       temp_store(:,:,:,:) = Qmu_store(:,:,:,:)
     else

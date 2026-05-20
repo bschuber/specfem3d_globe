@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -367,13 +367,13 @@
   write(IOUT_VTK,'(a)') 'ASCII'
   write(IOUT_VTK,'(a)') 'DATASET UNSTRUCTURED_GRID'
   write(IOUT_VTK, '(a,i12,a)') 'POINTS ', nglob, ' float'
-  do i = 1,nglob
 
+  do i = 1,nglob
     !x,y,z store have been converted to r theta phi already, need to revert back for xyz output
     rval = rstore_dummy(1,i)
     thetaval = rstore_dummy(2,i)
     phival = rstore_dummy(3,i)
-
+    ! converts (geocentric) position r/theta/phi to Cartesian position x/y/z
     call rthetaphi_2_xyz(xval,yval,zval,rval,thetaval,phival)
 
     write(IOUT_VTK,'(3e18.6)') real(xval,kind=4),real(yval,kind=4),real(zval,kind=4)
@@ -710,7 +710,7 @@
   ! writes out all points for each element, not just global ones
   if (USE_CORNERS) then
     write(IOUT_VTK, '(a,i12,a)') 'POINTS ', nspec*8, ' float'
-    do ispec=1,nspec
+    do ispec = 1,nspec
       i = ibool(1,1,1,ispec)
       write(IOUT_VTK,'(3e18.6)') real(xstore_dummy(i),kind=4),real(ystore_dummy(i),kind=4),real(zstore_dummy(i),kind=4)
 
@@ -737,7 +737,7 @@
     enddo
   else
     write(IOUT_VTK, '(a,i16,a)') 'POINTS ', NGLLX*NGLLY*NGLLZ*nspec, ' float'
-    do ispec=1,nspec
+    do ispec = 1,nspec
       do k = 1,NGLLZ
         do j = 1,NGLLY
           do i = 1,NGLLX
@@ -755,14 +755,14 @@
   ! note: indices for vtk start at 0
   if (USE_CORNERS) then
     write(IOUT_VTK,'(a,i12,i12)') "CELLS ",nspec,nspec*9
-    do ispec=1,nspec
+    do ispec = 1,nspec
       write(IOUT_VTK,'(9i12)') 8, &
             (ispec-1)*8,(ispec-1)*8+1,(ispec-1)*8+2,(ispec-1)*8+3, &
             (ispec-1)*8+4,(ispec-1)*8+5,(ispec-1)*8+6,(ispec-1)*8+7
     enddo
   else
     write(IOUT_VTK,'(a,i16,i16)') "CELLS ",(NGLLX-1)*(NGLLY-1)*(NGLLZ-1)*nspec,(NGLLX-1)*(NGLLY-1)*(NGLLZ-1)*nspec*9
-    do ispec=1,nspec
+    do ispec = 1,nspec
       do k = 1,NGLLZ-1
         do j = 1,NGLLY-1
           do i = 1,NGLLX-1
@@ -881,7 +881,7 @@
   write(IOUT_VTK,'(a)') 'ASCII'
   write(IOUT_VTK,'(a)') 'DATASET UNSTRUCTURED_GRID'
   write(IOUT_VTK, '(a,i12,a)') 'POINTS ', nglob, ' float'
-  do i=1,nglob
+  do i = 1,nglob
     write(IOUT_VTK,'(3e18.6)') real(xstore_dummy(i),kind=4),real(ystore_dummy(i),kind=4),real(zstore_dummy(i),kind=4)
   enddo
   write(IOUT_VTK,*) ''
@@ -942,7 +942,7 @@
   integer :: ispec,i,it,ier
 
   ! local parameters
-  integer :: len_bytes,offset
+  integer(kind=8) :: len_bytes,offset
   character(len=MAX_STRING_LEN) :: var_name
   character(len=16) :: str1,str_endian
   character(len=12) :: str2,str3
@@ -1001,8 +1001,8 @@
   !write(IOUT_VTK) '<DataArray type="Float32" Name="Points" NumberOfComponents="3" format="binary" encoding="raw">' // LF
   !! number of bytes to follow
   !! see format description: https://www.vtk.org/Wiki/VTK_XML_Formats#Uncompressed_Data
-  !len_bytes = 3 * nglob * SIZE_REAL
-  !write(IOUT_VTK) len_bytes
+  !len_bytes = 3 * int(nglob,kind=8) * int(SIZE_REAL,kind=8)
+  !write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   !do i = 1,nglob
   !  write(IOUT_VTK) real(total_dat_xyz(1,i),kind=4),real(total_dat_xyz(2,i),kind=4),real(total_dat_xyz(3,i),kind=4)
   !enddo
@@ -1013,7 +1013,7 @@
                    // str3 // '"/>' // LF
   ! updates offset
   ! array length in bytes
-  len_bytes = 3 * nglob * SIZE_REAL
+  len_bytes = 3 * int(nglob,kind=8) * int(SIZE_REAL,kind=8)
   ! new offset: data array size (len_bytes) + 4 bytes for length specifier at the beginning
   offset = offset + len_bytes + 4
   write(str3,'(i12)') offset
@@ -1024,21 +1024,21 @@
   ! connectivity
   write(IOUT_VTK) '<DataArray type="Int32" Name="connectivity" format="appended" offset="' // str3 // '"/>' // LF
   ! updates offset
-  len_bytes = 8 * nspec * SIZE_INTEGER
+  len_bytes = 8 * int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i12)') offset
 
   ! offsets
   write(IOUT_VTK) '<DataArray type="Int32" Name="offsets" format="appended" offset="' // str3 // '"/>' // LF
   ! updates offset
-  len_bytes = nspec * SIZE_INTEGER
+  len_bytes = int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i12)') offset
 
   ! type: hexahedrons
   write(IOUT_VTK) '<DataArray type="Int32" Name="types" format="appended" offset="' // str3 // '"/>' // LF
   ! updates offset
-  len_bytes = nspec * SIZE_INTEGER
+  len_bytes = int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i12)') offset
   write(IOUT_VTK) '</Cells>' // LF
@@ -1061,16 +1061,16 @@
   write(IOUT_VTK) '<AppendedData encoding="raw">' // LF
   write(IOUT_VTK) '_'
   ! points
-  len_bytes = 3 * nglob * SIZE_REAL
-  write(IOUT_VTK) len_bytes
+  len_bytes = 3 * int(nglob,kind=8) * int(SIZE_REAL,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   do i = 1,nglob
     write(IOUT_VTK) real(xstore_dummy(i),kind=4),real(ystore_dummy(i),kind=4),real(zstore_dummy(i),kind=4)
   enddo
   ! cells
   ! connectivity
   ! number of bytes to follow
-  len_bytes = 8 * nspec * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = 8 * int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! note: indices for VTK start at 0
   do ispec = 1,nspec
     write(IOUT_VTK) ibool(1,1,1,ispec)-1,ibool(NGLLX,1,1,ispec)-1,ibool(NGLLX,NGLLY,1,ispec)-1,ibool(1,NGLLY,1,ispec)-1, &
@@ -1078,21 +1078,21 @@
   enddo
   ! offsets
   ! number of bytes to follow
-  len_bytes = nspec * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! offsets (8 points each)
   write(IOUT_VTK) ((it*8),it = 1,nspec)
   ! types
   ! number of bytes to follow
-  len_bytes = nspec * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! type for hex elements is 12
   write(IOUT_VTK) (12,it = 1,nspec)
 
   ! cell data values
   ! number of bytes to follow
-  len_bytes = nspec * SIZE_REAL
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(nspec,kind=8) * int(SIZE_REAL,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! data values
   do ispec = 1,nspec
     write(IOUT_VTK) real(elem_data(ispec),kind=4)
@@ -1113,7 +1113,7 @@
 
 ! saves vtk file for CUSTOM_REAL values
 
-  use constants, only: CUSTOM_REAL,MAX_STRING_LEN,IOUT_VTK,SIZE_DOUBLE
+  use constants, only: CUSTOM_REAL,MAX_STRING_LEN,IOUT_VTK
 
   implicit none
 
@@ -1164,30 +1164,118 @@
   write(IOUT_VTK,'(6i12)') (12,it = 1,ne)
   write(IOUT_VTK,*) ''
 
+  ! note: paraview float issues
+  !
+  !       instead of 'float' we could also use 'double' to avoid issues:
+  !       for real(kind=4) values, Fortran's intrinsic tiny() and huge() function will give:
+  !         tiny/huge =    1.17549435E-38   3.40282347E+38
+  !       paraview's float value range complains for values <= 1.e-39, thus tiny/huge limits should be ok.
+  !
+  !       however, even when using single precision values the output range can go beyond these limits,
+  !       in particular for small values one can find outputs like '-2.04557346E-39' for single precision numbers.
+  !       paraview's vtk reader will then complain about the next number on the following line.
+  !
+  ! here, we will thus use the tiny/huge limits for both single and double precision data values, since we are using
+  ! this already for double.
+
   ! data values
   write(IOUT_VTK,'(a,i12)') "POINT_DATA ",np
   write(IOUT_VTK,'(a)') "SCALARS "//trim(var_name)//" float"
   write(IOUT_VTK,'(a)') "LOOKUP_TABLE default"
-  if (CUSTOM_REAL == SIZE_DOUBLE) then
-    ! double precision values
-    do i = 1,np
-      ! converts to float
-      val = real(total_dat(i),kind=4)
-      ! stay within boundaries of float values, otherwise paraview will complain
-      if (abs(val) < tiny(val)) val = sign(1.0,val) * tiny(val)
-      if (abs(val) > huge(val)) val = sign(1.0,val) * huge(val)
-      write(IOUT_VTK,*) val
-    enddo
-  else
-    ! single precision
-    do i = 1,np
-      write(IOUT_VTK,*) total_dat(i)
-    enddo
-  endif
+  ! limits values to paraview's float range
+  do i = 1,np
+    ! converts to float
+    val = real(total_dat(i),kind=4)
+    ! stay within boundaries of float values, otherwise paraview will complain
+    if (abs(val) < tiny(val)) val = sign(1.0,val) * tiny(val)
+    if (abs(val) > huge(val)) val = sign(1.0,val) * huge(val)
+    write(IOUT_VTK,*) val
+  enddo
   write(IOUT_VTK,*) ''
   close(IOUT_VTK)
 
   end subroutine write_VTK_movie_data
+
+
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  subroutine write_VTK_2Dmovie_data(ne,np,total_dat_xyz,total_dat_con,total_dat,mesh_file,var_name)
+
+! saves vtk file for CUSTOM_REAL values, for 2D surface plane data
+
+  use constants, only: CUSTOM_REAL,MAX_STRING_LEN,IOUT_VTK
+
+  implicit none
+
+  integer,intent(in) :: ne,np
+
+  ! coordinates
+  real(kind=CUSTOM_REAL), dimension(3,np),intent(in) :: total_dat_xyz
+  ! connections
+  integer, dimension(4,ne),intent(in) :: total_dat_con
+  ! data values array
+  real(kind=CUSTOM_REAL), dimension(np),intent(in) :: total_dat
+  ! file name
+  character(len=MAX_STRING_LEN),intent(in) :: mesh_file,var_name
+
+  ! local parameters
+  integer :: i,it,ier,itype
+  real :: val
+
+  ! opens unstructured grid file
+  open(IOUT_VTK,file=mesh_file(1:len_trim(mesh_file)),status='unknown',iostat=ier)
+  if (ier /= 0 ) then
+    print *, 'Error opening VTK output file: ',trim(mesh_file)
+    stop 'Error opening VTK output file'
+  endif
+  write(IOUT_VTK,'(a)') '# vtk DataFile Version 3.1'
+  write(IOUT_VTK,'(a)') 'material model VTK file'
+  write(IOUT_VTK,'(a)') 'ASCII'
+  write(IOUT_VTK,'(a)') 'DATASET UNSTRUCTURED_GRID'
+
+  ! points
+  write(IOUT_VTK, '(a,i16,a)') 'POINTS ', np, ' float'
+  do i = 1,np
+    write(IOUT_VTK,'(3e18.6)') real(total_dat_xyz(1,i),kind=4),real(total_dat_xyz(2,i),kind=4),real(total_dat_xyz(3,i),kind=4)
+  enddo
+  write(IOUT_VTK,*) ''
+
+  ! cells
+  ! note: indices for VTK start at 0
+  write(IOUT_VTK,'(a,i12,i12)') "CELLS ",ne,ne*(4+1)
+  ! quad4 element using an indexing (left,bottom),(right,bottom),(right,top),(left,top)
+  do i = 1,ne
+    write(IOUT_VTK,'(9i12)') 4,total_dat_con(1,i),total_dat_con(2,i),total_dat_con(3,i),total_dat_con(4,i)
+  enddo
+  write(IOUT_VTK,*) ''
+
+  ! VTK_QUAD == 8 type, NGNOD2D == 4 corners only
+  itype = 8
+  write(IOUT_VTK,'(a,i12)') "CELL_TYPES ",ne
+  write(IOUT_VTK,'(6i12)') (itype,it = 1,ne)
+  write(IOUT_VTK,*) ''
+
+  ! data values
+  write(IOUT_VTK,'(a,i12)') "POINT_DATA ",np
+  write(IOUT_VTK,'(a)') "SCALARS "//trim(var_name)//" float"
+  write(IOUT_VTK,'(a)') "LOOKUP_TABLE default"
+  ! limits values to paraview's float range
+  do i = 1,np
+    ! converts to float
+    val = real(total_dat(i),kind=4)
+    ! stay within boundaries of float values, otherwise paraview will complain
+    if (abs(val) < tiny(val)) val = sign(1.0,val) * tiny(val)
+    if (abs(val) > huge(val)) val = sign(1.0,val) * huge(val)
+    write(IOUT_VTK,*) val
+  enddo
+  write(IOUT_VTK,*) ''
+  close(IOUT_VTK)
+
+  end subroutine write_VTK_2Dmovie_data
+
+
 
 !
 !-------------------------------------------------------------------------------------------------
@@ -1198,7 +1286,7 @@
 ! saves vtk file for CUSTOM_REAL values, writes out each element as unconnected finite elements
 ! (no shared global points). this visualizes sharp jumps/discontinuities from one element to another.
 
-  use constants, only: CUSTOM_REAL,MAX_STRING_LEN,IOUT_VTK,SIZE_DOUBLE
+  use constants, only: CUSTOM_REAL,MAX_STRING_LEN,IOUT_VTK
 
   implicit none
 
@@ -1258,28 +1346,18 @@
   write(IOUT_VTK,'(a,i12)') "POINT_DATA ",ne*8
   write(IOUT_VTK,'(a)') "SCALARS "//trim(var_name)//" float"
   write(IOUT_VTK,'(a)') "LOOKUP_TABLE default"
-  if (CUSTOM_REAL == SIZE_DOUBLE) then
-    ! double precision values
-    do ie = 1,ne
-      do j = 1,8
-        ! converts to float
-        i = total_dat_con(j,ie) + 1 ! needs to add +1 which has been removed before input
-        val = real(total_dat(i),kind=4)
-        ! stay within boundaries of float values, otherwise paraview will complain
-        if (abs(val) < tiny(val)) val = sign(1.0,val) * tiny(val)
-        if (abs(val) > huge(val)) val = sign(1.0,val) * huge(val)
-        write(IOUT_VTK,*) val
-      enddo
+  ! limits values to paraview's float range
+  do ie = 1,ne
+    do j = 1,8
+      ! converts to float
+      i = total_dat_con(j,ie) + 1 ! needs to add +1 which has been removed before input
+      val = real(total_dat(i),kind=4)
+      ! stay within boundaries of float values, otherwise paraview will complain
+      if (abs(val) < tiny(val)) val = sign(1.0,val) * tiny(val)
+      if (abs(val) > huge(val)) val = sign(1.0,val) * huge(val)
+      write(IOUT_VTK,*) val
     enddo
-  else
-    ! single precision
-    do ie = 1,ne
-      do j = 1,8
-        i = total_dat_con(j,ie) + 1 ! needs to add +1 which has been removed before input
-        write(IOUT_VTK,*) total_dat(i)
-      enddo
-    enddo
-  endif
+  enddo
   write(IOUT_VTK,*) ''
   close(IOUT_VTK)
 
@@ -1396,10 +1474,108 @@
 !  close(IOUT_VTK)
 !
 !  end subroutine write_VTK_movie_data_binary
-!
+
 !
 !-------------------------------------------------------------------------------------------------
 !
+
+  subroutine write_VTK_wavefield(nspec,nglob,xstore,ystore,zstore,ibool, &
+                                 field,prname_file)
+
+  use constants, only: CUSTOM_REAL,MAX_STRING_LEN,IOUT_VTK,NDIM,NGLLX,NGLLY,NGLLZ
+
+  implicit none
+
+  integer,intent(in) :: nspec,nglob
+
+  ! global coordinates
+  integer, dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: ibool
+  real(kind=CUSTOM_REAL), dimension(nglob),intent(in) :: xstore,ystore,zstore
+
+  ! GLL data values array
+  real(kind=CUSTOM_REAL), dimension(NDIM,nglob),intent(in) :: field
+
+  ! file name
+  character(len=MAX_STRING_LEN),intent(in) :: prname_file
+
+  ! local parameters
+  integer :: ispec,i,ier
+
+  open(IOUT_VTK,file=trim(prname_file)//'.vtk',status='unknown',iostat=ier)
+  if (ier /= 0 ) then
+    print *, 'Error opening VTK output file: ',trim(prname_file)
+    stop 'Error opening VTK output file'
+  endif
+  write(IOUT_VTK,'(a)') '# vtk DataFile Version 3.1'
+  write(IOUT_VTK,'(a)') 'material model VTK file'
+  write(IOUT_VTK,'(a)') 'ASCII'
+  write(IOUT_VTK,'(a)') 'DATASET UNSTRUCTURED_GRID'
+  write(IOUT_VTK, '(a,i12,a)') 'POINTS ', nglob, ' float'
+  do i = 1,nglob
+    write(IOUT_VTK,'(3e18.6)') real(xstore(i),kind=4),real(ystore(i),kind=4),real(zstore(i),kind=4)
+  enddo
+  write(IOUT_VTK,*) ""
+
+  ! note: indices for vtk start at 0
+  write(IOUT_VTK,'(a,i12,i12)') "CELLS ",nspec,nspec*9
+  do ispec = 1,nspec
+    write(IOUT_VTK,'(9i12)') 8, &
+                             ibool(1,1,1,ispec)-1,ibool(NGLLX,1,1,ispec)-1, &
+                             ibool(NGLLX,NGLLY,1,ispec)-1,ibool(1,NGLLY,1,ispec)-1, &
+                             ibool(1,1,NGLLZ,ispec)-1,ibool(NGLLX,1,NGLLZ,ispec)-1, &
+                             ibool(NGLLX,NGLLY,NGLLZ,ispec)-1,ibool(1,NGLLY,NGLLZ,ispec)-1
+  enddo
+  write(IOUT_VTK,*) ""
+
+  ! type: hexahedrons
+  write(IOUT_VTK,'(a,i12)') "CELL_TYPES ",nspec
+  write(IOUT_VTK,'(6i12)') (12,ispec=1,nspec)
+  write(IOUT_VTK,*) ""
+
+  write(IOUT_VTK,'(a,i12)') "POINT_DATA ",nglob
+
+  ! single wavefield components
+  if (.true.) then
+    write(IOUT_VTK,'(a)') "SCALARS field_x float"
+    write(IOUT_VTK,'(a)') "LOOKUP_TABLE default"
+    do i = 1,nglob
+      write(IOUT_VTK,*) real(field(1,i),kind=4)
+    enddo
+    write(IOUT_VTK,*) ""
+
+    write(IOUT_VTK,'(a)') "SCALARS field_y float"
+    write(IOUT_VTK,'(a)') "LOOKUP_TABLE default"
+    do i = 1,nglob
+      write(IOUT_VTK,*) real(field(2,i),kind=4)
+    enddo
+    write(IOUT_VTK,*) ""
+
+    write(IOUT_VTK,'(a)') "SCALARS field_z float"
+    write(IOUT_VTK,'(a)') "LOOKUP_TABLE default"
+    do i = 1,nglob
+      write(IOUT_VTK,*) real(field(3,i),kind=4)
+    enddo
+    write(IOUT_VTK,*) ""
+  endif
+
+  ! vector wavefield
+  if (.true.) then
+    write(IOUT_VTK,'(a)') "VECTORS field_vector float"
+    do i = 1,nglob
+      write(IOUT_VTK,*) real(field(1,i),kind=4),real(field(2,i),kind=4),real(field(3,i),kind=4)
+    enddo
+    write(IOUT_VTK,*) ""
+  endif
+
+  close(IOUT_VTK)
+
+  end subroutine write_VTK_wavefield
+
+!-------------------------------------------------------------------------------------------------
+!
+! VTU binary formats
+!
+!-------------------------------------------------------------------------------------------------
 
   subroutine write_VTU_movie_data(ne,np,total_dat_xyz,total_dat_con,total_dat,mesh_file,var_name)
 
@@ -1526,7 +1702,7 @@
 
   ! local parameters
   integer :: i,it,ier
-  integer :: len_bytes,offset
+  integer(kind=8) :: len_bytes,offset
   character(len=16) :: str1,str_endian
   character(len=12) :: str2,str3
   character(len=1),parameter :: LF = achar(10) ! line feed character
@@ -1581,8 +1757,8 @@
   !write(IOUT_VTK) '<DataArray type="Float32" Name="Points" NumberOfComponents="3" format="binary" encoding="raw">' // LF
   !! number of bytes to follow
   !! see format description: https://www.vtk.org/Wiki/VTK_XML_Formats#Uncompressed_Data
-  !len_bytes = 3 * np * SIZE_REAL
-  !write(IOUT_VTK) len_bytes
+  !len_bytes = 3 * int(np,kind=8) * int(SIZE_REAL,kind=8)
+  !write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   !do i = 1,np
   !  write(IOUT_VTK) real(total_dat_xyz(1,i),kind=4),real(total_dat_xyz(2,i),kind=4),real(total_dat_xyz(3,i),kind=4)
   !enddo
@@ -1593,7 +1769,7 @@
                    // str3 // '"/>' // LF
   ! updates offset
   ! array length in bytes
-  len_bytes = 3 * np * SIZE_REAL
+  len_bytes = 3 * int(np,kind=8) * int(SIZE_REAL,kind=8)
   ! new offset: data array size (len_bytes) + 4 bytes for length specifier at the beginning
   offset = offset + len_bytes + 4
   write(str3,'(i12)') offset
@@ -1604,21 +1780,21 @@
   ! connectivity
   write(IOUT_VTK) '<DataArray type="Int32" Name="connectivity" format="appended" offset="' // str3 // '"/>' // LF
   ! updates offset
-  len_bytes = 8 * ne * SIZE_INTEGER
+  len_bytes = 8 * int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i12)') offset
 
   ! offsets
   write(IOUT_VTK) '<DataArray type="Int32" Name="offsets" format="appended" offset="' // str3 // '"/>' // LF
   ! updates offset
-  len_bytes = ne * SIZE_INTEGER
+  len_bytes = int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i12)') offset
 
   ! type: hexahedrons
   write(IOUT_VTK) '<DataArray type="Int32" Name="types" format="appended" offset="' // str3 // '"/>' // LF
   ! updates offset
-  len_bytes = ne * SIZE_INTEGER
+  len_bytes = int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i12)') offset
   write(IOUT_VTK) '</Cells>' // LF
@@ -1630,7 +1806,7 @@
   write(IOUT_VTK) '<DataArray type="Float32" Name="' // trim(var_name) // '" format="appended" offset="' &
                   // str3 // '"/>' // LF
   ! updates offset
-  !len_bytes = np * SIZE_REAL
+  !len_bytes = int(np,kind=8) * int(SIZE_REAL,kind=8)
   !offset = offset + len_bytes + 4
   !write(str3,'(i12)') offset
 
@@ -1645,16 +1821,16 @@
   write(IOUT_VTK) '<AppendedData encoding="raw">' // LF
   write(IOUT_VTK) '_'
   ! points
-  len_bytes = 3 * np * SIZE_REAL
-  write(IOUT_VTK) len_bytes
+  len_bytes = 3 * int(np,kind=8) * int(SIZE_REAL,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   do i = 1,np
     write(IOUT_VTK) real(total_dat_xyz(1,i),kind=4),real(total_dat_xyz(2,i),kind=4),real(total_dat_xyz(3,i),kind=4)
   enddo
   ! cells
   ! connectivity
   ! number of bytes to follow
-  len_bytes = 8 * ne * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = 8 * int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! note: indices for VTK start at 0
   do i = 1,ne
     write(IOUT_VTK) total_dat_con(1,i),total_dat_con(2,i),total_dat_con(3,i),total_dat_con(4,i), &
@@ -1662,21 +1838,21 @@
   enddo
   ! offsets
   ! number of bytes to follow
-  len_bytes = ne * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! offsets (8 points each)
   write(IOUT_VTK) ((it*8),it = 1,ne)
   ! types
   ! number of bytes to follow
-  len_bytes = ne * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! type for hex elements is 12
   write(IOUT_VTK) (12,it = 1,ne)
 
   ! point data values
   ! number of bytes to follow
-  len_bytes = np * SIZE_REAL
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(np,kind=8) * int(SIZE_REAL,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! data values
   do i = 1,np
     write(IOUT_VTK) real(total_dat(i),kind=4)
@@ -1687,6 +1863,195 @@
   close(IOUT_VTK)
 
   end subroutine write_VTU_movie_data_binary
+
+
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  subroutine write_VTU_2Dmovie_data_binary(ne,np,total_dat_xyz,total_dat_con,total_dat,mesh_file,var_name)
+
+! saves vtu file in binary format, for CUSTOM_REAL values, for 2D surface plane data
+
+  use constants, only: CUSTOM_REAL,MAX_STRING_LEN,IOUT_VTK,SIZE_REAL,SIZE_INTEGER
+
+  implicit none
+
+  integer,intent(in) :: ne,np
+
+  ! coordinates
+  real(kind=CUSTOM_REAL), dimension(3,np),intent(in) :: total_dat_xyz
+  ! connections
+  integer, dimension(4,ne),intent(in) :: total_dat_con
+  ! data values array
+  real(kind=CUSTOM_REAL), dimension(np),intent(in) :: total_dat
+  ! file name
+  character(len=MAX_STRING_LEN),intent(in) :: mesh_file,var_name
+
+  ! local parameters
+  integer :: i,it,ier,itype
+  integer(kind=8) :: len_bytes,offset
+  character(len=16) :: str1,str_endian
+  character(len=12) :: str2,str3
+  character(len=1),parameter :: LF = achar(10) ! line feed character
+
+  ! endianness - determine endianness at run time:
+  ! https://www.ibm.com/developerworks/aix/library/au-endianc/index.html
+  !
+  ! for the Fortran version:
+  ! given the integer value of 1, big endian uses 00 00 00 01 and little endian uses 01 00 00 00 as bit representation.
+  ! using transfer(1,'a') takes the bit-representation of integer value 1 (multi-byte, usually 32-bit)
+  ! and interprets it as a character type (of 1-byte length).
+  ! thus, looking at the first byte, it is either 0 or 1, respectively.
+  ! finally, ichar(c) takes a character and returns its position number.
+  logical, parameter :: is_big_endian = (ichar(transfer(1,'a')) == 0)
+
+  ! note: VTK by default assumes binary data is big endian for "legacy" VTK format,
+  !       we use here the new .vtu file with XML format. in this case, we can specify the endianness by byte_order=".."
+
+  if (is_big_endian) then
+    str_endian = 'BigEndian'
+  else
+    str_endian = 'LittleEndian'
+  endif
+
+  ! numbers as strings
+  write(str1,'(i16)') np
+  write(str2,'(i12)') ne
+
+  ! data offset for appended datasets
+  offset = 0
+  write(str3,'(i12)') offset
+
+  ! opens unstructured grid file as binary file
+  ! convert='BIG_ENDIAN' not needed, will be specified in XML format
+  open(IOUT_VTK,file=mesh_file(1:len_trim(mesh_file)),access='stream',form='unformatted', &
+         status='unknown',action='write',iostat=ier)
+  if (ier /= 0 ) then
+    print *, 'Error opening VTU output file: ',trim(mesh_file)
+    stop 'Error opening VTU output file'
+  endif
+
+  ! XML file header
+  ! see: https://www.vtk.org/Wiki/VTK_XML_Formats
+  write(IOUT_VTK) '<?xml version="1.0"?>' // LF
+  write(IOUT_VTK) '<VTKFile type="UnstructuredGrid" version="0.1" byte_order="'// trim(str_endian) // '">' // LF
+  write(IOUT_VTK) '<UnstructuredGrid>' // LF
+  write(IOUT_VTK) '<Piece NumberOfPoints="'// str1 // '" NumberOfCells="' // str2 // '">' // LF
+
+  ! points
+  write(IOUT_VTK) '<Points>' // LF
+  ! binary format: not working properly yet - using appended instead
+  !write(IOUT_VTK) '<DataArray type="Float32" Name="Points" NumberOfComponents="3" format="binary" encoding="raw">' // LF
+  !! number of bytes to follow
+  !! see format description: https://www.vtk.org/Wiki/VTK_XML_Formats#Uncompressed_Data
+  !len_bytes = 3 * int(np,kind=8) * int(SIZE_REAL,kind=8)
+  !write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
+  !do i = 1,np
+  !  write(IOUT_VTK) real(total_dat_xyz(1,i),kind=4),real(total_dat_xyz(2,i),kind=4),real(total_dat_xyz(3,i),kind=4)
+  !enddo
+  !write(IOUT_VTK) '</DataArray>' // LF
+  !
+  ! appended format:
+  write(IOUT_VTK) '<DataArray type="Float32" Name="Points" NumberOfComponents="3" format="appended" offset="' &
+                   // str3 // '"/>' // LF
+  ! updates offset
+  ! array length in bytes
+  len_bytes = 3 * int(np,kind=8) * int(SIZE_REAL,kind=8)
+  ! new offset: data array size (len_bytes) + 4 bytes for length specifier at the beginning
+  offset = offset + len_bytes + 4
+  write(str3,'(i12)') offset
+  write(IOUT_VTK) '</Points>'//LF
+
+  ! cells
+  write(IOUT_VTK) '<Cells>' // LF
+  ! connectivity
+  write(IOUT_VTK) '<DataArray type="Int32" Name="connectivity" format="appended" offset="' // str3 // '"/>' // LF
+  ! updates offset
+  len_bytes = 4 * int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  offset = offset + len_bytes + 4
+  write(str3,'(i12)') offset
+
+  ! offsets
+  write(IOUT_VTK) '<DataArray type="Int32" Name="offsets" format="appended" offset="' // str3 // '"/>' // LF
+  ! updates offset
+  len_bytes = int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  offset = offset + len_bytes + 4
+  write(str3,'(i12)') offset
+
+  ! type: quads
+  write(IOUT_VTK) '<DataArray type="Int32" Name="types" format="appended" offset="' // str3 // '"/>' // LF
+  ! updates offset
+  len_bytes = int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  offset = offset + len_bytes + 4
+  write(str3,'(i12)') offset
+  write(IOUT_VTK) '</Cells>' // LF
+
+  ! empty cell data
+  write(IOUT_VTK) '<CellData>' // '</CellData>' // LF
+  ! data values
+  write(IOUT_VTK) '<PointData Scalars="Scalars_">' // LF
+  write(IOUT_VTK) '<DataArray type="Float32" Name="' // trim(var_name) // '" format="appended" offset="' &
+                  // str3 // '"/>' // LF
+  ! updates offset
+  !len_bytes = int(np,kind=8) * int(SIZE_REAL,kind=8)
+  !offset = offset + len_bytes + 4
+  !write(str3,'(i12)') offset
+
+  write(IOUT_VTK) '</PointData>' // LF
+
+  ! finishes XML file
+  write(IOUT_VTK) '</Piece>' // LF
+  write(IOUT_VTK) '</UnstructuredGrid>' // LF
+
+  ! in case of appended data format, with offsets:
+  !write(IOUT_VTK) '<AppendedData encoding="base64">' // LF
+  write(IOUT_VTK) '<AppendedData encoding="raw">' // LF
+  write(IOUT_VTK) '_'
+  ! points
+  len_bytes = 3 * int(np,kind=8) * int(SIZE_REAL,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
+  do i = 1,np
+    write(IOUT_VTK) real(total_dat_xyz(1,i),kind=4),real(total_dat_xyz(2,i),kind=4),real(total_dat_xyz(3,i),kind=4)
+  enddo
+  ! cells
+  ! connectivity
+  ! number of bytes to follow
+  len_bytes = 4 * int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
+  ! note: indices for VTK start at 0
+  do i = 1,ne
+    write(IOUT_VTK) total_dat_con(1,i),total_dat_con(2,i),total_dat_con(3,i),total_dat_con(4,i)
+  enddo
+  ! offsets
+  ! number of bytes to follow
+  len_bytes = int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
+  ! offsets (4 points each)
+  write(IOUT_VTK) ((it*4),it = 1,ne)
+  ! types
+  ! number of bytes to follow
+  len_bytes = int(ne,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
+  ! type for quads elements is
+  ! VTK_QUAD == 8 type, NGNOD2D == 4 corners only
+  itype = 8
+  write(IOUT_VTK) (itype,it = 1,ne)
+
+  ! point data values
+  ! number of bytes to follow
+  len_bytes = int(np,kind=8) * int(SIZE_REAL,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
+  ! data values
+  do i = 1,np
+    write(IOUT_VTK) real(total_dat(i),kind=4)
+  enddo
+
+  write(IOUT_VTK) '</AppendedData>' // LF
+  write(IOUT_VTK) '</VTKFile>' // LF
+  close(IOUT_VTK)
+
+  end subroutine write_VTU_2Dmovie_data_binary
 
 
 !
@@ -1803,7 +2168,7 @@
 
   ! local parameters
   integer :: ispec,i,itype,ier
-  integer :: len_bytes,offset
+  integer(kind=8) :: len_bytes,offset
   character(len=16) :: str1,str_endian,var_name
   character(len=16) :: str2,str3
   character(len=1),parameter :: LF = achar(10) ! line feed character
@@ -1866,7 +2231,7 @@
                    // trim(adjustl(str3)) // '"/>' // LF
   ! updates offset
   ! array length in bytes
-  len_bytes = 3 * nglob * SIZE_REAL
+  len_bytes = 3 * int(nglob,kind=8) * int(SIZE_REAL,kind=8)
   ! new offset: data array size (len_bytes) + 4 bytes for length specifier at the beginning
   offset = offset + len_bytes + 4
   write(str3,'(i16)') offset
@@ -1877,21 +2242,21 @@
   ! connectivity
   write(IOUT_VTK) '<DataArray type="Int32" Name="connectivity" format="appended" offset="' // trim(adjustl(str3)) // '"/>' // LF
   ! updates offset
-  len_bytes = 4 * nspec * SIZE_INTEGER
+  len_bytes = 4 * int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i16)') offset
 
   ! offsets
   write(IOUT_VTK) '<DataArray type="Int32" Name="offsets" format="appended" offset="' // trim(adjustl(str3)) // '"/>' // LF
   ! updates offset
-  len_bytes = nspec * SIZE_INTEGER
+  len_bytes = int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i16)') offset
 
   ! type: hexahedrons
   write(IOUT_VTK) '<DataArray type="Int32" Name="types" format="appended" offset="' // trim(adjustl(str3)) // '"/>' // LF
   ! updates offset
-  len_bytes = nspec * SIZE_INTEGER
+  len_bytes = int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
   offset = offset + len_bytes + 4
   write(str3,'(i16)') offset
   write(IOUT_VTK) '</Cells>' // LF
@@ -1914,35 +2279,35 @@
   write(IOUT_VTK) '<AppendedData encoding="raw">' // LF
   write(IOUT_VTK) '_'
   ! points
-  len_bytes = 3 * nglob * SIZE_REAL
-  write(IOUT_VTK) len_bytes
+  len_bytes = 3 * int(nglob,kind=8) * int(SIZE_REAL,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   do i = 1,nglob
     write(IOUT_VTK) real(xstore_dummy(i),kind=4),real(ystore_dummy(i),kind=4),real(zstore_dummy(i),kind=4)
   enddo
   ! cells
   ! number of bytes to follow
-  len_bytes = 4 * nspec * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = 4 * int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! note: indices for VTK start at 0
   do ispec = 1,nspec
     write(IOUT_VTK) ibool2D(1,ispec)-1,ibool2D(2,ispec)-1,ibool2D(3,ispec)-1,ibool2D(4,ispec)-1
   enddo
   ! offsets
   ! number of bytes to follow
-  len_bytes = nspec * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! offsets (4 points each)
   write(IOUT_VTK) (i*4,i = 1,nspec)
   ! types
   ! number of bytes to follow
-  len_bytes = nspec * SIZE_INTEGER
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(nspec,kind=8) * int(SIZE_INTEGER,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! type for quads
   write(IOUT_VTK) (itype,i = 1,nspec)
   ! point data values
   ! number of bytes to follow
-  len_bytes = nglob * SIZE_REAL
-  write(IOUT_VTK) len_bytes
+  len_bytes = int(nglob,kind=8) * int(SIZE_REAL,kind=8)
+  write(IOUT_VTK) int(len_bytes,kind=4) ! 4-byte value
   ! data values
   do i = 1,nglob
     write(IOUT_VTK) real(dat_value(i),kind=4)

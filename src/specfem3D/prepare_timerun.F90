@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -63,6 +63,9 @@
   ! precomputes gravity factors
   call prepare_gravity()
 
+  ! full gravity preparation
+  call SIEM_prepare_solver()
+
   ! precomputes attenuation factors
   call prepare_attenuation()
 
@@ -93,6 +96,9 @@
 
   ! optimizes array memory layout for better performance
   call prepare_optimized_arrays()
+
+  ! free up memory
+  call prepare_deallocate_unused_arrays()
 
   ! synchronize all the processes
   call synchronize_all()
@@ -330,6 +336,7 @@
      endif
   endif
   rmassz_inner_core = 1._CUSTOM_REAL / rmassz_inner_core
+
   ! outer core
   rmass_outer_core = 1._CUSTOM_REAL / rmass_outer_core
 
@@ -400,44 +407,48 @@
   endif
 
   ! outer core
-  call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_OUTER_CORE, &
-                           rmass_outer_core, &
-                           num_interfaces_outer_core,max_nibool_interfaces_oc, &
-                           nibool_interfaces_outer_core,ibool_interfaces_outer_core, &
-                           my_neighbors_outer_core)
+  if (num_interfaces_outer_core > 0) then
+    call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_OUTER_CORE, &
+                             rmass_outer_core, &
+                             num_interfaces_outer_core,max_nibool_interfaces_oc, &
+                             nibool_interfaces_outer_core,ibool_interfaces_outer_core, &
+                             my_neighbors_outer_core)
+  endif
 
   ! inner core
-  call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_INNER_CORE, &
-                           rmassz_inner_core, &
-                           num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                           nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
-                           my_neighbors_inner_core)
-
-  if (ROTATION_VAL .and. EXACT_MASS_MATRIX_FOR_ROTATION_VAL) then
-    call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
-                             rmassx_inner_core, &
+  if (num_interfaces_inner_core > 0) then
+    call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_INNER_CORE, &
+                             rmassz_inner_core, &
                              num_interfaces_inner_core,max_nibool_interfaces_ic, &
                              nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                              my_neighbors_inner_core)
 
-    call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
-                             rmassy_inner_core, &
-                             num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                             nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
-                             my_neighbors_inner_core)
-
-    if (SIMULATION_TYPE == 3) then
+    if (ROTATION_VAL .and. EXACT_MASS_MATRIX_FOR_ROTATION_VAL) then
       call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
-                               b_rmassx_inner_core, &
+                               rmassx_inner_core, &
                                num_interfaces_inner_core,max_nibool_interfaces_ic, &
                                nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                                my_neighbors_inner_core)
 
       call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
-                               b_rmassy_inner_core, &
+                               rmassy_inner_core, &
                                num_interfaces_inner_core,max_nibool_interfaces_ic, &
                                nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
                                my_neighbors_inner_core)
+
+      if (SIMULATION_TYPE == 3) then
+        call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
+                                 b_rmassx_inner_core, &
+                                 num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                                 nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
+                                 my_neighbors_inner_core)
+
+        call assemble_MPI_scalar(NPROCTOT_VAL,NGLOB_XY_IC, &
+                                 b_rmassy_inner_core, &
+                                 num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                                 nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
+                                 my_neighbors_inner_core)
+      endif
     endif
   endif
 
@@ -496,7 +507,9 @@
 !$OMP DO
 #endif
   do i = 1,NGLOB_CRUST_MANTLE
+    ! converts x/y/z to geocentric r/theta/phi
     call xyz_2_rthetaphi(xstore_crust_mantle(i),ystore_crust_mantle(i),zstore_crust_mantle(i),rval,thetaval,phival)
+
     rstore_crust_mantle(1,i) = rval
     rstore_crust_mantle(2,i) = thetaval
     rstore_crust_mantle(3,i) = phival
@@ -518,7 +531,9 @@
 !$OMP DO
 #endif
   do i = 1,NGLOB_OUTER_CORE
+    ! converts x/y/z to geocentric r/theta/phi
     call xyz_2_rthetaphi(xstore_outer_core(i),ystore_outer_core(i),zstore_outer_core(i),rval,thetaval,phival)
+
     rstore_outer_core(1,i) = rval
     rstore_outer_core(2,i) = thetaval
     rstore_outer_core(3,i) = phival
@@ -540,7 +555,9 @@
 !$OMP DO
 #endif
   do i = 1,NGLOB_INNER_CORE
+    ! converts x/y/z to geocentric r/theta/phi
     call xyz_2_rthetaphi(xstore_inner_core(i),ystore_inner_core(i),zstore_inner_core(i),rval,thetaval,phival)
+
     rstore_inner_core(1,i) = rval
     rstore_inner_core(2,i) = thetaval
     rstore_inner_core(3,i) = phival
@@ -549,11 +566,6 @@
 !$OMP ENDDO
 !$OMP END PARALLEL
 #endif
-
-  ! old x/y/z array not needed anymore
-  deallocate(xstore_crust_mantle,ystore_crust_mantle,zstore_crust_mantle)
-  deallocate(xstore_outer_core,ystore_outer_core,zstore_outer_core)
-  deallocate(xstore_inner_core,ystore_inner_core,zstore_inner_core)
 
   end subroutine prepare_timerun_convert_coord
 
@@ -575,18 +587,18 @@
 
   ! define constants for the time integration
   ! scaling to make displacement in meters and velocity in meters per second
-  scale_t = ONE/dsqrt(PI*GRAV*RHOAV)
-  scale_t_inv = dsqrt(PI*GRAV*RHOAV)
+  scale_t = ONE/dsqrt(PI*GRAV*RHOAV)        ! [s]
+  scale_t_inv = dsqrt(PI*GRAV*RHOAV)        ! [1/s]
 
-  scale_displ = R_PLANET
-  scale_displ_inv = ONE / scale_displ
+  scale_displ = R_PLANET                    ! [m]
+  scale_displ_inv = ONE / scale_displ       ! [1/m]
 
-  scale_veloc = scale_displ * scale_t_inv
+  scale_veloc = scale_displ * scale_t_inv   ! [m/s]
 
   ! distinguish between single and double precision for reals
   deltat = real(DT*scale_t_inv, kind=CUSTOM_REAL)
-  deltatover2 = 0.5d0*deltat
-  deltatsqover2 = 0.5d0*deltat*deltat
+  deltatover2 = real(0.5d0*deltat, kind=CUSTOM_REAL)
+  deltatsqover2 = real(0.5d0*deltat*deltat, kind=CUSTOM_REAL)
 
   if (SIMULATION_TYPE == 3) then
     if (UNDO_ATTENUATION) then
@@ -597,8 +609,8 @@
     else
       ! reconstructed wavefield moves backward in time from last snapshot
       b_deltat = - real(DT*scale_t_inv, kind=CUSTOM_REAL)
-      b_deltatover2 = 0.5d0*b_deltat
-      b_deltatsqover2 = 0.5d0*b_deltat*b_deltat
+      b_deltatover2 = real(0.5d0*b_deltat, kind=CUSTOM_REAL)
+      b_deltatsqover2 = real(0.5d0*b_deltat*b_deltat, kind=CUSTOM_REAL)
     endif
   else
     ! will not be used, but initialized
@@ -689,3 +701,163 @@
 
   end subroutine prepare_timerun_restarting
 
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  subroutine prepare_simultaneous_event_execution_shift_undoatt()
+
+! for simultaneous events, the snapshot file I/O can lead to high peak bandwidth if done for all events at the same time.
+! here, we shift the execution of events by a small, estimated time shift.
+
+  use specfem_par
+  use specfem_par_crustmantle
+  use specfem_par_innercore
+  use specfem_par_outercore
+
+  implicit none
+
+  integer :: millisec_shift
+  integer(kind=8) :: local_dim
+  double precision :: snapshot_size_in_GB,estimated_io_time_in_millisec
+  ! current time
+  integer,dimension(8) :: tval
+
+  ! overrides filesystem bandwidth (GB/s) for I/O
+  !FILESYSTEM_IO_BANDWIDTH = 0.1d0  ! 0.1 GB/s
+  ! (Frontera scratch file system: https://frontera-portal.tacc.utexas.edu/user-guide/files/)
+  !FILESYSTEM_IO_BANDWIDTH = 60.d0  ! 60 GB/s
+
+  ! only for multiple simultaneous events
+  if (NUMBER_OF_SIMULTANEOUS_RUNS < 2) return
+  ! only in case snapshot files are used
+  if (.not. ((SIMULATION_TYPE == 1 .and. SAVE_FORWARD) .or. (SIMULATION_TYPE == 3)) ) return
+
+  ! shifts execution of (MPI) event subgroups
+  if (SHIFT_SIMULTANEOUS_RUNS .and. FILESYSTEM_IO_BANDWIDTH > 0.d0) then
+    ! estimate array sizes to store for wavefield snapshots (in GB)
+    snapshot_size_in_GB = 0.d0
+
+    ! wavefield arrays
+    ! displ/veloc/accel crust-mantle
+    local_dim = NDIM * NGLOB_CRUST_MANTLE
+    snapshot_size_in_GB = snapshot_size_in_GB + 3.d0 * local_dim * dble(CUSTOM_REAL)
+
+    ! displ/veloc/accel inner core
+    local_dim = NDIM * NGLOB_INNER_CORE
+    snapshot_size_in_GB = snapshot_size_in_GB + 3.d0 * local_dim * dble(CUSTOM_REAL)
+
+    ! displ/veloc/accel outer core
+    local_dim = NGLOB_OUTER_CORE
+    snapshot_size_in_GB = snapshot_size_in_GB + 3.d0 * local_dim * dble(CUSTOM_REAL)
+
+    ! rotation
+    if (ROTATION_VAL) then
+      ! A_array_rotation,..
+      local_dim = NGLLX * NGLLY * NGLLZ * NSPEC_OUTER_CORE_ROTATION
+      snapshot_size_in_GB = snapshot_size_in_GB + 2.d0 * local_dim * dble(CUSTOM_REAL)
+    endif
+
+    if (ATTENUATION_VAL) then
+      ! memory variables crust-mantle R_xx_crust_mantle,..
+      local_dim = N_SLS * NGLLX * NGLLY * NGLLZ * NSPEC_CRUST_MANTLE_ATTENUATION
+      snapshot_size_in_GB = snapshot_size_in_GB + 5.d0 * local_dim * dble(CUSTOM_REAL)
+
+      ! memory variables crust-mantle R_xx_inner_core,..
+      local_dim = N_SLS * NGLLX * NGLLY * NGLLZ * NSPEC_INNER_CORE_ATTENUATION
+      snapshot_size_in_GB = snapshot_size_in_GB + 5.d0 * local_dim * dble(CUSTOM_REAL)
+    endif
+
+    ! converts size to GB
+    snapshot_size_in_GB = snapshot_size_in_GB / 1024.d0 / 1024.d0 / 1024.d0
+
+    ! file compression
+    if (ADIOS_FOR_UNDO_ATTENUATION .and. ADIOS_COMPRESSION_ALGORITHM /= 0) then
+      ! assumes a compression factor of 3x
+      snapshot_size_in_GB = snapshot_size_in_GB / 3.d0
+    endif
+
+    ! total snapshot size for all processes in this event group
+    snapshot_size_in_GB = snapshot_size_in_GB * NPROCTOT_VAL
+
+    ! estimates file i/o speed (adding 10 percent for overheads)
+    estimated_io_time_in_millisec = snapshot_size_in_GB / FILESYSTEM_IO_BANDWIDTH * 1000.d0 * (1.d0 + 0.01d0)
+
+    ! determines time shift (in millisec) depending on group number
+    if (estimated_io_time_in_millisec > 5000) then
+      ! limits shifts to 5s
+      millisec_shift = int(5000.d0 * mygroup)
+    else
+      millisec_shift = int(estimated_io_time_in_millisec * mygroup)
+    endif
+
+    ! user output
+    if (myrank == 0) then
+      write(IMAIN,*) "simultaneous events execution shift: "
+      if (ADIOS_FOR_UNDO_ATTENUATION .and. ADIOS_COMPRESSION_ALGORITHM /= 0) then
+        write(IMAIN,*) "  estimated snapshot size for event group (ADIOS compressed) = ",sngl(snapshot_size_in_GB * 1024.d0),"MB"
+        write(IMAIN,*) "                                                             = ",sngl(snapshot_size_in_GB),"GB"
+      else
+        write(IMAIN,*) "  estimated snapshot size for event group        = ",sngl(snapshot_size_in_GB * 1024.d0),"MB"
+        write(IMAIN,*) "                                                 = ",sngl(snapshot_size_in_GB),"GB"
+      endif
+      write(IMAIN,*)
+      write(IMAIN,*) "  selected filesystem I/O bandwidth              = ",sngl(FILESYSTEM_IO_BANDWIDTH),"GB/s"
+      write(IMAIN,*) "  estimated I/O time in millisec                 = ",sngl(estimated_io_time_in_millisec),"ms"
+      write(IMAIN,*)
+      write(IMAIN,*) "  (MPI) event group number                       = ",mygroup
+      write(IMAIN,*) "  execution shift in millisec for this event     = ",millisec_shift,"ms"
+      write(IMAIN,*)
+      call flush_IMAIN()
+    endif
+
+    ! let this group sleep
+    call sleep_for_msec(millisec_shift)
+  endif
+
+  ! synchronize processes (for this MPI group)
+  call synchronize_all()
+
+  ! user output
+  if (myrank == 0) then
+    ! outputs current time on system
+    call date_and_time(VALUES=tval)
+
+    ! user output
+    write(IMAIN,'(a,i2.2,a,i2.2,a,i2.2,a,i3.3,a)') &
+      "   Event starts at current clock time: ",tval(5),"h ",tval(6),"min ",tval(7),"sec ", tval(8),"msec"
+    write(IMAIN,*)
+    call flush_IMAIN()
+
+    ! debug
+    !print *,'debug: event group',mygroup,' shifted by ',millisec_shift, &
+    !        'starts at:',tval(5),"h ",tval(6),"min ",tval(7),"sec ", tval(8),"msec"
+  endif
+
+  end subroutine prepare_simultaneous_event_execution_shift_undoatt
+
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  subroutine prepare_deallocate_unused_arrays()
+
+  ! free up memory by deallocating arrays that are no more needed
+
+  use specfem_par, only: FULL_GRAVITY
+
+  use specfem_par_crustmantle
+  use specfem_par_outercore
+  use specfem_par_innercore
+
+  implicit none
+
+  ! full gravity still needs xstore,.. arrays
+  if (FULL_GRAVITY) return
+
+  ! old x/y/z array not needed anymore
+  deallocate(xstore_crust_mantle,ystore_crust_mantle,zstore_crust_mantle)
+  deallocate(xstore_outer_core,ystore_outer_core,zstore_outer_core)
+  deallocate(xstore_inner_core,ystore_inner_core,zstore_inner_core)
+
+  end subroutine prepare_deallocate_unused_arrays

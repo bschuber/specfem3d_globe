@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -83,17 +83,20 @@
     write(IMAIN,*) '**** Specfem3D MPI Solver ****'
     write(IMAIN,*) '******************************'
     write(IMAIN,*)
-    write(IMAIN,*) 'Version: ', git_version
+    write(IMAIN,*) 'Version: ', git_package_version
     write(IMAIN,*)
     call flush_IMAIN()
   endif
 
-!! DK DK for gravity integrals
+  ! for gravity integrals
   if (GRAVITY_INTEGRALS) call exit_MPI(myrank,'no need to run the solver to compute gravity integrals, only the mesher')
 
   if (myrank == 0) then
     ! read the parameter file and compute additional parameters
     call read_compute_parameters()
+
+    ! count the total number of sources in the CMTSOLUTION file
+    call count_number_of_sources()
   endif
 
   ! broadcast parameters read from main to all processes
@@ -104,6 +107,13 @@
     if (myrank == 0) print *,'Error wrong number of MPI processes ',sizeprocs,' should be ',NPROCTOT,', please check...'
     call exit_MPI(myrank,'wrong number of MPI processes in the initialization of SPECFEM')
   endif
+
+  ! read the mesh parameters for all array setup
+  if (myrank == 0) then
+    call read_mesh_parameters()
+  endif
+  ! broadcast parameters to all processes
+  call bcast_mesh_parameters()
 
   ! synchronizes processes
   call synchronize_all()
@@ -158,6 +168,12 @@
       tiny(1._CUSTOM_REAL),huge(1._CUSTOM_REAL)
     write(IMAIN,*)
 
+    ! backward compatibility
+    if (USE_OLD_VERSION_FORMAT) then
+      write(IMAIN,*) 'using old version backward compatibility (versions 7.0 to 8.0)'
+      write(IMAIN,*)
+    endif
+
     ! model user parameters
     write(IMAIN,*) 'model: ',trim(MODEL)
     if (OCEANS) then
@@ -176,7 +192,15 @@
       write(IMAIN,*) '  no surface topography'
     endif
     if (GRAVITY) then
-      write(IMAIN,*) '  incorporating self-gravitation (Cowling approximation)'
+      if (FULL_GRAVITY) then
+        if (ADD_TRINF) then
+          write(IMAIN,*) '  incorporating full self-gravitation (with transition layer)'
+        else
+          write(IMAIN,*) '  incorporating full self-gravitation (without transition layer)'
+        endif
+      else
+        write(IMAIN,*) '  incorporating self-gravitation (Cowling approximation)'
+      endif
     else
       write(IMAIN,*) '  no self-gravitation'
     endif
@@ -187,7 +211,11 @@
     endif
     if (ATTENUATION) then
       write(IMAIN,*) '  incorporating attenuation using ',N_SLS,' standard linear solids'
-      if (ATTENUATION_3D) write(IMAIN,*)'  using 3D attenuation model'
+      if (ATTENUATION_3D) then
+        write(IMAIN,*) '  using 3D attenuation model'
+      else if (ATTENUATION_3D_BERKELEY) then
+        write(IMAIN,*) '  using 3D Berkeley attenuation model'
+      endif
     else
       write(IMAIN,*) '  no attenuation'
     endif
@@ -229,9 +257,16 @@
     else
       write(IMAIN,*) '  no general mantle anisotropy'
     endif
-
     write(IMAIN,*)
+    if (ASSUME_PERFECT_SPHERE) then
+      write(IMAIN,*) '  assuming perfect sphere'
+    endif
     write(IMAIN,*)
+    if (REGIONAL_MESH_CUTOFF) then
+      write(IMAIN,*) 'Regional mesh cutoff:'
+      write(IMAIN,*) '  cut-off depth          = ',REGIONAL_MESH_CUTOFF_DEPTH,'(km)'
+      write(IMAIN,*)
+    endif
     call flush_IMAIN()
   endif
 
@@ -242,6 +277,17 @@
     COMPUTE_AND_STORE_STRAIN = .true.
   else
     COMPUTE_AND_STORE_STRAIN = .false.
+  endif
+
+  ! no full gravity
+  if (.not. FULL_GRAVITY) then
+    ! zero-out region sizes
+    ! transition-to-infinite
+    NSPEC_TRINFINITE = 0
+    NGLOB_TRINFINITE = 0
+    ! infinite
+    NSPEC_INFINITE = 0
+    NGLOB_INFINITE = 0
   endif
 
   ! checks flags
@@ -274,8 +320,10 @@
     do while(ier == 0)
       read(IIN,"(a)",iostat=ier) dummystring
       if (ier == 0) then
-        ! excludes empty lines
-        if (len_trim(dummystring) > 0 ) nrec = nrec + 1
+        ! excludes empty lines and skips comment lines
+        if (len_trim(dummystring) > 0 .and. dummystring(1:1) /= '#') then
+          nrec = nrec + 1
+        endif
       endif
     enddo
     close(IIN)
@@ -338,10 +386,12 @@
       write(*,*) 'NSPEC_INNER_CORE:', NSPEC_REGIONS(IREGION_INNER_CORE), NSPEC_INNER_CORE
       call exit_MPI(myrank,'Error in compiled parameters, please recompile solver 3')
   endif
-  if (ATTENUATION_3D .neqv. ATTENUATION_3D_VAL) then
-      if (myrank == 0) write(IMAIN,*) 'ATTENUATION_3D:',ATTENUATION_3D,ATTENUATION_3D_VAL
-      write(*,*) 'ATTENUATION_3D:', ATTENUATION_3D, ATTENUATION_3D_VAL
-      call exit_MPI(myrank,'Error in compiled parameters ATTENUATION_3D, please recompile solver')
+  if (ATTENUATION_3D .or. ATTENUATION_3D_BERKELEY) then
+      if (ATTENUATION_3D .neqv. ATTENUATION_3D_VAL .and. ATTENUATION_3D_BERKELEY .neqv. ATTENUATION_3D_VAL) then
+      if (myrank == 0) write(IMAIN,*) 'ATTENUATION_3D:',ATTENUATION_3D,ATTENUATION_3D_BERKELEY
+        write(*,*) 'ATTENUATION_3D:',ATTENUATION_3D,ATTENUATION_3D_BERKELEY,'ATTENUATION_3D_VAL:',ATTENUATION_3D_VAL
+        call exit_MPI(myrank,'Error in compiled parameters ATTENUATION_3D, please recompile solver')
+      endif
   endif
   if (NCHUNKS /= NCHUNKS_VAL) then
       if (myrank == 0) write(IMAIN,*) 'NCHUNKS:',NCHUNKS,NCHUNKS_VAL
@@ -352,6 +402,11 @@
       if (myrank == 0) write(IMAIN,*) 'GRAVITY:',GRAVITY,GRAVITY_VAL
       write(*,*) 'GRAVITY:', GRAVITY, GRAVITY_VAL
       call exit_MPI(myrank,'Error in compiled parameters GRAVITY, please recompile solver')
+  endif
+  if (FULL_GRAVITY .neqv. FULL_GRAVITY_VAL) then
+      if (myrank == 0) write(IMAIN,*) 'FULL_GRAVITY:',FULL_GRAVITY,FULL_GRAVITY_VAL
+      write(*,*) 'FULL_GRAVITY:', FULL_GRAVITY, FULL_GRAVITY_VAL
+      call exit_MPI(myrank,'Error in compiled parameters FULL_GRAVITY, please recompile solver')
   endif
   if (ROTATION .neqv. ROTATION_VAL) then
       if (myrank == 0) write(IMAIN,*) 'ROTATION:',ROTATION,ROTATION_VAL
@@ -528,6 +583,8 @@
       call exit_mpi(myrank,'SAVE_AZIMUTHAL_ANISO_KL_ONLY needs anisotropic kernel flag ANISOTROPIC_KL set to .true.')
     if (SAVE_REGULAR_KL .and. SAVE_AZIMUTHAL_ANISO_KL_ONLY) &
       call exit_mpi(myrank,'SAVE_AZIMUTHAL_ANISO_KL_ONLY not implemented yet for SAVE_REGULAR_KL kernels')
+    if (SAVE_REGULAR_KL .and. (HDF5_ENABLED .or. ADIOS_FOR_KERNELS)) &
+      call exit_mpi(myrank,'SAVE_REGULAR_KL not implemented yet for HDF5 or ADIOS output')
   endif
 
   ! check for GPU runs
@@ -554,6 +611,19 @@
   if (SAVE_SEISMOGRAMS_STRAIN .and. WRITE_SEISMOGRAMS_BY_MAIN) &
     call exit_MPI(myrank,'For SAVE_SEISMOGRAMS_STRAIN, please set WRITE_SEISMOGRAMS_BY_MAIN to .false.')
 
+  ! full gravity support
+  if (FULL_GRAVITY) then
+    ! checks adjoint arrays
+    if ((SIMULATION_TYPE == 1 .and. SAVE_FORWARD) .or. SIMULATION_TYPE == 3) then
+      ! checks adjoint array dimensions
+      if (NSPEC_TRINFINITE_ADJOINT /= NSPEC_TRINFINITE &
+        .or. NSPEC_INFINITE_ADJOINT /= NSPEC_INFINITE &
+        .or. NGLOB_TRINFINITE_ADJOINT /= NGLOB_TRINFINITE &
+        .or. NGLOB_INFINITE_ADJOINT /= NGLOB_INFINITE) &
+        call exit_MPI(myrank, 'improper dimensions of adjoint arrays for infinite regions, please recompile solver')
+    endif
+  endif
+
   end subroutine initialize_simulation_check
 
 !
@@ -563,12 +633,15 @@
   subroutine initialize_GPU()
 
 ! initialization for GPU cards
+
   use iso_c_binding
   use specfem_par
+
   implicit none
   ! local parameters
   integer :: ngpu_devices,ngpu_devices_min,ngpu_devices_max
   integer :: iproc
+  logical :: USE_CUDA_AWARE_MPI_all
 
   !----------------------------------------------------------------
   ! user test parameters
@@ -589,10 +662,30 @@
 
   !----------------------------------------------------------------
 
-  if (GPU_MODE .and. USE_HYBRID_CPU_GPU) then
+  ! checks if GPU simulation turned on
+  if (.not. GPU_MODE) return
+
+  ! GPU_MODE now defined in Par_file
+  if (myrank == 0) then
+    write(IMAIN,*)
+    write(IMAIN,*) "GPU_MODE Active."
+    call flush_IMAIN()
+  endif
+
+  ! check for GPU runs
+  if (NGLLX /= 5 .or. NGLLY /= 5 .or. NGLLZ /= 5 ) &
+    stop 'GPU mode can only be used if NGLLX == NGLLY == NGLLZ == 5'
+  if (CUSTOM_REAL /= SIZE_REAL) &
+    stop 'GPU mode runs only with CUSTOM_REAL == SIZE_REAL'
+  if (ATTENUATION_VAL) then
+    if (N_SLS /= 3 ) &
+      stop 'GPU mode does not support N_SLS /= 3 yet'
+  endif
+
+  if (USE_HYBRID_CPU_GPU) then
     ! distributes processes on GPU and CPU
     if (mod(myrank,TOTAL_PROCESSES_PER_NODE) < PROCESSES_PER_CPU) then
-      ! turns of GPU mode for this process
+      ! turns off GPU mode for this process
       GPU_MODE = .false.
     else
       !leaves GPU_MODE == .true.
@@ -614,30 +707,51 @@
   ! initializes number of local gpu devices
   ngpu_devices = 0
 
+  ! all processes will try to switch to CUDA-aware setup
+  call any_all_l(USE_CUDA_AWARE_MPI,USE_CUDA_AWARE_MPI_all)
+  USE_CUDA_AWARE_MPI = USE_CUDA_AWARE_MPI_all
+
+#ifdef WITH_CUDA_AWARE_MPI
+  if (USE_CUDA_AWARE_MPI) then
+    ! double check if loaded MPI system has CUDA support
+    ! query MPI for cuda support
+    call query_cuda_aware_mpi(myrank,USE_CUDA_AWARE_MPI)
+
+    ! all processes need support
+    call any_all_l(USE_CUDA_AWARE_MPI,USE_CUDA_AWARE_MPI_all)
+    USE_CUDA_AWARE_MPI = USE_CUDA_AWARE_MPI_all
+
+    if (myrank == 0) then
+      write(IMAIN,*) "check CUDA-aware MPI returned : ",USE_CUDA_AWARE_MPI
+      call flush_IMAIN()
+    endif
+  endif
+#endif
+
   ! GPU_MODE now defined in Par_file
   if (GPU_MODE) then
     ! user output
     if (myrank == 0) then
-      write(IMAIN,*)
-      write(IMAIN,*) "GPU_MODE Active."
       write(IMAIN,*) "  runtime : ",GPU_RUNTIME
       write(IMAIN,*) "  platform: ",trim(GPU_PLATFORM)
       write(IMAIN,*) "  device  : ",trim(GPU_DEVICE)
       call flush_IMAIN()
     endif
 
-    ! check for GPU runs
-    if (NGLLX /= 5 .or. NGLLY /= 5 .or. NGLLZ /= 5 ) &
-      stop 'GPU mode can only be used if NGLLX == NGLLY == NGLLZ == 5'
-    if (CUSTOM_REAL /= SIZE_REAL) &
-      stop 'GPU mode runs only with CUSTOM_REAL == SIZE_REAL'
-    if (ATTENUATION_VAL) then
-      if (N_SLS /= 3 ) &
-        stop 'GPU mode does not support N_SLS /= 3 yet'
-    endif
-
     ! initializes GPU and outputs info to files for all processes
-    call initialize_gpu_device(GPU_RUNTIME,trim(GPU_PLATFORM)//C_NULL_CHAR,trim(GPU_DEVICE)//C_NULL_CHAR,myrank,ngpu_devices)
+    if (USE_CUDA_AWARE_MPI) then
+      ! devices have already been set before MPI_init()
+      if (myrank == 0) then
+        write(IMAIN,*) "  using CUDA-aware MPI"
+        call flush_IMAIN()
+      endif
+      ! just to get number of devices and device info output
+      GPU_PLATFORM = "cuda_aware_devices"
+      call initialize_gpu_device(GPU_RUNTIME,trim(GPU_PLATFORM)//C_NULL_CHAR,trim(GPU_DEVICE)//C_NULL_CHAR,myrank,ngpu_devices)
+    else
+      ! sets GPU devices
+      call initialize_gpu_device(GPU_RUNTIME,trim(GPU_PLATFORM)//C_NULL_CHAR,trim(GPU_DEVICE)//C_NULL_CHAR,myrank,ngpu_devices)
+    endif
   endif
 
   ! collects min/max of local devices found for statistics
@@ -655,3 +769,54 @@
   endif
 
   end subroutine initialize_GPU
+
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  subroutine initialize_cuda_aware_mpi()
+
+  use shared_parameters, only: GPU_MODE
+  use specfem_par, only: USE_CUDA_AWARE_MPI
+
+  implicit none
+
+#ifdef WITH_CUDA_AWARE_MPI
+  ! local parameters
+  integer :: ier
+  logical :: has_cuda_aware_mpi
+
+  ! initializes flags
+  USE_CUDA_AWARE_MPI = .false.
+
+  ! we check first if GPU_MODE is set in Par_file
+  ! opens the parameter file: DATA/Par_file
+  call open_parameter_file(ier)
+  if (ier /= 0) stop 'an error occurred while opening the parameter file'
+
+  call read_value_logical(GPU_MODE, 'GPU_MODE', ier)
+  if (ier /= 0) stop 'an error occurred while reading the parameter file: GPU_MODE'
+
+  ! closes parameter file
+  call close_parameter_file()
+
+  ! default
+  has_cuda_aware_mpi = .false.
+
+  if (GPU_MODE) then
+    ! CUDA-aware MPI check
+    call check_cuda_aware_mpi(has_cuda_aware_mpi)
+
+    ! check if CUDA-aware MPI is supported (and GPU devices set)
+    if (has_cuda_aware_mpi) then
+      USE_CUDA_AWARE_MPI = .true.
+    endif
+  endif
+#else
+  ! to avoid compiler warnings
+  ! initializes flags
+  GPU_MODE = .false.
+  USE_CUDA_AWARE_MPI = .false.
+#endif
+
+  end subroutine initialize_cuda_aware_mpi
