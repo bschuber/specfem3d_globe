@@ -163,6 +163,8 @@
 
   use constants_solver, only: MAX_STRING_LEN,CUSTOM_REAL,NDIM,IMAIN,IOUT,itag
 
+  use constants, only: NCMP ! BS BS ROT
+
   use specfem_par, only: &
           NPROCTOT_VAL,myrank,nrec,nrec_local, &
           number_receiver_global,seismograms, &
@@ -187,7 +189,7 @@
   character(len=MAX_STRING_LEN) :: sisname
 
   ! allocates single station seismogram
-  allocate(one_seismogram(NDIM,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier)
+  allocate(one_seismogram(NCMP,NTSTEP_BETWEEN_OUTPUT_SEISMOS),stat=ier) ! BS BS ROT
   if (ier /= 0) call exit_mpi(myrank,'Error while allocating one temporary seismogram')
 
   ! write out seismograms: all processes write their local seismograms themselves
