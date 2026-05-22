@@ -1,6 +1,23 @@
 
 How to update SEM3D in the SEMCM git repository from SPECFEM3D_GLOBE:
 
+New version for SYMLab:
+
+  - go to SPECFEM3D_GLOBE git repository on
+    orig=~/DATA/SPECFEM3D_GLOBE/specfem3d_globe
+    cd $orig
+  - We should be on the branch devel (which actually has remote 
+    https://github.com/geodynamics/specfem3d_globe.git)
+    git co devel
+    git pull
+    git co SEM3D
+    git merge -X find-renames=30% devel
+
+
+
+
+
+Old version for SEMCM:
   - go to SPECFEM3D_GLOBE git repository on
     orig=~/DATA/SPECFEM3D_GLOBE/specfem3d_globe
     cd $orig
