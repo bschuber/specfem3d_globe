@@ -1,8 +1,8 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -62,7 +62,7 @@ void write_seismograms_transfer_from_device (Mesh *mp,
     cl_event *copy_evt = NULL;
     cl_uint num_evt = 0;
 
-    if (GPU_ASYNC_COPY) {
+    if (mp->GPU_ASYNC_COPY) {
       // waits for previous copy
       clCheck (clFinish (mocl.copy_queue));
 
@@ -91,7 +91,7 @@ void write_seismograms_transfer_from_device (Mesh *mp,
 #ifdef USE_CUDA
   if (run_cuda) {
     // waits for previous copy call to be finished
-    if (GPU_ASYNC_COPY) {
+    if (mp->GPU_ASYNC_COPY) {
       cudaStreamSynchronize(mp->copy_stream);
     }
     dim3 grid(num_blocks_x,num_blocks_y);
@@ -106,9 +106,28 @@ void write_seismograms_transfer_from_device (Mesh *mp,
                                                                                          mp->nrec_local);
   }
 #endif
+#ifdef USE_HIP
+  if (run_hip) {
+    // waits for previous copy call to be finished
+    if (mp->GPU_ASYNC_COPY) {
+      hipStreamSynchronize(mp->copy_stream);
+    }
+    dim3 grid(num_blocks_x,num_blocks_y);
+    dim3 threads(blocksize,1,1);
+
+    // prepare field transfer array on device
+    hipLaunchKernelGGL(HIP_KERNEL_NAME(write_seismograms_transfer_from_device_kernel), grid, threads, 0, mp->compute_stream,
+                                                                                       mp->d_number_receiver_global.hip,
+                                                                                       d_ispec_selected->hip,
+                                                                                       mp->d_ibool_crust_mantle.hip,
+                                                                                       mp->d_station_seismo_field.hip,
+                                                                                       d_field->hip,
+                                                                                       mp->nrec_local);
+  }
+#endif
 
   // copies array to CPU
-  if (GPU_ASYNC_COPY) {
+  if (mp->GPU_ASYNC_COPY) {
 #ifdef USE_OPENCL
     if (run_opencl) {
       // waits until kernel is finished
@@ -136,6 +155,19 @@ void write_seismograms_transfer_from_device (Mesh *mp,
                       cudaMemcpyDeviceToHost,mp->copy_stream);
     }
 #endif
+#ifdef USE_HIP
+    if (run_hip) {
+      // waits for previous compute call to be finished
+      hipStreamSynchronize(mp->compute_stream);
+
+      // asynchronous copy
+      // note: we need to update the host array in a subsequent call to transfer_seismo_from_device_async() routine
+      hipMemcpyAsync(mp->h_station_seismo_field,mp->d_station_seismo_field.hip,
+                      3*NGLL3*(mp->nrec_local)*sizeof(realw),
+                      hipMemcpyDeviceToHost,mp->copy_stream);
+    }
+#endif
+
   } else {
     // synchronous copy
     gpuCopy_from_device_realw (&mp->d_station_seismo_field, mp->h_station_seismo_field, NDIM * NGLL3 * mp->nrec_local);
@@ -146,7 +178,7 @@ void write_seismograms_transfer_from_device (Mesh *mp,
   if (run_opencl) clReleaseEvent (kernel_evt);
 #endif
 
-  if (! GPU_ASYNC_COPY) {
+  if (! mp->GPU_ASYNC_COPY) {
     for (irec_local = 0; irec_local < mp->nrec_local; irec_local++) {
       irec = number_receiver_global[irec_local] - 1;
       ispec = h_ispec_selected[irec] - 1;
@@ -212,7 +244,7 @@ void write_seismograms_transfer_strain_from_device (Mesh *mp,
 #ifdef USE_CUDA
   if (run_cuda) {
     // waits for previous copy call to be finished
-    if (GPU_ASYNC_COPY) {
+    if (mp->GPU_ASYNC_COPY) {
       cudaStreamSynchronize(mp->copy_stream);
     }
 
@@ -226,6 +258,26 @@ void write_seismograms_transfer_strain_from_device (Mesh *mp,
                                                                                                 mp->d_station_strain_field.cuda,
                                                                                                 d_field->cuda,
                                                                                                 mp->nrec_local);
+  }
+#endif
+#ifdef USE_HIP
+  if (run_hip) {
+    // waits for previous copy call to be finished
+    if (mp->GPU_ASYNC_COPY) {
+      hipStreamSynchronize(mp->copy_stream);
+    }
+
+    dim3 grid(num_blocks_x,num_blocks_y);
+    dim3 threads(blocksize,1,1);
+
+    // prepare field transfer array on device
+    hipLaunchKernelGGL(HIP_KERNEL_NAME(write_seismograms_transfer_strain_from_device_kernel), grid, threads, 0, mp->compute_stream,
+                                                                                              mp->d_number_receiver_global.hip,
+                                                                                              d_ispec_selected->hip,
+                                                                                              mp->d_ibool_crust_mantle.hip,
+                                                                                              mp->d_station_strain_field.hip,
+                                                                                              d_field->hip,
+                                                                                              mp->nrec_local);
   }
 #endif
 
@@ -343,18 +395,20 @@ void FC_FUNC_(transfer_seismo_from_device_async,
   Mesh *mp = (Mesh *) *Mesh_pointer_f;
 
   int irec,ispec,iglob,i;
-  realw* h_field;
-  int* h_ispec_selected;
+  realw* h_field = NULL;
+  int* h_ispec_selected = NULL;
 
   // checks if anything to do
   if (mp->nrec_local == 0) return;
 
   // checks async-memcpy
-  if (! GPU_ASYNC_COPY) {
-    exit_on_error("transfer_seismo_from_device_async must be called with GPU_ASYNC_COPY == 1, please check mesh_constants_cuda.h");
+  if (! mp->GPU_ASYNC_COPY) {
+    exit_on_error("transfer_seismo_from_device_async must be called with GPU_ASYNC_COPY == 1, please check constants.h");
   }
 
   // waits for previous copy call to be finished
+  gpuStreamSynchronize(mp->copy_stream);
+
 #ifdef USE_OPENCL
   if (run_opencl) {
     if (mp->has_last_copy_evt) {
@@ -362,11 +416,6 @@ void FC_FUNC_(transfer_seismo_from_device_async,
       mp->has_last_copy_evt = 0;
     }
     clCheck (clFinish (mocl.copy_queue));
-  }
-#endif
-#ifdef USE_CUDA
-  if (run_cuda) {
-    cudaStreamSynchronize(mp->copy_stream);
   }
 #endif
 

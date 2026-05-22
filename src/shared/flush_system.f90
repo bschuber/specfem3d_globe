@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -69,8 +69,11 @@
   !   a) comment out the line below
   !   b) try to use other function implementation: e.g. Fortran 2008 supports
   !      call execute_command_line(trim(command))
-
-  call system(trim(command))
+  !
+  !call system(trim(command))
+  !
+  ! standard f2008
+  call execute_command_line(trim(command))
 
   end subroutine system_command
 

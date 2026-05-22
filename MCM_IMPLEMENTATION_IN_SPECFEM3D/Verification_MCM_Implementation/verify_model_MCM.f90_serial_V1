@@ -1,0 +1,178 @@
+
+program verify_model_MCM
+
+  use meshfem3D_models_par
+
+  use kdtree2_module
+
+  use mcm_mod
+  
+  implicit none
+
+  !include 'mpif.h'
+  !include 'constants.h'
+  !include 'precision.h'
+  !include 'mcm.h'
+  !include 'mcm_v.h'
+
+  !type(kdtree2), pointer :: model_search_tree
+
+  integer i
+  
+  double precision r_km,r_used, lat, lon, theta, phi
+  double precision vsh,vsv,vph,vpv,rho
+  double precision xmesh,ymesh,zmesh
+  double precision scaleval
+
+  character(len=2) clat1
+  character(len=1) clat2
+  character(len=3) clon1
+  character(len=1) clon2
+
+  r_km = 0.d0
+  lat  = 0.d0
+  lon  = 0.d0
+  r_used = 0.d0
+  theta  = 0.d0
+  phi    = 0.d0
+  xmesh    = 0.d0
+  ymesh    = 0.d0
+  zmesh    = 0.d0
+
+
+!          open(317,file='xyz.dat',status='old',action='read')
+!          read(317,*) r_km,lat,lon
+!          write(*,*) ''
+!          write(*,*) r_km,lat,lon
+!          write(*,*) ''
+!          close(317)
+
+  write(*,*) ' Please give lat + lon in degrees from -90--90 and 0--360'
+  read(*,*) lat,lon
+
+  theta = (90.d0-lat)/180.d0 * PI
+  phi = lon / 180. * PI
+
+  MCM_V%MP_MODEL = MP_MODEL_STIXRUDE
+          
+  MCM_V%COMPOSITIONAL_MODEL = COMPOSITIONAL_MODEL_PYROLITE
+          
+  MCM_V%MCM_MODEL='c210.014' !MODEL(22:len_trim(MODEL))
+
+
+! LMU BS BS begin
+    call read_model_MCM(MCM_V)
+    call read_MP_DATA(MCM_V)
+
+    MCM_V%perm(1,1) = 2
+    MCM_V%perm(2,1) = 3
+
+    MCM_V%perm(1,2) = 2
+    MCM_V%perm(2,2) = 4
+
+    MCM_V%perm(1,3) = 3
+    MCM_V%perm(2,3) = 4
+
+    MCM_V%perm(1,4) = 2
+    MCM_V%perm(2,4) = 5
+
+    MCM_V%perm(1,5) = 3
+    MCM_V%perm(2,5) = 5
+
+    MCM_V%perm(1,6) = 4
+    MCM_V%perm(2,6) = 5
+
+    MCM_V%perm(1,7) = 2
+    MCM_V%perm(2,7) = 6
+
+    MCM_V%perm(1,8) = 3
+    MCM_V%perm(2,8) = 3
+
+    MCM_V%perm(1,9) = 4
+    MCM_V%perm(2,9) = 6
+
+    MCM_V%perm(1,10) = 5
+    MCM_V%perm(2,10) = 6
+
+    MCM_V%perm(1,11) = 2
+    MCM_V%perm(2,11) = 7
+
+    MCM_V%perm(1,12) = 3
+    MCM_V%perm(2,12) = 7
+
+    MCM_V%perm(1,13) = 4
+    MCM_V%perm(2,13) = 7
+
+    MCM_V%perm(1,14) = 5
+    MCM_V%perm(2,14) = 7
+
+    MCM_V%perm(1,15) = 6
+    MCM_V%perm(2,15) = 7
+
+  
+    write(*,*) 'Starting to build search tree for MCMs '
+    model_search_tree => kdtree2_create(MCM_V%xyz,sort=.true.,rearrange=.true.)
+    !model_search_tree => kdtree2_create(MCM_V%xnlatlon,sort=.false.,rearrange=.false.)
+    write(*,*) 'Finished building the search tree '
+! LMU BS BS end
+
+  write(clat1,'(i2.2)') floor(lat)
+  write(clat2,'(i1.1)') mod(int(lat*10),10)
+  write(clon1,'(i3.3)') floor(lon)
+  write(clon2,'(i1.1)') mod(int(lon*10),10)
+
+  !write(*,*) clat1//'.'//clat2//'_'//clon1//'.'//clon2//
+
+  open(317,file='model_MCM_'//clat1//'.'//clat2//'_'//clon1//'.'//clon2//'.dat',status='unknown',action='write')
+
+  do i=6370,3480,-10
+
+    r_used= dble(real(i))*1000.d0/R_EARTH
+            
+    call rthetaphi_2_xyz_dble(xmesh,ymesh,zmesh,r_used,theta,phi)
+
+    !write(*,'(6f12.5)') r_used, theta, phi, xmesh, ymesh, zmesh
+
+    vpv = ZERO
+    vph = ZERO
+    vsv = ZERO
+    vsh = ZERO
+    rho = ZERO
+
+    call model_MCM(r_used,xmesh,ymesh,zmesh,vsh,vsv,vph,vpv,rho,MCM_V,model_search_tree)
+
+    scaleval=dsqrt(PI*GRAV*RHOAV)
+    vsh = vsh/1000.0d0*(R_EARTH*scaleval)
+    vsv = vsv/1000.0d0*(R_EARTH*scaleval)
+    vph = vph/1000.0d0*(R_EARTH*scaleval)
+    vpv = vpv/1000.0d0*(R_EARTH*scaleval)
+    rho = rho/1000.0d0*RHOAV
+
+    write(317,'(6f12.5)') r_used*R_EARTH_KM,lat,lon,vsh,vph,rho
+
+  enddo
+
+  close(317)
+       
+end program verify_model_MCM
+
+
+!-------------------------------------------------------------
+
+  subroutine rthetaphi_2_xyz_dble(x,y,z,r,theta,phi)
+
+! convert r theta phi to x y z
+
+  implicit none
+
+  !include "constants.h"
+
+  double precision x,y,z,r,theta,phi
+
+  x = r * dsin(theta) * dcos(phi)
+  y = r * dsin(theta) * dsin(phi)
+  z = r * dcos(theta)
+
+  end subroutine rthetaphi_2_xyz_dble
+
+

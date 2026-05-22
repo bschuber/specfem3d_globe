@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -25,51 +25,39 @@
 !
 !=====================================================================
 
-  subroutine compute_arrays_source(sourcearray, &
-                                   xi_source,eta_source,gamma_source, &
-                                   Mxx,Myy,Mzz,Mxy,Mxz,Myz, &
-                                   xix,xiy,xiz,etax,etay,etaz,gammax,gammay,gammaz, &
-                                   xigll,yigll,zigll)
+  subroutine compute_arrays_source_cmt(sourcearray, &
+                                       hxis,hetas,hgammas,hpxis,hpetas,hpgammas, &
+                                       Mxx,Myy,Mzz,Mxy,Mxz,Myz, &
+                                       xix,xiy,xiz,etax,etay,etaz,gammax,gammay,gammaz)
 
   use constants
 
   implicit none
 
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ) :: sourcearray
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ), intent(out) :: sourcearray
 
-  double precision :: xi_source,eta_source,gamma_source
-  double precision :: Mxx,Myy,Mzz,Mxy,Mxz,Myz
+  double precision, dimension(NGLLX), intent(in) :: hxis,hpxis
+  double precision, dimension(NGLLY), intent(in) :: hetas,hpetas
+  double precision, dimension(NGLLZ), intent(in) :: hgammas,hpgammas
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: xix,xiy,xiz,etax,etay,etaz, &
+  double precision, intent(in) :: Mxx,Myy,Mzz,Mxy,Mxz,Myz
+
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(in) :: xix,xiy,xiz,etax,etay,etaz, &
         gammax,gammay,gammaz
-
-  ! Gauss-Lobatto-Legendre points of integration and weights
-  double precision, dimension(NGLLX) :: xigll
-  double precision, dimension(NGLLY) :: yigll
-  double precision, dimension(NGLLZ) :: zigll
 
   ! local parameters
   double precision :: xixd,xiyd,xizd,etaxd,etayd,etazd,gammaxd,gammayd,gammazd
 
   ! source arrays
   double precision, dimension(NDIM,NGLLX,NGLLY,NGLLZ) :: sourcearrayd
-  double precision, dimension(NGLLX) :: hxis,hpxis
-  double precision, dimension(NGLLY) :: hetas,hpetas
-  double precision, dimension(NGLLZ) :: hgammas,hpgammas
 
-  double precision :: hlagrange
+  double precision :: hlagrange,hlagrange_xi,hlagrange_eta,hlagrange_gamma
   double precision :: dsrc_dx, dsrc_dy, dsrc_dz
   double precision :: dxis_dx, detas_dx, dgammas_dx
   double precision :: dxis_dy, detas_dy, dgammas_dy
   double precision :: dxis_dz, detas_dz, dgammas_dz
 
   integer :: k,l,m
-
-! compute Lagrange polynomials at the source location
-! the source does not necessarily correspond to a Gauss-Lobatto point
-  call lagrange_any(xi_source,NGLLX,xigll,hxis,hpxis)
-  call lagrange_any(eta_source,NGLLY,yigll,hetas,hpetas)
-  call lagrange_any(gamma_source,NGLLZ,zigll,hgammas,hpgammas)
 
   dxis_dx = ZERO
   dxis_dy = ZERO
@@ -81,74 +69,133 @@
   dgammas_dy = ZERO
   dgammas_dz = ZERO
 
+  ! derivatives dxi/dx, dxi/dy, etc. evaluated at source position
   do m = 1,NGLLZ
-     do l = 1,NGLLY
-        do k = 1,NGLLX
+    do l = 1,NGLLY
+      do k = 1,NGLLX
+        xixd    = dble(xix(k,l,m))
+        xiyd    = dble(xiy(k,l,m))
+        xizd    = dble(xiz(k,l,m))
+        etaxd   = dble(etax(k,l,m))
+        etayd   = dble(etay(k,l,m))
+        etazd   = dble(etaz(k,l,m))
+        gammaxd = dble(gammax(k,l,m))
+        gammayd = dble(gammay(k,l,m))
+        gammazd = dble(gammaz(k,l,m))
 
-           xixd    = dble(xix(k,l,m))
-           xiyd    = dble(xiy(k,l,m))
-           xizd    = dble(xiz(k,l,m))
-           etaxd   = dble(etax(k,l,m))
-           etayd   = dble(etay(k,l,m))
-           etazd   = dble(etaz(k,l,m))
-           gammaxd = dble(gammax(k,l,m))
-           gammayd = dble(gammay(k,l,m))
-           gammazd = dble(gammaz(k,l,m))
+        hlagrange = hxis(k) * hetas(l) * hgammas(m)
 
-           hlagrange = hxis(k) * hetas(l) * hgammas(m)
+        dxis_dx = dxis_dx + hlagrange * xixd
+        dxis_dy = dxis_dy + hlagrange * xiyd
+        dxis_dz = dxis_dz + hlagrange * xizd
 
-           dxis_dx = dxis_dx + hlagrange * xixd
-           dxis_dy = dxis_dy + hlagrange * xiyd
-           dxis_dz = dxis_dz + hlagrange * xizd
+        detas_dx = detas_dx + hlagrange * etaxd
+        detas_dy = detas_dy + hlagrange * etayd
+        detas_dz = detas_dz + hlagrange * etazd
 
-           detas_dx = detas_dx + hlagrange * etaxd
-           detas_dy = detas_dy + hlagrange * etayd
-           detas_dz = detas_dz + hlagrange * etazd
-
-           dgammas_dx = dgammas_dx + hlagrange * gammaxd
-           dgammas_dy = dgammas_dy + hlagrange * gammayd
-           dgammas_dz = dgammas_dz + hlagrange * gammazd
-
-       enddo
-     enddo
+        dgammas_dx = dgammas_dx + hlagrange * gammaxd
+        dgammas_dy = dgammas_dy + hlagrange * gammayd
+        dgammas_dz = dgammas_dz + hlagrange * gammazd
+      enddo
+    enddo
   enddo
 
-! calculate source array
+  ! calculate source array
   sourcearrayd(:,:,:,:) = ZERO
+
   do m = 1,NGLLZ
-     do l = 1,NGLLY
-        do k = 1,NGLLX
+    do l = 1,NGLLY
+      do k = 1,NGLLX
+        hlagrange_xi    = hpxis(k) *  hetas(l) *  hgammas(m)
+        hlagrange_eta   =  hxis(k) * hpetas(l) *  hgammas(m)
+        hlagrange_gamma =  hxis(k) *  hetas(l) * hpgammas(m)
 
-           dsrc_dx = (hpxis(k)*dxis_dx)*hetas(l)*hgammas(m) + hxis(k)*(hpetas(l)*detas_dx)*hgammas(m) + &
-                                                                hxis(k)*hetas(l)*(hpgammas(m)*dgammas_dx)
-           dsrc_dy = (hpxis(k)*dxis_dy)*hetas(l)*hgammas(m) + hxis(k)*(hpetas(l)*detas_dy)*hgammas(m) + &
-                                                                hxis(k)*hetas(l)*(hpgammas(m)*dgammas_dy)
-           dsrc_dz = (hpxis(k)*dxis_dz)*hetas(l)*hgammas(m) + hxis(k)*(hpetas(l)*detas_dz)*hgammas(m) + &
-                                                                hxis(k)*hetas(l)*(hpgammas(m)*dgammas_dz)
+        ! gradient at source position
+        dsrc_dx = hlagrange_xi * dxis_dx &
+                + hlagrange_eta * detas_dx &
+                + hlagrange_gamma * dgammas_dx
 
-           sourcearrayd(1,k,l,m) = sourcearrayd(1,k,l,m) + (Mxx*dsrc_dx + Mxy*dsrc_dy + Mxz*dsrc_dz)
-           sourcearrayd(2,k,l,m) = sourcearrayd(2,k,l,m) + (Mxy*dsrc_dx + Myy*dsrc_dy + Myz*dsrc_dz)
-           sourcearrayd(3,k,l,m) = sourcearrayd(3,k,l,m) + (Mxz*dsrc_dx + Myz*dsrc_dy + Mzz*dsrc_dz)
+        dsrc_dy = hlagrange_xi * dxis_dy &
+                + hlagrange_eta * detas_dy &
+                + hlagrange_gamma * dgammas_dy
 
-       enddo
-     enddo
+        dsrc_dz = hlagrange_xi * dxis_dz &
+                + hlagrange_eta * detas_dz &
+                + hlagrange_gamma * dgammas_dz
+
+        sourcearrayd(1,k,l,m) = sourcearrayd(1,k,l,m) + (Mxx*dsrc_dx + Mxy*dsrc_dy + Mxz*dsrc_dz)
+        sourcearrayd(2,k,l,m) = sourcearrayd(2,k,l,m) + (Mxy*dsrc_dx + Myy*dsrc_dy + Myz*dsrc_dz)
+        sourcearrayd(3,k,l,m) = sourcearrayd(3,k,l,m) + (Mxz*dsrc_dx + Myz*dsrc_dy + Mzz*dsrc_dz)
+      enddo
+    enddo
   enddo
 
   ! distinguish between single and double precision for reals
   sourcearray(:,:,:,:) = real(sourcearrayd(:,:,:,:), kind=CUSTOM_REAL)
 
-  end subroutine compute_arrays_source
+  end subroutine compute_arrays_source_cmt
 
-!================================================================
+!
+!-------------------------------------------------------------------------------------------------
+!
 
-  subroutine compute_arrays_source_adjoint(myrank, adj_source_file, &
-                                           nu,source_adjoint, &
-                                           NSTEP_BLOCK,iadjsrc,it_sub_adj,NSTEP_SUB_ADJ, &
-                                           NTSTEP_BETWEEN_READ_ADJSRC,DT)
+! compute array for force point source
+
+  subroutine compute_arrays_source_forcesolution(sourcearray,hxis,hetas,hgammas,factor_source,comp_x,comp_y,comp_z,nu_source)
+
+  use constants
+
+  implicit none
+
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ), intent(out) :: sourcearray
+
+  double precision, dimension(NGLLX), intent(in) :: hxis
+  double precision, dimension(NGLLY), intent(in) :: hetas
+  double precision, dimension(NGLLZ), intent(in) :: hgammas
+  double precision, intent(in) :: factor_source
+  double precision, intent(in) :: comp_x,comp_y,comp_z
+  double precision, dimension(NDIM,NDIM), intent(in) :: nu_source
+
+  ! local parameters
+  integer :: i,j,k
+  double precision :: hlagrange
+  double precision, dimension(NDIM,NGLLX,NGLLY,NGLLZ) :: sourcearrayd
+
+  ! initializes
+  sourcearrayd(:,:,:,:) = ZERO
+
+  ! calculates source array for interpolated location
+  do k = 1,NGLLZ
+    do j = 1,NGLLY
+      do i = 1,NGLLX
+        hlagrange = hxis(i) * hetas(j) * hgammas(k)
+
+        ! identical source array components in x,y,z-direction
+        sourcearrayd(:,i,j,k) = factor_source *  hlagrange * ( nu_source(1,:) * comp_x + &
+                                                               nu_source(2,:) * comp_y + &
+                                                               nu_source(3,:) * comp_z )
+      enddo
+    enddo
+  enddo
+
+  ! distinguish between single and double precision for reals
+  sourcearray(:,:,:,:) = real(sourcearrayd(:,:,:,:), kind=CUSTOM_REAL)
+
+  end subroutine compute_arrays_source_forcesolution
+
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  subroutine compute_arrays_source_adjoint(adj_source_file,nu,source_adjoint, &
+                                           NSTEP_BLOCK,iadjsrc,it_sub_adj)
 
   use constants, only: CUSTOM_REAL,NDIM,IIN_ADJ,MAX_STRING_LEN
 
-  use specfem_par, only: scale_displ_inv, NUMBER_OF_SIMULTANEOUS_RUNS, READ_ADJSRC_ASDF, mygroup
+  use specfem_par, only: scale_displ_inv, NUMBER_OF_SIMULTANEOUS_RUNS, mygroup
+
+  use specfem_par, only: myrank,DT, &
+    NSTEP_SUB_ADJ,NTSTEP_BETWEEN_READ_ADJSRC,READ_ADJSRC_ASDF
 
 !  use iso_c_binding, only: C_NULL_CHAR
 
@@ -157,39 +204,36 @@
 ! input -- notice here NSTEP_BLOCK is different from the NSTEP in the main program
 ! instead NSTEP_BLOCK = iadjsrc_len(it_sub_adj), the length of this specific block
 
-  integer,intent(in) :: myrank
-  character(len=*),intent(in) :: adj_source_file
-
+  character(len=MAX_STRING_LEN),intent(in) :: adj_source_file
   double precision, dimension(NDIM,NDIM),intent(in) :: nu
 
-
   ! output
-  integer,intent(in) :: NTSTEP_BETWEEN_READ_ADJSRC
   real(kind=CUSTOM_REAL),intent(out) :: source_adjoint(NDIM,NTSTEP_BETWEEN_READ_ADJSRC)
 
-  integer,intent(in) :: NSTEP_SUB_ADJ
-  integer, dimension(NSTEP_SUB_ADJ,2),intent(in) :: iadjsrc
-
   integer,intent(in) :: NSTEP_BLOCK
+  integer, dimension(NSTEP_SUB_ADJ,2),intent(in) :: iadjsrc
   integer,intent(in) :: it_sub_adj
 
-  double precision,intent(in) :: DT
-
   ! local parameters
-  double precision, dimension(NDIM,NSTEP_BLOCK) :: adj_src_u
-
-  real(kind=CUSTOM_REAL), dimension(NDIM,NSTEP_BLOCK) :: adj_src
-  real(kind=CUSTOM_REAL), dimension(NSTEP_BLOCK) :: adj_source_asdf
+  double precision, dimension(:,:), allocatable :: adj_src_u
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: adj_src
+  real(kind=CUSTOM_REAL), dimension(:), allocatable :: adj_source_asdf
   real(kind=CUSTOM_REAL) :: junk
 
-  integer :: icomp, itime, ios
+  integer :: icomp, itime, ier
   integer :: index_start,index_end,index_i
   character(len=3),dimension(NDIM) :: comp
   character(len=MAX_STRING_LEN) :: filename, path_to_add
-  character(len=80) :: adj_source_name
+  character(len=MAX_STRING_LEN) :: adj_source_name
+  ! band code
   character(len=2) :: bic
+  double precision :: sampling_rate
 
-  call band_instrument_code(DT,bic)
+  ! get band code
+  sampling_rate = DT    ! requires sampling rate == DT, not DT * NTSTEP_BETWEEN_OUTPUT_SAMPLE, since we won't interpolate
+  call band_instrument_code(sampling_rate,bic)
+
+  ! component names
   comp(1) = bic(1:2)//'N'
   comp(2) = bic(1:2)//'E'
   comp(3) = bic(1:2)//'Z'
@@ -199,6 +243,18 @@
     print *,'Error invalid NSTEP_BLOCK ',NSTEP_BLOCK,' compared to NTSTEP_BETWEEN_READ_ADJSRC ',NTSTEP_BETWEEN_READ_ADJSRC
     call exit_MPI(myrank,'Error invalid NSTEP_BLOCK size in compute_array_source_adjoint')
   endif
+
+  ! note: in some cases, simulations failed almost at the end due to a segmentation fault when reading in adj_src_u(..) values.
+  !       this might indicate an issues with stack memory running out on the nodes.
+  !       we thus explicitly allocate memory here, such that these arrays are allocated on heap memory instead,
+  !       trying to avoid the memory issue.
+
+  ! allocates temporary arrays
+  allocate(adj_src(NDIM,NSTEP_BLOCK), &
+           adj_src_u(NDIM,NSTEP_BLOCK),stat=ier)
+  if (ier /= 0) call exit_MPI(myrank,'Error allocating temporary adj_src arrays')
+  adj_src(:,:) = 0.0_CUSTOM_REAL
+  adj_src_u(:,:) = 0.d0
 
   ! (sub)trace start and end
   ! reading starts in chunks of NSTEP_BLOCK from the end of the trace,
@@ -221,12 +277,16 @@
   ! here now, index_start is now 2001 and index_end = 3000, then 1001 to 2000, then 1 to 1000.
   index_start = index_start
   index_end = index_end
-
   itime = 0
-  adj_src(:,:) = 0._CUSTOM_REAL
 
   if (READ_ADJSRC_ASDF) then
     ! ASDF format
+    ! allocates temporary array to read in values
+    allocate(adj_source_asdf(NSTEP_BLOCK), stat=ier)
+    if (ier /= 0) call exit_MPI(myrank,'Error allocating temporary adj_source_asdf array')
+    adj_source_asdf(:) = 0.0_CUSTOM_REAL
+
+    ! reads in components E/N/Z
     do icomp = 1, NDIM ! 3 components
 
       ! print *, "READING ADJOINT SOURCES USING ASDF"
@@ -241,9 +301,12 @@
 
       call read_adjoint_sources_ASDF(adj_source_name, adj_source_asdf, index_start, index_end)
 
-      adj_src(icomp,:) = real(adj_source_asdf(1:NSTEP_BLOCK))
-
+      ! store trace component to adjoint source
+      adj_src(icomp,:) = adj_source_asdf(1:NSTEP_BLOCK)
     enddo
+
+    ! free temporary asdf array
+    deallocate(adj_source_asdf)
 
   else
     ! ASCII format
@@ -252,27 +315,28 @@
       ! opens adjoint component file
       filename = 'SEM/'//trim(adj_source_file) // '.'// comp(icomp) // '.adj'
 
+      ! sets corresponding filename for simultaneous runs
       if (NUMBER_OF_SIMULTANEOUS_RUNS > 1 .and. mygroup >= 0) then
         write(path_to_add,"('run',i4.4,'/')") mygroup + 1
         filename = path_to_add(1:len_trim(path_to_add))//filename(1:len_trim(filename))
       endif
 
-      open(unit=IIN_ADJ,file=trim(filename),status='old',action='read',iostat=ios)
+      open(unit=IIN_ADJ,file=trim(filename),status='old',action='read',iostat=ier)
 
       ! note: adjoint source files must be available for all three components E/N/Z, even
       !          if a component is just zeroed out
-      if (ios /= 0) then
+      if (ier /= 0) then
         ! adjoint source file not found
         ! stops simulation
         call exit_MPI(myrank, &
             'file '//trim(filename)//' not found, please check with your STATIONS_ADJOINT file')
       endif
-      !if (ios /= 0) cycle ! cycles to next file - this is too error prone and users might easily end up with wrong results
+      !if (ier /= 0) cycle ! cycles to next file - this is too error prone and users might easily end up with wrong results
 
       ! jumps over unused trace length
       do itime  = 1,index_start-1
-        read(IIN_ADJ,*,iostat=ios) junk,junk
-        if (ios /= 0) &
+        read(IIN_ADJ,*,iostat=ier) junk,junk
+        if (ier /= 0) &
           call exit_MPI(myrank, &
             'file '//trim(filename)//' has wrong length, please check with your simulation duration')
       enddo
@@ -290,10 +354,9 @@
         endif
 
         ! reads in adjoint source trace
-        !read(IIN_ADJ,*,iostat=ios) junk, adj_src(icomp,itime-index_start+1)
-        read(IIN_ADJ,*,iostat=ios) junk, adj_src(icomp,index_i)
+        read(IIN_ADJ,*,iostat=ier) junk, adj_src(icomp,index_i)
 
-        if (ios /= 0) then
+        if (ier /= 0) then
           print *,'Error reading adjoint source: ',trim(filename)
           print *,'rank ',myrank,' - time step: ',itime,' index_start: ',index_start,' index_end: ',index_end
           print *,'  ',trim(filename)//'has wrong length, please check with your simulation duration'
@@ -307,18 +370,25 @@
   endif
 
   ! non-dimensionalize
-  adj_src(:,:) = adj_src(:,:) * scale_displ_inv
+  adj_src(:,:) = real(adj_src(:,:) * scale_displ_inv,kind=CUSTOM_REAL)
 
   ! rotates to Cartesian
   do itime = 1, NSTEP_BLOCK
-    adj_src_u(:,itime) = nu(1,:) * adj_src(1,itime) &
-                       + nu(2,:) * adj_src(2,itime) &
-                       + nu(3,:) * adj_src(3,itime)
+    ! uses double precision calculations and arrays (might not be necessary though...)
+    do icomp = 1, NDIM
+      adj_src_u(icomp,itime) = nu(1,icomp) * dble(adj_src(1,itime)) &
+                             + nu(2,icomp) * dble(adj_src(2,itime)) &
+                             + nu(3,icomp) * dble(adj_src(3,itime))
+    enddo
   enddo
 
+  ! stores rotated adjoint source
   do icomp = 1, NDIM
-    source_adjoint(icomp,1:NSTEP_BLOCK) = adj_src_u(icomp,1:NSTEP_BLOCK)
+    source_adjoint(icomp,1:NSTEP_BLOCK) = real(adj_src_u(icomp,1:NSTEP_BLOCK),kind=CUSTOM_REAL)
   enddo
+
+  ! free temporary arrays
+  deallocate(adj_src,adj_src_u)
 
 ! not used, but for reference in case lagrange interpolators will be added here again ...
 !

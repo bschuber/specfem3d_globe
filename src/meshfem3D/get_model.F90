@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -30,22 +30,24 @@
                        rmin,rmax, &
                        elem_in_crust,elem_in_mantle)
 
+! assigns rheological parameters to all GLL points
+
   use constants, only: &
     NGLLX,NGLLY,NGLLZ,MIDX,MIDY,MIDZ,N_SLS,CUSTOM_REAL, &
-    TINYVAL, &
+    TINYVAL,PI, &
     IREGION_CRUST_MANTLE,IREGION_INNER_CORE,IREGION_OUTER_CORE, &
     myrank
 
-  use shared_parameters, only: R_PLANET_KM
+  use shared_parameters, only: R_PLANET_KM,MODEL_GLL,ADD_SCATTERING_PERTURBATIONS
 
-  use meshfem3D_par, only: &
+  use meshfem_par, only: &
     RCMB,RICB,R670,RMOHO,RTOPDDOUBLEPRIME,R220, &
     R771,R400,R120,R80,RMIDDLE_CRUST, &
     ABSORBING_CONDITIONS
 
-  use meshfem3D_models_par, only: &
+  use meshfem_models_par, only: &
     ANISOTROPIC_3D_MANTLE,ANISOTROPIC_INNER_CORE, &
-    ATTENUATION,ATTENUATION_3D,ATTENUATION_1D_WITH_3D_STORAGE, &
+    ATTENUATION,ATTENUATION_3D,ATTENUATION_3D_BERKELEY,ATTENUATION_1D_WITH_3D_STORAGE, &
     CEM_ACCEPT,CRUSTAL
 
   use regions_mesh_par2, only: &
@@ -59,17 +61,11 @@
     mu0store,Gc_prime_store,Gs_prime_store, &
     rho_vp,rho_vs
 
-#ifdef USE_MCM
-  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
-
-  use regions_mesh_par2, only: kappav1Dstore,muv1Dstore,rho1Dstore
-#endif
-
   implicit none
 
-  integer :: iregion_code,ispec,nspec,idoubling
+  integer,intent(in) :: iregion_code,ispec,nspec,idoubling
 
-  double precision, dimension(NGLLX,NGLLY,NGLLZ,nspec) :: xstore,ystore,zstore
+  double precision, dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: xstore,ystore,zstore
 
   double precision,intent(in) :: rmin,rmax
   logical,intent(in) :: elem_in_crust,elem_in_mantle
@@ -83,7 +79,7 @@
   double precision :: A,C,L,N,F,Gc,Gs,Gc_prime,Gs_prime,mu0
 
   double precision :: Qkappa,Qmu
-  double precision, dimension(N_SLS) :: tau_e
+  double precision, dimension(N_SLS) :: tau_e,tau_s
 
   double precision :: rho,vs
   ! tiso
@@ -94,9 +90,15 @@
 
   integer :: i,j,k,i_sls
 
+  ! note: at this point, the mesh is generally still spherical w/ moho stretching for most (global) models.
+  !
+  !       regional/local models, like EMC models, might have surface topography and ellipticy added already with
+  !       the mesh points being at the "true" x/y/z positions.
+
   ! it is *CRUCIAL* to leave this initialization here, this was the cause of the "s362ani + attenuation" bug in 2013 and 2014
   ! thus please never remove the line below
   moho = 0.d0
+  sediment = 0.d0
 
   ! loops over all GLL points for this spectral element
   do k = 1,NGLLZ
@@ -143,14 +145,18 @@
         Qmu = 0.d0
         Qkappa = 0.d0 ! not used, not stored so far...
         tau_e(:) = 0.d0
+        tau_s(:) = tau_s_store(:)
 
         ! sets xyz coordinates of GLL point
         xmesh = xstore(i,j,k,ispec)
         ymesh = ystore(i,j,k,ispec)
         zmesh = zstore(i,j,k,ispec)
 
-        ! exact point location radius
-        r = dsqrt(xmesh*xmesh + ymesh*ymesh + zmesh*zmesh)
+        ! gets point's (geocentric) position theta/phi, and exact point location radius
+        call xyz_2_rthetaphi_dble(xmesh,ymesh,zmesh,r,theta,phi)
+
+        ! puts theta in range [0,PI] / phi in range [0,2PI]
+        call reduce(theta,phi)
 
         ! make sure we are within the right shell in PREM to honor discontinuities
         ! use small geometrical tolerance
@@ -159,7 +165,7 @@
         if (r >= rmax*0.999999d0) r_prem = rmax*0.999999d0
 
         ! checks r_prem,rmin/rmax and assigned idoubling
-        call get_model_check_idoubling(r_prem,xmesh,ymesh,zmesh,rmin,rmax,idoubling, &
+        call get_model_check_idoubling(r_prem,theta,phi,rmin,rmax,idoubling, &
                                        RICB,RCMB,RTOPDDOUBLEPRIME, &
                                        R220,R670)
 
@@ -169,17 +175,6 @@
                                         Qkappa,Qmu,RICB,RCMB, &
                                         RTOPDDOUBLEPRIME,R80,R120,R220,R400,R670,R771, &
                                         RMOHO,RMIDDLE_CRUST)
-
-#ifdef USE_MCM
-        ! Store 1-D rho  in variable eta_aniso in case we wish to simulate the 1-D wavefield 
-        ! in parallel with the 3-D wavefield
-        if (SEM3D_1D_PLUS_3D) then
-          ! define elastic parameters in the 1-D model
-          rho1Dstore(i,j,k,ispec) = real(rho, kind=CUSTOM_REAL)
-          kappav1Dstore(i,j,k,ispec) = real(rho*(vpv*vpv - 4.d0/3.d0*vsv*vsv), kind=CUSTOM_REAL)
-          muv1Dstore(i,j,k,ispec) = real(rho*vsv*vsv, kind=CUSTOM_REAL)
-        endif
-#endif
 
         ! stores isotropic shear modulus from reference 1D model
         ! calculates isotropic value
@@ -199,7 +194,7 @@
         call meshfem3D_models_get3Dmntl_val(iregion_code,r_prem,rho, &
                                             vpv,vph,vsv,vsh,eta_aniso, &
                                             RCMB,RMOHO, &
-                                            xmesh,ymesh,zmesh,r, &
+                                            r,theta,phi, &
                                             c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
                                             c33,c34,c35,c36,c44,c45,c46,c55,c56,c66, &
                                             ispec,i,j,k)
@@ -208,7 +203,7 @@
         ! M.A. don't overwrite crust if using CEM.
         if (CRUSTAL .and. .not. CEM_ACCEPT) then
           if (.not. elem_in_mantle) &
-            call meshfem3D_models_get3Dcrust_val(iregion_code,xmesh,ymesh,zmesh,r, &
+            call meshfem3D_models_get3Dcrust_val(iregion_code,r,theta,phi, &
                                                  vpv,vph,vsv,vsh,rho,eta_aniso, &
                                                  c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
                                                  c33,c34,c35,c36,c44,c45,c46,c55,c56,c66, &
@@ -216,15 +211,25 @@
         endif
 
         ! overwrites with tomographic model values (from iteration step) here, given at all GLL points
-        call meshfem3D_models_impose_val(iregion_code,xmesh,ymesh,zmesh,ispec,i,j,k, &
-                                         vpv,vph,vsv,vsh,rho,eta_aniso, &
-                                         c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
-                                         c33,c34,c35,c36,c44,c45,c46,c55,c56,c66)
+        if (MODEL_GLL) then
+          call meshfem3D_models_impose_val(iregion_code,r,theta,phi,ispec,i,j,k, &
+                                           vpv,vph,vsv,vsh,rho,eta_aniso, &
+                                           c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
+                                           c33,c34,c35,c36,c44,c45,c46,c55,c56,c66)
+        endif
+
+        ! adds scattering perturbations
+        if (ADD_SCATTERING_PERTURBATIONS) then
+          call model_scattering_add_perturbations(iregion_code,xmesh,ymesh,zmesh, &
+                                                  vpv,vph,vsv,vsh,rho,eta_aniso, &
+                                                  c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
+                                                  c33,c34,c35,c36,c44,c45,c46,c55,c56,c66)
+        endif
 
         ! checks vpv: if close to zero then there is probably an error
         if (vpv < TINYVAL) then
           print *,'Error vpv: ',vpv,' vph:',vph,' vsv: ',vsv,' vsh: ',vsh,' rho:',rho
-          print *,'radius:',r*R_PLANET_KM
+          print *,'radius:',r*R_PLANET_KM,' theta/phi: ',theta*180/PI,phi*180/PI
           call exit_mpi(myrank,'Error get_model values')
         endif
 
@@ -233,11 +238,13 @@
         ! and before TOPOGRAPHY / ELLIPTICITY
         !
         !note:  only Qmu attenuation considered, Qkappa attenuation not used so far...
-        if (ATTENUATION) &
-          call meshfem3D_models_getatten_val(idoubling,xmesh,ymesh,zmesh,r_prem, &
+        if (ATTENUATION) then
+          call meshfem3D_models_getatten_val(iregion_code,idoubling, &
+                                             r_prem,theta,phi, &
                                              ispec, i, j, k, &
-                                             tau_e,tau_s_store, &
-                                             moho,Qmu,Qkappa,elem_in_crust)
+                                             tau_e,tau_s, &
+                                             moho,Qmu,Qkappa,elem_in_crust,rho)
+        endif
 
         ! define elastic parameters in the model
         rhostore(i,j,k,ispec) = real(rho, kind=CUSTOM_REAL)
@@ -246,7 +253,6 @@
         muvstore(i,j,k,ispec) = real(rho*vsv*vsv, kind=CUSTOM_REAL)
         muhstore(i,j,k,ispec) = real(rho*vsh*vsh, kind=CUSTOM_REAL)
         eta_anisostore(i,j,k,ispec) = real(eta_aniso, kind=CUSTOM_REAL)
-
 
         if (ABSORBING_CONDITIONS) then
           if (iregion_code == IREGION_OUTER_CORE) then
@@ -291,9 +297,6 @@
           c66store(i,j,k,ispec) = real(c66, kind=CUSTOM_REAL)
 
           ! stores Gc_prime and Gs_prime
-          ! gets point's position theta/phi, lat/lon
-          call xyz_2_rthetaphi_dble(xmesh,ymesh,zmesh,r,theta,phi)
-          call reduce(theta,phi)
           ! rotates from global to local (radial) reference
           call rotate_tensor_global_to_azi(theta,phi, &
                                            A,C,N,L,F, &
@@ -316,13 +319,12 @@
 
         ! stores attenuation arrays
         if (ATTENUATION) then
-          if (ATTENUATION_3D .or. ATTENUATION_1D_WITH_3D_STORAGE) then
+          if (ATTENUATION_3D .or. ATTENUATION_3D_BERKELEY .or. ATTENUATION_1D_WITH_3D_STORAGE) then
             ! distinguish between single and double precision for reals
             do i_sls = 1,N_SLS
               tau_e_store(i,j,k,i_sls,ispec) = real(tau_e(i_sls), kind=CUSTOM_REAL)
             enddo
             Qmu_store(i,j,k,ispec) = real(Qmu, kind=CUSTOM_REAL)
-
           else
             ! single node per element
             ! distinguish between single and double precision for reals
@@ -333,7 +335,6 @@
               enddo
               Qmu_store(1,1,1,ispec) = real(Qmu, kind=CUSTOM_REAL)
             endif
-
           endif
         endif
 
@@ -349,9 +350,9 @@
 !
 
 
-  subroutine get_model_check_idoubling(r_prem,x,y,z,rmin,rmax,idoubling, &
-                            RICB,RCMB,RTOPDDOUBLEPRIME, &
-                            R220,R670)
+  subroutine get_model_check_idoubling(r_prem,theta,phi,rmin,rmax,idoubling, &
+                                       RICB,RCMB,RTOPDDOUBLEPRIME, &
+                                       R220,R670)
 
   use constants, only: &
     TINYVAL,DEGREES_TO_RADIANS, &
@@ -360,16 +361,21 @@
     IFLAG_MANTLE_NORMAL,IFLAG_670_220,IFLAG_220_80,IFLAG_80_MOHO,IFLAG_CRUST, &
     myrank
 
-  use shared_parameters, only: R_PLANET
+  use shared_parameters, only: R_PLANET,REGIONAL_MESH_CUTOFF
 
   implicit none
 
-  integer :: idoubling
+  integer,intent(in) :: idoubling
 
-  double precision :: r_prem,rmin,rmax,x,y,z
+  double precision,intent(in) :: r_prem,rmin,rmax,theta,phi
 
-  double precision :: RICB,RCMB,RTOPDDOUBLEPRIME,R670,R220
-  double precision :: r_m,r,theta,phi
+  double precision,intent(in) :: RICB,RCMB,RTOPDDOUBLEPRIME,R670,R220
+
+  ! local parameters
+  double precision :: r_m
+
+  ! check not needed for regional cut-off meshes
+  if (REGIONAL_MESH_CUTOFF) return
 
   ! compute real physical radius in meters
   r_m = r_prem * R_PLANET
@@ -395,7 +401,6 @@
        idoubling /= IFLAG_BOTTOM_CENTRAL_CUBE .and. &
        idoubling /= IFLAG_TOP_CENTRAL_CUBE .and. &
        idoubling /= IFLAG_IN_FICTITIOUS_CUBE) then
-      call xyz_2_rthetaphi_dble(x,y,z,r,theta,phi)
       print *,'Error point r/lat/lon:',r_m,90.0 - theta/DEGREES_TO_RADIANS,phi/DEGREES_TO_RADIANS
       print *,'  idoubling/IFLAG: ',idoubling,IFLAG_INNER_CORE_NORMAL,'-to-',IFLAG_IN_FICTITIOUS_CUBE
       call exit_MPI(myrank,'Error  in get_model_check_idoubling() wrong doubling flag for inner core point')
@@ -405,7 +410,6 @@
   !
   else if (r_m > RICB .and. r_m < RCMB) then
     if (idoubling /= IFLAG_OUTER_CORE_NORMAL) then
-      call xyz_2_rthetaphi_dble(x,y,z,r,theta,phi)
       print *,'Error point r/lat/lon:',r_m,90.0 - theta/DEGREES_TO_RADIANS,phi/DEGREES_TO_RADIANS
       print *,'  idoubling/IFLAG: ',idoubling,IFLAG_OUTER_CORE_NORMAL
       call exit_MPI(myrank,'Error  in get_model_check_idoubling() wrong doubling flag for outer core point')
@@ -415,7 +419,6 @@
   !
   else if (r_m > RCMB .and. r_m < RTOPDDOUBLEPRIME) then
     if (idoubling /= IFLAG_MANTLE_NORMAL) then
-      call xyz_2_rthetaphi_dble(x,y,z,r,theta,phi)
       print *,'Error point r/lat/lon:',r_m,90.0 - theta/DEGREES_TO_RADIANS,phi/DEGREES_TO_RADIANS
       print *,'  dprime radius/RCMB/RTOPDDOUBLEPRIME:',r_m, RCMB,RTOPDDOUBLEPRIME
       print *,'  idoubling/IFLAG: ',idoubling,IFLAG_MANTLE_NORMAL
@@ -426,7 +429,6 @@
   !
   else if (r_m > RTOPDDOUBLEPRIME .and. r_m < R670) then
     if (idoubling /= IFLAG_MANTLE_NORMAL) then
-      call xyz_2_rthetaphi_dble(x,y,z,r,theta,phi)
       print *,'Error point r/lat/lon:',r_m,90.0 - theta/DEGREES_TO_RADIANS,phi/DEGREES_TO_RADIANS
       print *,'  idoubling/IFLAG: ',idoubling,IFLAG_MANTLE_NORMAL
       call exit_MPI(myrank,'Error  in get_model_check_idoubling() wrong doubling flag for top D" to d670 point')
@@ -437,7 +439,6 @@
   !
   else if (r_m > R670 .and. r_m < R220) then
     if (idoubling /= IFLAG_670_220) then
-      call xyz_2_rthetaphi_dble(x,y,z,r,theta,phi)
       print *,'Error point r/lat/lon:',r_m,90.0 - theta/DEGREES_TO_RADIANS,phi/DEGREES_TO_RADIANS
       print *,'  idoubling/IFLAG: ',idoubling,IFLAG_670_220
       call exit_MPI(myrank,'Error  in get_model_check_idoubling() wrong doubling flag for d670 to d220 point')
@@ -448,7 +449,6 @@
   !
   else if (r_m > R220) then
     if (idoubling /= IFLAG_220_80 .and. idoubling /= IFLAG_80_MOHO .and. idoubling /= IFLAG_CRUST) then
-      call xyz_2_rthetaphi_dble(x,y,z,r,theta,phi)
       print *,'Error point r/lat/lon:',r_m,90.0 - theta/DEGREES_TO_RADIANS,phi/DEGREES_TO_RADIANS
       print *,'  idoubling/IFLAG: ',idoubling,IFLAG_220_80,IFLAG_80_MOHO,IFLAG_CRUST
       call exit_MPI(myrank,'Error  in get_model_check_idoubling() wrong doubling flag for d220 to Moho to surface point')

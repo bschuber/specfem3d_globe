@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -36,7 +36,8 @@
                                            A_array_rotation,B_array_rotation, &
                                            A_array_rotation_lddrk,B_array_rotation_lddrk, &
                                            displfluid,accelfluid, &
-                                           div_displfluid,iphase,sum_terms)
+                                           div_displfluid,iphase,sum_terms, &
+                                           pgrav_outer_core)
 
 ! this routine is optimized for NGLLX = NGLLY = NGLLZ = 5 using the Deville et al. (2002) inlined matrix-matrix products
 
@@ -45,6 +46,7 @@
     NSPEC_OUTER_CORE_3DMOVIE,NSPEC_OUTER_CORE, &
     ROTATION_VAL,GRAVITY_VAL, &
     NSTAGE,ALPHA_LDDRK,BETA_LDDRK, &
+    FULL_GRAVITY_VAL,DISCARD_GCONTRIB, &
     m1,m2
 
   use specfem_par, only: &
@@ -62,10 +64,6 @@
 
   use specfem_par, only: wgllwgll_xy_3D,wgllwgll_xz_3D,wgllwgll_yz_3D
 
-#ifdef USE_MCM
-  use constants, only: SEM3D_NF
-#endif
-
 #ifdef FORCE_VECTORIZATION
   use specfem_par_outercore, only: &
     ibool_inv_tbl => ibool_inv_tbl_outer_core, &
@@ -73,6 +71,10 @@
     num_globs => num_globs_outer_core, &
     phase_iglob => phase_iglob_outer_core
 #endif
+
+  ! full gravity
+  use specfem_par_full_gravity, only: &
+    gravity_rho_g_over_kappa => gravity_rho_g_over_kappa_outer_core
 
   implicit none
 
@@ -86,20 +88,6 @@
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_ROT),intent(inout) :: &
     A_array_rotation_lddrk,B_array_rotation_lddrk
 
-#ifdef USE_MCM
-  ! displacement and acceleration
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB),intent(in) :: displfluid
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLOB),intent(inout) :: accelfluid
-
-  ! divergence of displacement
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE_3DMOVIE),intent(out) :: div_displfluid
-
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE),intent(out) :: sum_terms
-
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-
-#else
   ! displacement and acceleration
   real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: displfluid
   real(kind=CUSTOM_REAL), dimension(NGLOB),intent(inout) :: accelfluid
@@ -109,10 +97,11 @@
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_OUTER_CORE),intent(out) :: sum_terms
 
-#endif
-
   ! inner/outer element run flag
   integer,intent(in) :: iphase
+
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: pgrav_outer_core
 
   ! local parameters
   ! for gravity
@@ -125,25 +114,14 @@
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: A_rotation,B_rotation
 
   integer :: ispec,iglob
-  real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
+  real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl,jacobianl
 
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: dpotentialdxl,dpotentialdyl,dpotentialdzl
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
-
-  ! Deville
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: chi_elem
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: temp1,temp2,temp3
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: newtemp1,newtemp2,newtemp3
-#else
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: dpotentialdxl,dpotentialdyl,dpotentialdzl
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: jacobianl
 
   ! Deville
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: chi_elem
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: temp1,temp2,temp3
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: newtemp1,newtemp2,newtemp3
-#endif
 
   integer :: num_elements,ispec_p
   integer :: i,j,k
@@ -157,7 +135,7 @@
 !   big loop over all spectral elements in the fluid
 ! ****************************************************
 
-  if (MOVIE_VOLUME .and. NSPEC_OUTER_CORE_3DMOVIE /= 1 .and. (iphase == 1)) then
+  if (MOVIE_VOLUME .and. NSPEC_OUTER_CORE_3DMOVIE > 1 .and. (iphase == 1)) then
     div_displfluid(:,:,:,:) = 0._CUSTOM_REAL
   endif
 
@@ -185,16 +163,17 @@
 ! openmp solver
 !$OMP PARALLEL DEFAULT(NONE) &
 !$OMP SHARED( deriv, &
-!$OMP num_elements, phase_ispec_inner, iphase, ibool, displfluid, &
-!$OMP gravity_pre_store, &
-!$OMP deltat, two_omega_earth, timeval, A_array_rotation, B_array_rotation, &
-!$OMP MOVIE_VOLUME, &
-!$OMP accelfluid, USE_LDDRK, A_array_rotation_lddrk, &
+!$OMP num_elements, phase_ispec_inner, iphase, ibool, &
+!$OMP displfluid, accelfluid, &
+!$OMP gravity_pre_store, gravity_rho_g_over_kappa, pgrav_outer_core, &
+!$OMP deltat, two_omega_earth, timeval, &
+!$OMP A_array_rotation, B_array_rotation, &
+!$OMP A_array_rotation_lddrk, B_array_rotation_lddrk, &
 !$OMP sum_terms, &
 #ifdef FORCE_VECTORIZATION
 !$OMP ibool_inv_tbl, ibool_inv_st, num_globs, phase_iglob, &
 #endif
-!$OMP istage, B_array_rotation_lddrk, div_displfluid ) &
+!$OMP istage, div_displfluid ) &
 !$OMP PRIVATE( &
 !$OMP ispec_p, ispec, i, j, k, iglob, chi_elem, &
 !$OMP xixl, xiyl, xizl, etaxl, etayl, etazl, gammaxl, gammayl, gammazl, jacobianl, &
@@ -209,7 +188,9 @@
 !$OMP newtemp1, newtemp2, newtemp3 ) &
 !$OMP FIRSTPRIVATE( hprime_xx, hprime_xxT, hprimewgll_xxT, hprimewgll_xx, &
 !$OMP wgllwgll_yz_3D, wgllwgll_xz_3D, wgllwgll_xy_3D, wgll_cube, &
-!$OMP MYALPHA_LDDRK,MYBETA_LDDRK )
+!$OMP MYALPHA_LDDRK,MYBETA_LDDRK, &
+!$OMP USE_LDDRK,ROTATION_VAL,GRAVITY_VAL,FULL_GRAVITY_VAL,MOVIE_VOLUME, &
+!$OMP NSPEC_OUTER_CORE_3DMOVIE )
 
 !$OMP DO SCHEDULE(GUIDED)
   do ispec_p = 1,num_elements
@@ -226,13 +207,7 @@
         do i = 1,NGLLX
           iglob = ibool(i,j,k,ispec)
           ! gets "displacement"
-#ifdef USE_MCM
-         do iwf = 1,SEM3D_NF
-          chi_elem(iwf,i,j,k) = displfluid(iwf,iglob)
-         enddo
-#else
           chi_elem(i,j,k) = displfluid(iglob)
-#endif
         enddo
       enddo
     enddo
@@ -244,35 +219,35 @@
     ! computes 1. matrix multiplication for temp1
     ! computes 2. matrix multiplication for temp2
     ! computes 3. matrix multiplication for temp3
-    select case (NGLLX)
-    case (5)
-#ifdef USE_MCM
-      call mxm5_single_A(hprime_xx,m1,chi_elem,temp1,m2)
-      call mxm5_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
-      call mxm5_single_B(chi_elem,m2,hprime_xxT,temp3,m1)
-#else
-      call mxm5_single(hprime_xx,m1,chi_elem,temp1,m2)
-      call mxm5_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
-      call mxm5_single(chi_elem,m2,hprime_xxT,temp3,m1)
-#endif
-    case (6)
-      call mxm6_single(hprime_xx,m1,chi_elem,temp1,m2)
-      call mxm6_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
-      call mxm6_single(chi_elem,m2,hprime_xxT,temp3,m1)
-    case (7)
-      call mxm7_single(hprime_xx,m1,chi_elem,temp1,m2)
-      call mxm7_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
-      call mxm7_single(chi_elem,m2,hprime_xxT,temp3,m1)
-    case (8)
-      call mxm8_single(hprime_xx,m1,chi_elem,temp1,m2)
-      call mxm8_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
-      call mxm8_single(chi_elem,m2,hprime_xxT,temp3,m1)
-    end select
+    call mxm5_single(hprime_xx,m1,chi_elem,temp1,m2)
+    call mxm5_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
+    call mxm5_single(chi_elem,m2,hprime_xxT,temp3,m1)
 
-
+    ! note: this compute_forces_outer_core_Dev() routine is called for USE_DEVILLE_PRODUCTS_VAL == .true.
+    !       which is only the case for NGLLX == NGLLY == NGLLZ == 5
+    !
+    ! for more general cases one could do the following:
+    !select case (NGLLX)
+    !case (5)
+    !  call mxm5_single(hprime_xx,m1,chi_elem,temp1,m2)
+    !  call mxm5_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
+    !  call mxm5_single(chi_elem,m2,hprime_xxT,temp3,m1)
+    !case (6)
+    !  call mxm6_single(hprime_xx,m1,chi_elem,temp1,m2)
+    !  call mxm6_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
+    !  call mxm6_single(chi_elem,m2,hprime_xxT,temp3,m1)
+    !case (7)
+    !  call mxm7_single(hprime_xx,m1,chi_elem,temp1,m2)
+    !  call mxm7_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
+    !  call mxm7_single(chi_elem,m2,hprime_xxT,temp3,m1)
+    !case (8)
+    !  call mxm8_single(hprime_xx,m1,chi_elem,temp1,m2)
+    !  call mxm8_3dmat_single(chi_elem,m1,hprime_xxT,m1,temp2,NGLLX)
+    !  call mxm8_single(chi_elem,m2,hprime_xxT,temp3,m1)
+    !end select
 
     DO_LOOP_IJK
-      ! get derivatives of velocity potential with respect to x, y and z
+      ! get derivatives of potential with respect to x, y and z
       xixl = deriv(1,INDEX_IJK,ispec)
       xiyl = deriv(2,INDEX_IJK,ispec)
       xizl = deriv(3,INDEX_IJK,ispec)
@@ -283,25 +258,11 @@
       gammayl = deriv(8,INDEX_IJK,ispec)
       gammazl = deriv(9,INDEX_IJK,ispec)
 
-      ! compute the Jacobian
-      jacobianl(INDEX_IJK) = 1._CUSTOM_REAL / (xixl*(etayl*gammazl-etazl*gammayl) &
-                                             - xiyl*(etaxl*gammazl-etazl*gammaxl) &
-                                             + xizl*(etaxl*gammayl-etayl*gammaxl))
-
-#ifdef USE_MCM
-     do iwf = 1,SEM3D_NF
-      dpotentialdxl(iwf,INDEX_IJK) = xixl*temp1(iwf,INDEX_IJK) + etaxl*temp2(iwf,INDEX_IJK) + gammaxl*temp3(iwf,INDEX_IJK)
-      dpotentialdyl(iwf,INDEX_IJK) = xiyl*temp1(iwf,INDEX_IJK) + etayl*temp2(iwf,INDEX_IJK) + gammayl*temp3(iwf,INDEX_IJK)
-      dpotentialdzl(iwf,INDEX_IJK) = xizl*temp1(iwf,INDEX_IJK) + etazl*temp2(iwf,INDEX_IJK) + gammazl*temp3(iwf,INDEX_IJK)
-     enddo
-#else
       dpotentialdxl(INDEX_IJK) = xixl*temp1(INDEX_IJK) + etaxl*temp2(INDEX_IJK) + gammaxl*temp3(INDEX_IJK)
       dpotentialdyl(INDEX_IJK) = xiyl*temp1(INDEX_IJK) + etayl*temp2(INDEX_IJK) + gammayl*temp3(INDEX_IJK)
       dpotentialdzl(INDEX_IJK) = xizl*temp1(INDEX_IJK) + etazl*temp2(INDEX_IJK) + gammazl*temp3(INDEX_IJK)
-#endif
     ENDDO_LOOP_IJK
 
-#ifndef USE_MCM
     ! compute contribution of rotation and add to gradient of potential
     ! this term has no Z component
     if (ROTATION_VAL) then
@@ -363,7 +324,6 @@
         dpotentialdyl(INDEX_IJK) = dpotentialdyl(INDEX_IJK) + uy_rotation
       ENDDO_LOOP_IJK
     endif  ! end of section with rotation
-#endif
 
     ! add (chi/rho)grad(rho) term in no gravity case
     if (.not. GRAVITY_VAL) then
@@ -405,17 +365,9 @@
         vec_z = gravity_pre_store(3,iglob)
 
         ! grad(rho)/rho in Cartesian components
-#ifdef USE_MCM
-       do iwf = 1,SEM3D_NF
-        dpotentialdxl(iwf,INDEX_IJK) = dpotentialdxl(iwf,INDEX_IJK) + chi_elem(iwf,INDEX_IJK) * vec_x
-        dpotentialdyl(iwf,INDEX_IJK) = dpotentialdyl(iwf,INDEX_IJK) + chi_elem(iwf,INDEX_IJK) * vec_y
-        dpotentialdzl(iwf,INDEX_IJK) = dpotentialdzl(iwf,INDEX_IJK) + chi_elem(iwf,INDEX_IJK) * vec_z
-       enddo
-#else
         dpotentialdxl(INDEX_IJK) = dpotentialdxl(INDEX_IJK) + chi_elem(INDEX_IJK) * vec_x
         dpotentialdyl(INDEX_IJK) = dpotentialdyl(INDEX_IJK) + chi_elem(INDEX_IJK) * vec_y
         dpotentialdzl(INDEX_IJK) = dpotentialdzl(INDEX_IJK) + chi_elem(INDEX_IJK) * vec_z
-#endif
       ENDDO_LOOP_IJK
     endif
 
@@ -430,24 +382,14 @@
       gammaxl = deriv(7,INDEX_IJK,ispec)
       gammayl = deriv(8,INDEX_IJK,ispec)
       gammazl = deriv(9,INDEX_IJK,ispec)
+      jacobianl  = deriv(10,INDEX_IJK,ispec)
 
-#ifdef USE_MCM
-     do iwf = 1,SEM3D_NF
-      temp1(iwf,INDEX_IJK) = jacobianl(INDEX_IJK) * &
-                         (xixl*dpotentialdxl(iwf,INDEX_IJK) + xiyl*dpotentialdyl(iwf,INDEX_IJK) + xizl*dpotentialdzl(iwf,INDEX_IJK))
-      temp2(iwf,INDEX_IJK) = jacobianl(INDEX_IJK) * &
-                         (etaxl*dpotentialdxl(iwf,INDEX_IJK) + etayl*dpotentialdyl(iwf,INDEX_IJK) + etazl*dpotentialdzl(iwf,INDEX_IJK))
-      temp3(iwf,INDEX_IJK) = jacobianl(INDEX_IJK) * &
-                         (gammaxl*dpotentialdxl(iwf,INDEX_IJK) + gammayl*dpotentialdyl(iwf,INDEX_IJK) + gammazl*dpotentialdzl(iwf,INDEX_IJK))
-     enddo
-#else
-      temp1(INDEX_IJK) = jacobianl(INDEX_IJK) * &
+      temp1(INDEX_IJK) = jacobianl * &
                          (xixl*dpotentialdxl(INDEX_IJK) + xiyl*dpotentialdyl(INDEX_IJK) + xizl*dpotentialdzl(INDEX_IJK))
-      temp2(INDEX_IJK) = jacobianl(INDEX_IJK) * &
+      temp2(INDEX_IJK) = jacobianl * &
                          (etaxl*dpotentialdxl(INDEX_IJK) + etayl*dpotentialdyl(INDEX_IJK) + etazl*dpotentialdzl(INDEX_IJK))
-      temp3(INDEX_IJK) = jacobianl(INDEX_IJK) * &
+      temp3(INDEX_IJK) = jacobianl * &
                          (gammaxl*dpotentialdxl(INDEX_IJK) + gammayl*dpotentialdyl(INDEX_IJK) + gammazl*dpotentialdzl(INDEX_IJK))
-#endif
     ENDDO_LOOP_IJK
 
     ! second double-loop over GLL to compute all the terms along the x,y,z directions and assemble the contributions
@@ -459,47 +401,40 @@
     ! computes 1. matrix multiplication for newtemp1
     ! computes 2. matrix multiplication for newtemp2
     ! computes 3. matrix multiplication for newtemp3
-    select case (NGLLX)
-    case (5)
-#ifdef USE_MCM
-      call mxm5_single_A(hprimewgll_xxT,m1,temp1,newtemp1,m2)
-      call mxm5_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
-      call mxm5_single_B(temp3,m2,hprimewgll_xx,newtemp3,m1)
-#else
-      call mxm5_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
-      call mxm5_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
-      call mxm5_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
-#endif
-    case (6)
-      call mxm6_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
-      call mxm6_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
-      call mxm6_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
-    case (7)
-      call mxm7_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
-      call mxm7_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
-      call mxm7_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
-    case (8)
-      call mxm8_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
-      call mxm8_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
-      call mxm8_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
-    end select
+    call mxm5_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
+    call mxm5_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
+    call mxm5_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
+
+    ! note: this compute_forces_outer_core_Dev() routine is called for USE_DEVILLE_PRODUCTS_VAL == .true.
+    !       which is only the case for NGLLX == NGLLY == NGLLZ == 5
+    !
+    ! for more general cases one could do the following:
+    !select case (NGLLX)
+    !case (5)
+    !  call mxm5_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
+    !  call mxm5_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
+    !  call mxm5_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
+    !case (6)
+    !  call mxm6_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
+    !  call mxm6_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
+    !  call mxm6_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
+    !case (7)
+    !  call mxm7_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
+    !  call mxm7_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
+    !  call mxm7_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
+    !case (8)
+    !  call mxm8_single(hprimewgll_xxT,m1,temp1,newtemp1,m2)
+    !  call mxm8_3dmat_single(temp2,m1,hprimewgll_xx,m1,newtemp2,NGLLX)
+    !  call mxm8_single(temp3,m2,hprimewgll_xx,newtemp3,m1)
+    !end select
 
     ! sum contributions from each element to the global mesh and add gravity term
     DO_LOOP_IJK
-#ifdef USE_MCM
-     do iwf = 1,SEM3D_NF
-      sum_terms(iwf,INDEX_IJK,ispec) = - ( wgllwgll_yz_3D(INDEX_IJK)*newtemp1(iwf,INDEX_IJK) &
-                                         + wgllwgll_xz_3D(INDEX_IJK)*newtemp2(iwf,INDEX_IJK) &
-                                         + wgllwgll_xy_3D(INDEX_IJK)*newtemp3(iwf,INDEX_IJK))
-     enddo
-#else
       sum_terms(INDEX_IJK,ispec) = - ( wgllwgll_yz_3D(INDEX_IJK)*newtemp1(INDEX_IJK) &
                                      + wgllwgll_xz_3D(INDEX_IJK)*newtemp2(INDEX_IJK) &
                                      + wgllwgll_xy_3D(INDEX_IJK)*newtemp3(INDEX_IJK))
-#endif
     ENDDO_LOOP_IJK
 
-#ifndef USE_MCM
     ! adds gravity term
     if (GRAVITY_VAL) then
       DO_LOOP_IJK
@@ -513,17 +448,24 @@
         vec_z = gravity_pre_store(3,iglob)
 
         ! compute divergence of displacement
-        ! distinguish between single and double precision for reals
-        gravity_term = jacobianl(INDEX_IJK) * wgll_cube(INDEX_IJK) &
+        jacobianl  = deriv(10,INDEX_IJK,ispec)
+
+        gravity_term = jacobianl * wgll_cube(INDEX_IJK) &
                             * (dpotentialdxl(INDEX_IJK) * vec_x &
                              + dpotentialdyl(INDEX_IJK) * vec_y &
                              + dpotentialdzl(INDEX_IJK) * vec_z)
+
+        ! full gravity contribution
+        if (FULL_GRAVITY_VAL .and. .not. DISCARD_GCONTRIB) then
+          gravity_term = gravity_term &
+              - gravity_rho_g_over_kappa(iglob) * jacobianl * wgll_cube(INDEX_IJK) * pgrav_outer_core(iglob)
+        endif
 
         ! divergence of displacement field with gravity on
         ! note: these calculations are only considered for SIMULATION_TYPE == 1 .and. SAVE_FORWARD
         !          and one has set MOVIE_VOLUME_TYPE == 4 when MOVIE_VOLUME is .true.;
         !         in case of SIMULATION_TYPE == 3, it gets overwritten by compute_kernels_outer_core()
-        if (MOVIE_VOLUME .and. NSPEC_OUTER_CORE_3DMOVIE /= 1) then
+        if (MOVIE_VOLUME .and. NSPEC_OUTER_CORE_3DMOVIE > 1) then
           div_displfluid(INDEX_IJK,ispec) = dpotentialdxl(INDEX_IJK) * vec_x &
                                           + dpotentialdyl(INDEX_IJK) * vec_y &
                                           + dpotentialdzl(INDEX_IJK) * vec_z
@@ -533,7 +475,6 @@
         sum_terms(INDEX_IJK,ispec) = sum_terms(INDEX_IJK,ispec) + gravity_term
       ENDDO_LOOP_IJK
     endif
-#endif
 
   enddo   ! spectral element loop
 !$OMP ENDDO
@@ -558,13 +499,7 @@
     DO_LOOP_IJK
       iglob = ibool(INDEX_IJK,ispec)
 !$OMP ATOMIC
-#ifdef USE_MCM
-     do iwf = 1,SEM3D_NF
-      accelfluid(iwf,iglob) = accelfluid(iwf,iglob) + sum_terms(iwf,INDEX_IJK,ispec)
-     enddo
-#else
       accelfluid(iglob) = accelfluid(iglob) + sum_terms(INDEX_IJK,ispec)
-#endif
     ENDDO_LOOP_IJK
   enddo
 !$OMP ENDDO
@@ -588,14 +523,27 @@
 !
 ! please leave the routines here to help compilers inlining the code
 
-  subroutine mxm5_single(A,n1,B,C,n3)
+  pure subroutine mxm5_single(A,n1,B,C,n3)
+
+! we can force inlining (Intel compiler)
+#if defined __INTEL_COMPILER
+!DIR$ ATTRIBUTES FORCEINLINE :: mxm5_single
+#else
+! cray
+! note: with Cray Fortran versions >= 14 on Frontier, inlining this routine together with optimization -O3 leads to problems.
+!       for now, will avoid inlining by this directive INLINENEVER to allow for default compilation,
+!       otherwise the compilation flag -hipa0 would need to be added to suppress all inlining as well.
+!!DIR$ INLINEALWAYS mxm5_single
+!DIR$ INLINENEVER mxm5_single
+#endif
 
 ! 2-dimensional arrays (25,5)/(5,25)
 
   use constants_solver, only: CUSTOM_REAL
 
 #ifdef USE_XSMM
-  use my_libxsmm, only: libxsmm_smm_5_25_5,libxsmm_smm_25_5_5
+  !use my_libxsmm, only: libxsmm_smm_5_25_5,libxsmm_smm_25_5_5
+  use my_libxsmm, only: xmm1,xmm2,libxsmm_mmcall_abc => libxsmm_smmcall_abc
 #endif
 
   implicit none
@@ -614,10 +562,14 @@
   ! matrix-matrix multiplication C = alpha A * B + beta C
   if (n1 == 5) then
     ! with A(n1,n2) 5x5-matrix, B(n2,n3) 5x25-matrix and C(n1,n3) 5x25-matrix
-    call libxsmm_smm_5_25_5(a=A, b=B, c=C, pa=A, pb=B, pc=C)
+    !call libxsmm_smm_5_25_5(a=A, b=B, c=C, pa=A, pb=B, pc=C)
+    ! dispatch
+    call libxsmm_mmcall_abc(xmm1, A, B, C)
   else if (n1 == 25) then
     ! with A(n1,n2) 25x5-matrix, B(n2,n3) 5x5-matrix and C(n1,n3) 25x5-matrix
-    call libxsmm_smm_25_5_5(a=A, b=B, c=C, pa=A, pb=B, pc=C)
+    !call libxsmm_smm_25_5_5(a=A, b=B, c=C, pa=A, pb=B, pc=C)
+    ! dispatch
+    call libxsmm_mmcall_abc(xmm2, A, B, C)
   else
     stop 'Invalid n1 value for LibXSMM in mxm5_single routine'
   endif
@@ -639,228 +591,124 @@
 
   !-------------
 
-#ifdef USE_MCM
-  subroutine mxm5_single_A(A,n1,B,C,n3)
-
-! 2-dimensional arrays (25,5)/(5,25)
-
-  use constants_solver, only: CUSTOM_REAL
-
-#ifdef USE_XSMM
-  use my_libxsmm, only: libxsmm_smm_5_25_5,libxsmm_smm_25_5_5
-#endif
-
-  use constants, only: SEM3D_NF ! BS BS MCM
-
-  implicit none
-
-  integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,5,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n3),intent(out) :: C
-
-  ! local parameters
-  integer :: i,j
-
-#ifdef USE_MCM
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-#endif
-
-! note: on CPUs like Haswell or Sandy Bridge, the following will slow down computations
-!       however, on Intel Phi (KNC) it is still helpful
-#if defined(XSMM_FORCE_EVEN_IF_SLOWER) || ( defined(XSMM) && defined(__MIC__) )
-  ! matrix-matrix multiplication C = alpha A * B + beta C
-  if (n1 == 5) then
-    ! with A(n1,n2) 5x5-matrix, B(n2,n3) 5x25-matrix and C(n1,n3) 5x25-matrix
-    call libxsmm_smm_5_25_5(a=A, b=B, c=C, pa=A, pb=B, pc=C)
-  else if (n1 == 25) then
-    ! with A(n1,n2) 25x5-matrix, B(n2,n3) 5x5-matrix and C(n1,n3) 25x5-matrix
-    call libxsmm_smm_25_5_5(a=A, b=B, c=C, pa=A, pb=B, pc=C)
-  else
-    stop 'Invalid n1 value for LibXSMM in mxm5_single routine'
-  endif
-  return
-#endif
-
-  ! matrix-matrix multiplication
-  do j = 1,n3
-    do i = 1,n1
-     do iwf = 1,SEM3D_NF
-      C(iwf,i,j) =  A(i,1) * B(iwf,1,j) &
-              + A(i,2) * B(iwf,2,j) &
-              + A(i,3) * B(iwf,3,j) &
-              + A(i,4) * B(iwf,4,j) &
-              + A(i,5) * B(iwf,5,j)
-     enddo
-    enddo
-  enddo
-
-  end subroutine mxm5_single_A
+! unused so far..
+!
+!  subroutine mxm6_single(A,n1,B,C,n3)
+!
+!! two-dimensional arrays (36,6)/(6,36)
+!
+!  use constants, only: CUSTOM_REAL
+!
+!  implicit none
+!
+!  integer,intent(in) :: n1,n3
+!  real(kind=CUSTOM_REAL),dimension(n1,6),intent(in) :: A
+!  real(kind=CUSTOM_REAL),dimension(6,n3),intent(in) :: B
+!  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C
+!
+!  ! local parameters
+!  integer :: i,j
+!
+!  ! matrix-matrix multiplication
+!  do j = 1,n3
+!    do i = 1,n1
+!      C(i,j) =  A(i,1) * B(1,j) &
+!              + A(i,2) * B(2,j) &
+!              + A(i,3) * B(3,j) &
+!              + A(i,4) * B(4,j) &
+!              + A(i,5) * B(5,j) &
+!              + A(i,6) * B(6,j)
+!    enddo
+!  enddo
+!
+!  end subroutine mxm6_single
 
   !-------------
 
-  subroutine mxm5_single_B(A,n1,B,C,n3)
-
-! 2-dimensional arrays (25,5)/(5,25)
-
-  use constants_solver, only: CUSTOM_REAL
-
-#ifdef USE_XSMM
-  use my_libxsmm, only: libxsmm_smm_5_25_5,libxsmm_smm_25_5_5
-#endif
-
-  use constants, only: SEM3D_NF ! BS BS MCM
-
-  implicit none
-
-  integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,5),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n3),intent(out) :: C
-
-  ! local parameters
-  integer :: i,j
-
-#ifdef USE_MCM
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-#endif
-
-! note: on CPUs like Haswell or Sandy Bridge, the following will slow down computations
-!       however, on Intel Phi (KNC) it is still helpful
-#if defined(XSMM_FORCE_EVEN_IF_SLOWER) || ( defined(XSMM) && defined(__MIC__) )
-  ! matrix-matrix multiplication C = alpha A * B + beta C
-  if (n1 == 5) then
-    ! with A(n1,n2) 5x5-matrix, B(n2,n3) 5x25-matrix and C(n1,n3) 5x25-matrix
-    call libxsmm_smm_5_25_5(a=A, b=B, c=C, pa=A, pb=B, pc=C)
-  else if (n1 == 25) then
-    ! with A(n1,n2) 25x5-matrix, B(n2,n3) 5x5-matrix and C(n1,n3) 25x5-matrix
-    call libxsmm_smm_25_5_5(a=A, b=B, c=C, pa=A, pb=B, pc=C)
-  else
-    stop 'Invalid n1 value for LibXSMM in mxm5_single routine'
-  endif
-  return
-#endif
-
-  ! matrix-matrix multiplication
-  do j = 1,n3
-    do i = 1,n1
-     do iwf = 1,SEM3D_NF
-      C(iwf,i,j) =  A(iwf,i,1) * B(1,j) &
-              + A(iwf,i,2) * B(2,j) &
-              + A(iwf,i,3) * B(3,j) &
-              + A(iwf,i,4) * B(4,j) &
-              + A(iwf,i,5) * B(5,j)
-     enddo
-    enddo
-  enddo
-
-  end subroutine mxm5_single_B
-#endif
+! unused so far..
+!
+!  subroutine mxm7_single(A,n1,B,C,n3)
+!
+!! two-dimensional arrays (49,7)/(7,49)
+!
+!  use constants, only: CUSTOM_REAL
+!
+!  implicit none
+!
+!  integer,intent(in) :: n1,n3
+!  real(kind=CUSTOM_REAL),dimension(n1,7),intent(in) :: A
+!  real(kind=CUSTOM_REAL),dimension(7,n3),intent(in) :: B
+!  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C
+!
+!  ! local parameters
+!  integer :: i,j
+!
+!  ! matrix-matrix multiplication
+!  do j = 1,n3
+!    do i = 1,n1
+!      C(i,j) =  A(i,1) * B(1,j) &
+!              + A(i,2) * B(2,j) &
+!              + A(i,3) * B(3,j) &
+!              + A(i,4) * B(4,j) &
+!              + A(i,5) * B(5,j) &
+!              + A(i,6) * B(6,j) &
+!              + A(i,7) * B(7,j)
+!    enddo
+!  enddo
+!
+!  end subroutine mxm7_single
 
   !-------------
 
-  subroutine mxm6_single(A,n1,B,C,n3)
-
-! two-dimensional arrays (36,6)/(6,36)
-
-  use constants, only: CUSTOM_REAL
-
-  implicit none
-
-  integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(n1,6),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(6,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C
-
-  ! local parameters
-  integer :: i,j
-
-  ! matrix-matrix multiplication
-  do j = 1,n3
-    do i = 1,n1
-      C(i,j) =  A(i,1) * B(1,j) &
-              + A(i,2) * B(2,j) &
-              + A(i,3) * B(3,j) &
-              + A(i,4) * B(4,j) &
-              + A(i,5) * B(5,j) &
-              + A(i,6) * B(6,j)
-    enddo
-  enddo
-
-  end subroutine mxm6_single
-
-  !-------------
-
-  subroutine mxm7_single(A,n1,B,C,n3)
-
-! two-dimensional arrays (49,7)/(7,49)
-
-  use constants, only: CUSTOM_REAL
-
-  implicit none
-
-  integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(n1,7),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(7,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C
-
-  ! local parameters
-  integer :: i,j
-
-  ! matrix-matrix multiplication
-  do j = 1,n3
-    do i = 1,n1
-      C(i,j) =  A(i,1) * B(1,j) &
-              + A(i,2) * B(2,j) &
-              + A(i,3) * B(3,j) &
-              + A(i,4) * B(4,j) &
-              + A(i,5) * B(5,j) &
-              + A(i,6) * B(6,j) &
-              + A(i,7) * B(7,j)
-    enddo
-  enddo
-
-  end subroutine mxm7_single
-
-  !-------------
-
-  subroutine mxm8_single(A,n1,B,C,n3)
-
-! two-dimensional arrays (64,8)/(8,64)
-
-  use constants, only: CUSTOM_REAL
-
-  implicit none
-
-  integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(n1,8),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(8,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C
-
-  ! local parameters
-  integer :: i,j
-
-  ! matrix-matrix multiplication
-  do j = 1,n3
-    do i = 1,n1
-      C(i,j) =  A(i,1) * B(1,j) &
-              + A(i,2) * B(2,j) &
-              + A(i,3) * B(3,j) &
-              + A(i,4) * B(4,j) &
-              + A(i,5) * B(5,j) &
-              + A(i,6) * B(6,j) &
-              + A(i,7) * B(7,j) &
-              + A(i,8) * B(8,j)
-    enddo
-  enddo
-
-  end subroutine mxm8_single
+! unused so far..
+!
+!  subroutine mxm8_single(A,n1,B,C,n3)
+!
+!! two-dimensional arrays (64,8)/(8,64)
+!
+!  use constants, only: CUSTOM_REAL
+!
+!  implicit none
+!
+!  integer,intent(in) :: n1,n3
+!  real(kind=CUSTOM_REAL),dimension(n1,8),intent(in) :: A
+!  real(kind=CUSTOM_REAL),dimension(8,n3),intent(in) :: B
+!  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C
+!
+!  ! local parameters
+!  integer :: i,j
+!
+!  ! matrix-matrix multiplication
+!  do j = 1,n3
+!    do i = 1,n1
+!      C(i,j) =  A(i,1) * B(1,j) &
+!              + A(i,2) * B(2,j) &
+!              + A(i,3) * B(3,j) &
+!              + A(i,4) * B(4,j) &
+!              + A(i,5) * B(5,j) &
+!              + A(i,6) * B(6,j) &
+!              + A(i,7) * B(7,j) &
+!              + A(i,8) * B(8,j)
+!    enddo
+!  enddo
+!
+!  end subroutine mxm8_single
 
 !--------------------------------------------------------------------------------------------
 
-  subroutine mxm5_3dmat_single(A,n1,B,n2,C,n3)
+  pure subroutine mxm5_3dmat_single(A,n1,B,n2,C,n3)
+
+! we can force inlining (Intel compiler)
+#if defined __INTEL_COMPILER
+!DIR$ ATTRIBUTES FORCEINLINE :: mxm5_3dmat_single
+#else
+! cray
+! note: with Cray Fortran versions >= 14 on Frontier, inlining this routine together with optimization -O3 leads to problems.
+!       for now, will avoid inlining by this directive INLINENEVER to allow for default compilation,
+!       otherwise the compilation flag -hipa0 would need to be added to suppress all inlining as well.
+!!DIR$ INLINEALWAYS mxm5_3dmat_single
+!DIR$ INLINENEVER mxm5_3dmat_single
+#endif
 
 ! 3-dimensional arrays (5,5,5) for A and C
 
@@ -869,33 +717,19 @@
 ! note: on CPUs like Haswell or Sandy Bridge, the following will slow down computations
 !       however, on Intel Phi (KNC) it is still helpful (speedup +3%)
 #if defined(XSMM_FORCE_EVEN_IF_SLOWER) || ( defined(XSMM) && defined(__MIC__) )
-  use my_libxsmm, only: libxsmm_smm_5_5_5
-#endif
-
-#ifdef USE_MCM
-  use constants, only: SEM3D_NF ! BS BS MCM
+  !use my_libxsmm, only: libxsmm_smm_5_5_5
+  use my_libxsmm, only: xmm3,libxsmm_mmcall_abc => libxsmm_smmcall_abc
 #endif
 
   implicit none
 
   integer,intent(in) :: n1,n2,n3
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,5,n3),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n2,n3),intent(out) :: C
-#else
   real(kind=CUSTOM_REAL),dimension(n1,5,n3),intent(in) :: A
   real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
   real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C
-#endif
 
   ! local parameters
   integer :: i,j,k
-
-#ifdef USE_MCM
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-#endif
 
 #if defined(XSMM_FORCE_EVEN_IF_SLOWER) || ( defined(XSMM) && defined(__MIC__) )
   ! matrix-matrix multiplication C = alpha A * B + beta C
@@ -904,13 +738,16 @@
   !do k = 1,5
   !  call libxsmm_call(xmm3, A(:,:,k), B, C(:,:,k))
   !enddo
-
+  ! dispatch
+  do k = 1,5
+    call libxsmm_mmcall_abc(xmm3, A(1,1,k), B, C(1,1,k))
+  enddo
   ! unrolled
-  call libxsmm_smm_5_5_5(a=A(1,1,1), b=B, c=C(1,1,1),pa=A(1,1,1+1), pb=B, pc=C(1,1,1+1))
-  call libxsmm_smm_5_5_5(a=A(1,1,2), b=B, c=C(1,1,2),pa=A(1,1,2+1), pb=B, pc=C(1,1,2+1))
-  call libxsmm_smm_5_5_5(a=A(1,1,3), b=B, c=C(1,1,3),pa=A(1,1,3+1), pb=B, pc=C(1,1,3+1))
-  call libxsmm_smm_5_5_5(a=A(1,1,4), b=B, c=C(1,1,4),pa=A(1,1,4+1), pb=B, pc=C(1,1,4+1))
-  call libxsmm_smm_5_5_5(a=A(1,1,5), b=B, c=C(1,1,5),pa=A(1,1,1), pb=B, pc=C(1,1,1))
+  !call libxsmm_smm_5_5_5(a=A(1,1,1), b=B, c=C(1,1,1),pa=A(1,1,1+1), pb=B, pc=C(1,1,1+1))
+  !call libxsmm_smm_5_5_5(a=A(1,1,2), b=B, c=C(1,1,2),pa=A(1,1,2+1), pb=B, pc=C(1,1,2+1))
+  !call libxsmm_smm_5_5_5(a=A(1,1,3), b=B, c=C(1,1,3),pa=A(1,1,3+1), pb=B, pc=C(1,1,3+1))
+  !call libxsmm_smm_5_5_5(a=A(1,1,4), b=B, c=C(1,1,4),pa=A(1,1,4+1), pb=B, pc=C(1,1,4+1))
+  !call libxsmm_smm_5_5_5(a=A(1,1,5), b=B, c=C(1,1,5),pa=A(1,1,1), pb=B, pc=C(1,1,1))
   return
 #endif
 
@@ -919,21 +756,11 @@
     do i = 1,n1
       ! for efficiency it is better to leave this loop on k inside, it leads to slightly faster code
       do k = 1,n3
-#ifdef USE_MCM
-       do iwf = 1,SEM3D_NF
-        C(iwf,i,j,k) =  A(iwf,i,1,k) * B(1,j) &
-                  + A(iwf,i,2,k) * B(2,j) &
-                  + A(iwf,i,3,k) * B(3,j) &
-                  + A(iwf,i,4,k) * B(4,j) &
-                  + A(iwf,i,5,k) * B(5,j)
-       enddo
-#else
-        C(iwf,i,j,k) =  A(i,1,k) * B(1,j) &
+        C(i,j,k) =  A(i,1,k) * B(1,j) &
                   + A(i,2,k) * B(2,j) &
                   + A(i,3,k) * B(3,j) &
                   + A(i,4,k) * B(4,j) &
                   + A(i,5,k) * B(5,j)
-#endif
       enddo
     enddo
   enddo
@@ -942,108 +769,114 @@
 
   !-------------
 
-  subroutine mxm6_3dmat_single(A,n1,B,n2,C,n3)
-
-! three-dimensional arrays (6,6,6) for A and C
-
-  use constants, only: CUSTOM_REAL
-
-  implicit none
-
-  integer,intent(in) :: n1,n2,n3
-  real(kind=CUSTOM_REAL),dimension(n1,6,n3),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(6,n2),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C
-
-  ! local parameters
-  integer :: i,j,k
-
-  ! matrix-matrix multiplication
-  do k = 1,n3
-    do j = 1,n2
-      do i = 1,n1
-        C(i,j,k) =  A(i,1,k) * B(1,j) &
-                  + A(i,2,k) * B(2,j) &
-                  + A(i,3,k) * B(3,j) &
-                  + A(i,4,k) * B(4,j) &
-                  + A(i,5,k) * B(5,j) &
-                  + A(i,6,k) * B(6,j)
-      enddo
-    enddo
-  enddo
-
-  end subroutine mxm6_3dmat_single
-
-  !-------------
-
-  subroutine mxm7_3dmat_single(A,n1,B,n2,C,n3)
-
-! three-dimensional arrays (7,7,7) for A and C
-
-  use constants, only: CUSTOM_REAL
-
-  implicit none
-
-  integer,intent(in) :: n1,n2,n3
-  real(kind=CUSTOM_REAL),dimension(n1,7,n3),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(7,n2),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C
-
-  ! local parameters
-  integer :: i,j,k
-
-  ! matrix-matrix multiplication
-  do k = 1,n3
-    do j = 1,n2
-      do i = 1,n1
-        C(i,j,k) =  A(i,1,k) * B(1,j) &
-                  + A(i,2,k) * B(2,j) &
-                  + A(i,3,k) * B(3,j) &
-                  + A(i,4,k) * B(4,j) &
-                  + A(i,5,k) * B(5,j) &
-                  + A(i,6,k) * B(6,j) &
-                  + A(i,7,k) * B(7,j)
-      enddo
-    enddo
-  enddo
-
-  end subroutine mxm7_3dmat_single
+! unused so far..
+!
+!  subroutine mxm6_3dmat_single(A,n1,B,n2,C,n3)
+!
+!! three-dimensional arrays (6,6,6) for A and C
+!
+!  use constants, only: CUSTOM_REAL
+!
+!  implicit none
+!
+!  integer,intent(in) :: n1,n2,n3
+!  real(kind=CUSTOM_REAL),dimension(n1,6,n3),intent(in) :: A
+!  real(kind=CUSTOM_REAL),dimension(6,n2),intent(in) :: B
+!  real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C
+!
+!  ! local parameters
+!  integer :: i,j,k
+!
+!  ! matrix-matrix multiplication
+!  do k = 1,n3
+!    do j = 1,n2
+!      do i = 1,n1
+!        C(i,j,k) =  A(i,1,k) * B(1,j) &
+!                  + A(i,2,k) * B(2,j) &
+!                  + A(i,3,k) * B(3,j) &
+!                  + A(i,4,k) * B(4,j) &
+!                  + A(i,5,k) * B(5,j) &
+!                  + A(i,6,k) * B(6,j)
+!      enddo
+!    enddo
+!  enddo
+!
+!  end subroutine mxm6_3dmat_single
 
   !-------------
 
-  subroutine mxm8_3dmat_single(A,n1,B,n2,C,n3)
+! unused so far..
+!
+!  subroutine mxm7_3dmat_single(A,n1,B,n2,C,n3)
+!
+!! three-dimensional arrays (7,7,7) for A and C
+!
+!  use constants, only: CUSTOM_REAL
+!
+!  implicit none
+!
+!  integer,intent(in) :: n1,n2,n3
+!  real(kind=CUSTOM_REAL),dimension(n1,7,n3),intent(in) :: A
+!  real(kind=CUSTOM_REAL),dimension(7,n2),intent(in) :: B
+!  real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C
+!
+!  ! local parameters
+!  integer :: i,j,k
+!
+!  ! matrix-matrix multiplication
+!  do k = 1,n3
+!    do j = 1,n2
+!      do i = 1,n1
+!        C(i,j,k) =  A(i,1,k) * B(1,j) &
+!                  + A(i,2,k) * B(2,j) &
+!                  + A(i,3,k) * B(3,j) &
+!                  + A(i,4,k) * B(4,j) &
+!                  + A(i,5,k) * B(5,j) &
+!                  + A(i,6,k) * B(6,j) &
+!                  + A(i,7,k) * B(7,j)
+!      enddo
+!    enddo
+!  enddo
+!
+!  end subroutine mxm7_3dmat_single
 
-! three-dimensional arrays (8,8,8) for A and C
+  !-------------
 
-  use constants, only: CUSTOM_REAL
-
-  implicit none
-
-  integer,intent(in) :: n1,n2,n3
-  real(kind=CUSTOM_REAL),dimension(n1,8,n3),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(8,n2),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C
-
-  ! local parameters
-  integer :: i,j,k
-
-  ! matrix-matrix multiplication
-  do k = 1,n3
-    do j = 1,n2
-      do i = 1,n1
-        C(i,j,k) =  A(i,1,k) * B(1,j) &
-                  + A(i,2,k) * B(2,j) &
-                  + A(i,3,k) * B(3,j) &
-                  + A(i,4,k) * B(4,j) &
-                  + A(i,5,k) * B(5,j) &
-                  + A(i,6,k) * B(6,j) &
-                  + A(i,7,k) * B(7,j) &
-                  + A(i,8,k) * B(8,j)
-      enddo
-    enddo
-  enddo
-
-  end subroutine mxm8_3dmat_single
+! unused so far..
+!
+!  subroutine mxm8_3dmat_single(A,n1,B,n2,C,n3)
+!
+!! three-dimensional arrays (8,8,8) for A and C
+!
+!  use constants, only: CUSTOM_REAL
+!
+!  implicit none
+!
+!  integer,intent(in) :: n1,n2,n3
+!  real(kind=CUSTOM_REAL),dimension(n1,8,n3),intent(in) :: A
+!  real(kind=CUSTOM_REAL),dimension(8,n2),intent(in) :: B
+!  real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C
+!
+!  ! local parameters
+!  integer :: i,j,k
+!
+!  ! matrix-matrix multiplication
+!  do k = 1,n3
+!    do j = 1,n2
+!      do i = 1,n1
+!        C(i,j,k) =  A(i,1,k) * B(1,j) &
+!                  + A(i,2,k) * B(2,j) &
+!                  + A(i,3,k) * B(3,j) &
+!                  + A(i,4,k) * B(4,j) &
+!                  + A(i,5,k) * B(5,j) &
+!                  + A(i,6,k) * B(6,j) &
+!                  + A(i,7,k) * B(7,j) &
+!                  + A(i,8,k) * B(8,j)
+!      enddo
+!    enddo
+!  enddo
+!
+!  end subroutine mxm8_3dmat_single
 
   end subroutine compute_forces_outer_core_Dev
 

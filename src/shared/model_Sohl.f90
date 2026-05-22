@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -109,16 +109,17 @@
 !
 
 
-  subroutine model_Sohl(x,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL, &
-                        ONE_CRUST,check_doubling_flag)
+  subroutine model_Sohl(x,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL,check_doubling_flag)
 
   use constants, only: PI,GRAV, &
     IFLAG_CRUST,IFLAG_220_80,IFLAG_670_220,IFLAG_80_MOHO,IFLAG_MANTLE_NORMAL, &
     IFLAG_TOP_CENTRAL_CUBE,IFLAG_INNER_CORE_NORMAL,IFLAG_OUTER_CORE_NORMAL, &
     IFLAG_BOTTOM_CENTRAL_CUBE,IFLAG_IN_FICTITIOUS_CUBE,IFLAG_MIDDLE_CENTRAL_CUBE, &
-    SUPPRESS_CRUSTAL_MESH,REFERENCE_MODEL_SOHL,REFERENCE_MODEL_SOHL_B
+    SUPPRESS_CRUSTAL_MESH, &
+    REFERENCE_MODEL_SOHL,REFERENCE_MODEL_SOHL_B, &
+    REFERENCE_MODEL_CASE65TAY,REFERENCE_MODEL_MARS_1D
 
-  use shared_parameters, only: R_PLANET,RHOAV,REFERENCE_1D_MODEL
+  use shared_parameters, only: R_PLANET,RHOAV,REFERENCE_1D_MODEL,ONE_CRUST
 
   use model_sohl_par
 
@@ -127,7 +128,7 @@
 ! given a normalized radius x, gives the non-dimensionalized density rho,
 ! speeds vp and vs, and the quality factors Qkappa and Qmu
 
-  logical,intent(in) :: CRUSTAL,ONE_CRUST,check_doubling_flag
+  logical,intent(in) :: CRUSTAL,check_doubling_flag
 
   integer,intent(in) :: idoubling
 
@@ -203,8 +204,13 @@
 
 ! determines material properties
 
+! note: this routine will be called for gravity/no-gravity to set density gradients and gravitational effects, also for
+!       moon models other than Sohl, like 1D_case65TAY. in that case, we'll take the Sohl A model as reference.
+!
   select case(REFERENCE_1D_MODEL)
-  case (REFERENCE_MODEL_SOHL)
+  case (REFERENCE_MODEL_SOHL, &
+        REFERENCE_MODEL_CASE65TAY, &
+        REFERENCE_MODEL_MARS_1D)
     ! Model A
     !
     !--- inner core
@@ -216,152 +222,152 @@
       !vs=2.4d0
       ! constant values for inner core
       ! todo: shouldn't we have therefore drhodr = 0 ? probably doesn't matter yet...
-      rho=8.752d0
-      vp=7.3d0
-      vs=3d0
-      Qmu=84.6d0
-      Qkappa=1327.7d0
+      rho = 8.752d0
+      vp = 7.3d0
+      vs = 3d0
+      Qmu = 84.6d0
+      Qkappa = 1327.7d0
     !
     !--- outer core
     !
     else if (r > SOHL_RICB .and. r <= SOHL_RCMB) then
       drhodr=-13.4654d-3-2.0d0*1.6906d0*x-3.0d0*0.4225d0*x*x
-      rho=7.2942d0-13.4654d-3*x-1.6906d0*x*x-0.4225d0*x*x*x
-      vp=6.5395d0-22.5299d-3*x-2.3767d0*x*x-7.2716d-1*x*x*x
-      vs=0.0d0
-      Qmu=0.0d0
-      Qkappa=57827.0d0
+      rho = 7.2942d0-13.4654d-3*x-1.6906d0*x*x-0.4225d0*x*x*x
+      vp = 6.5395d0-22.5299d-3*x-2.3767d0*x*x-7.2716d-1*x*x*x
+      vs = 0.0d0
+      Qmu = 0.0d0
+      Qkappa = 57827.0d0
     !
     !--- D" at the base of the mantle
     !
     else if (r > SOHL_RCMB .and. r <= SOHL_RTOPDDOUBLEPRIME) then
       drhodr=-0.5184d0-2.0d0*3.2190d-2*x-3.0d0*1.3738d-1*x*x
-      rho=4.5706d0-0.5184d0*x-3.2190d-2*x*x-1.3738d-1*x*x*x
-      vp=11.4166d0-9.0421d-1*x-2.6380d0*x*x+9.4287d-1*x*x*x
-      vs=6.7644d0-2.3139d0*x+1.7809d0*x*x-1.5312d0*x*x*x
-      Qmu=312.0d0
-      Qkappa=57827.0d0
+      rho = 4.5706d0-0.5184d0*x-3.2190d-2*x*x-1.3738d-1*x*x*x
+      vp = 11.4166d0-9.0421d-1*x-2.6380d0*x*x+9.4287d-1*x*x*x
+      vs = 6.7644d0-2.3139d0*x+1.7809d0*x*x-1.5312d0*x*x*x
+      Qmu = 312.0d0
+      Qkappa = 57827.0d0
     !
     !--- mantle: from top of D" to d670
     !
     else if (r > SOHL_RTOPDDOUBLEPRIME .and. r <= SOHL_R771) then
       drhodr=-0.5184d0-2.0d0*3.2190d-2*x-3.0d0*1.3738d-1*x*x
-      rho=4.5706d0-0.5184d0*x-3.2190d-2*x*x-1.3738d-1*x*x*x
-      vp=11.4166d0-9.0421d-1*x-2.6380d0*x*x+9.4287d-1*x*x*x
-      vs=6.7644d0-2.3139d0*x+1.7809d0*x*x-1.5312d0*x*x*x
-      Qmu=312.0d0
-      Qkappa=57827.0d0
+      rho = 4.5706d0-0.5184d0*x-3.2190d-2*x*x-1.3738d-1*x*x*x
+      vp = 11.4166d0-9.0421d-1*x-2.6380d0*x*x+9.4287d-1*x*x*x
+      vs = 6.7644d0-2.3139d0*x+1.7809d0*x*x-1.5312d0*x*x*x
+      Qmu = 312.0d0
+      Qkappa = 57827.0d0
 
     else if (r > SOHL_R771 .and. r <= SOHL_R670) then
       drhodr=-5.8162d-1+2.0d0*1.7083d-1*x-3.0d0*3.0264d-1*x*x
-      rho=4.4067d0-5.8162d-1*x+1.7083d-1*x*x-3.0264d-1*x*x*x
-      vp=11.8365d0-4.1713d0*x+3.1366d0*x*x-2.5691d0*x*x*x
-      vs=6.5172d0-1.8055d0*x+8.0800d-1*x*x-9.5676d-1*x*x*x
-      Qmu=312.0d0
-      Qkappa=57827.0d0
+      rho = 4.4067d0-5.8162d-1*x+1.7083d-1*x*x-3.0264d-1*x*x*x
+      vp = 11.8365d0-4.1713d0*x+3.1366d0*x*x-2.5691d0*x*x*x
+      vs = 6.5172d0-1.8055d0*x+8.0800d-1*x*x-9.5676d-1*x*x*x
+      Qmu = 312.0d0
+      Qkappa = 57827.0d0
     !
     !--- mantle: above d670
     !
     else if (r > SOHL_R670 .and. r <= SOHL_R600) then
       drhodr=-0.8166d0+2.0d0*0.4844d0*x-3.0d0*0.4175d0*x*x
-      rho=4.1601d0-0.8166d0*x+0.4844d0*x*x-0.4175d0*x*x*x
-      vp=11.9300d0-4.8826d0*x+3.5016d0*x*x-2.5538d0*x*x*x
-      vs=6.5847d0-2.5543d0*x+1.6024d0*x*x-1.2675d0*x*x*x
-      Qmu=143.0d0
-      Qkappa=57827.0d0
+      rho = 4.1601d0-0.8166d0*x+0.4844d0*x*x-0.4175d0*x*x*x
+      vp = 11.9300d0-4.8826d0*x+3.5016d0*x*x-2.5538d0*x*x*x
+      vs = 6.5847d0-2.5543d0*x+1.6024d0*x*x-1.2675d0*x*x*x
+      Qmu = 143.0d0
+      Qkappa = 57827.0d0
 
     else if (r > SOHL_R600 .and. r <= SOHL_R400) then
       drhodr=-0.8166d0+2.0d0*0.4844d0*x-3.0d0*0.4175d0*x*x
-      rho=4.1601d0-0.8166d0*x+0.4844d0*x*x-0.4175d0*x*x*x
-      vp=11.9300d0-4.8826d0*x+3.5016d0*x*x-2.5538d0*x*x*x
-      vs=6.5847d0-2.5543d0*x+1.6024d0*x*x-1.2675d0*x*x*x
-      Qmu=143.0d0
-      Qkappa=57827.0d0
+      rho = 4.1601d0-0.8166d0*x+0.4844d0*x*x-0.4175d0*x*x*x
+      vp = 11.9300d0-4.8826d0*x+3.5016d0*x*x-2.5538d0*x*x*x
+      vs = 6.5847d0-2.5543d0*x+1.6024d0*x*x-1.2675d0*x*x*x
+      Qmu = 143.0d0
+      Qkappa = 57827.0d0
 
     else if (r > SOHL_R400 .and. r <= SOHL_R220) then
       drhodr=-0.8166d0+2.0d0*0.4844d0*x-3.0d0*0.4175d0*x*x
-      rho=4.1601d0-0.8166d0*x+0.4844d0*x*x-0.4175d0*x*x*x
-      vp=11.9300d0-4.8826d0*x+3.5016d0*x*x-2.5538d0*x*x*x
-      vs=6.5847d0-2.5543d0*x+1.6024d0*x*x-1.2675d0*x*x*x
-      Qmu=143.0d0
-      Qkappa=57827.0d0
+      rho = 4.1601d0-0.8166d0*x+0.4844d0*x*x-0.4175d0*x*x*x
+      vp = 11.9300d0-4.8826d0*x+3.5016d0*x*x-2.5538d0*x*x*x
+      vs = 6.5847d0-2.5543d0*x+1.6024d0*x*x-1.2675d0*x*x*x
+      Qmu = 143.0d0
+      Qkappa = 57827.0d0
 
     else if (r > SOHL_R220 .and. r <= SOHL_R80) then
       drhodr=-3.4678d01+2.0d0*4.0167d01*x-3.0d0*1.5572d01*x*x
-      rho=1.3572d01-3.4678d01*x+4.0167d01*x*x-1.5572d01*x*x*x
-      vp=1.5559d01-1.7460d01*x+1.8004d01*x*x-8.1157d0*x*x*x
-      vs=2.2395d01-5.7011d01*x+6.3447d01*x*x-2.4406d01*x*x*x
-      Qmu=80.0d0
-      Qkappa=57827.0d0
+      rho = 1.3572d01-3.4678d01*x+4.0167d01*x*x-1.5572d01*x*x*x
+      vp = 1.5559d01-1.7460d01*x+1.8004d01*x*x-8.1157d0*x*x*x
+      vs = 2.2395d01-5.7011d01*x+6.3447d01*x*x-2.4406d01*x*x*x
+      Qmu = 80.0d0
+      Qkappa = 57827.0d0
     else
       if (CRUSTAL .and. .not. SUPPRESS_CRUSTAL_MESH) then
         ! fill with mantle and later add CRUST2.0
         if (r > SOHL_R80) then
           ! density/velocity from mantle just below moho
           drhodr=-3.4678d01+2.0d0*4.0167d01*x-3.0d0*1.5572d01*x*x
-          rho=1.3572d01-3.4678d01*x+4.0167d01*x*x-1.5572d01*x*x*x
-          vp=1.5559d01-1.7460d01*x+1.8004d01*x*x-8.1157d0*x*x*x
-          vs=2.2395d01-5.7011d01*x+6.3447d01*x*x-2.4406d01*x*x*x
+          rho = 1.3572d01-3.4678d01*x+4.0167d01*x*x-1.5572d01*x*x*x
+          vp = 1.5559d01-1.7460d01*x+1.8004d01*x*x-8.1157d0*x*x*x
+          vs = 2.2395d01-5.7011d01*x+6.3447d01*x*x-2.4406d01*x*x*x
           ! shear attenuation for R80 to surface
-          Qmu=600.0d0
-          Qkappa=57827.0d0
+          Qmu = 600.0d0
+          Qkappa = 57827.0d0
         endif
       else
         if (r > SOHL_R80 .and. r <= SOHL_RMOHO) then
-          drhodr=1.7831d0+2.0d0*1.2168d0*x-3.0d0*1.7209d0*x*x
-          rho=2.2095d0+1.7831d0*x+1.2168d0*x*x-1.7209d0*x*x*x
-          vp=1.4372d01-1.3395d01*x+1.3353d01*x*x-6.3398d0*x*x*x
-          vs=8.6113d0-1.1932d01*x+1.4301d01*x*x-6.5441d0*x*x*x
-          Qmu=600.0d0
-          Qkappa=57827.0d0
+          drhodr = 1.7831d0+2.0d0*1.2168d0*x-3.0d0*1.7209d0*x*x
+          rho = 2.2095d0+1.7831d0*x+1.2168d0*x*x-1.7209d0*x*x*x
+          vp = 1.4372d01-1.3395d01*x+1.3353d01*x*x-6.3398d0*x*x*x
+          vs = 8.6113d0-1.1932d01*x+1.4301d01*x*x-6.5441d0*x*x*x
+          Qmu = 600.0d0
+          Qkappa = 57827.0d0
 
         else if (SUPPRESS_CRUSTAL_MESH) then
-          ! DK DK extend the Moho up to the surface instead of the crust
+          ! extend the Moho up to the surface instead of the crust
           x_moho = SOHL_RMOHO / R_PLANET
-          drhodr=1.7831d0+2.0d0*1.2168d0*x_moho-3.0d0*1.7209d0*x_moho*x_moho
-          rho=2.2095d0+1.7831d0*x_moho+1.2168d0*x_moho*x_moho-1.7209d0*x_moho*x_moho*x_moho
-          vp=1.4372d01-1.3395d01*x_moho+1.3353d01*x_moho*x_moho-6.3398d0*x_moho*x_moho*x_moho
-          vs=8.6113d0-1.1932d01*x_moho+1.4301d01*x_moho*x_moho-6.5441d0*x_moho*x_moho*x_moho
-          Qmu=600.0d0
-          Qkappa=57827.0d0
+          drhodr = 1.7831d0+2.0d0*1.2168d0*x_moho-3.0d0*1.7209d0*x_moho*x_moho
+          rho = 2.2095d0+1.7831d0*x_moho+1.2168d0*x_moho*x_moho-1.7209d0*x_moho*x_moho*x_moho
+          vp = 1.4372d01-1.3395d01*x_moho+1.3353d01*x_moho*x_moho-6.3398d0*x_moho*x_moho*x_moho
+          vs = 8.6113d0-1.1932d01*x_moho+1.4301d01*x_moho*x_moho-6.5441d0*x_moho*x_moho*x_moho
+          Qmu = 600.0d0
+          Qkappa = 57827.0d0
 
         else if (r > SOHL_RMOHO .and. r <= SOHL_RMIDDLE_CRUST) then
-          drhodr=1.2062d02-2.0d0*1.2140d02*x+3.0d0*4.0519d01*x*x
+          drhodr = 1.2062d02-2.0d0*1.2140d02*x+3.0d0*4.0519d01*x*x
           rho=-3.6937d01+1.2062d02*x-1.2140d02*x*x+4.0519d01*x*x*x
-          vp=5.0537d01-1.2368d02*x+1.2381d02*x*x-4.3012d01*x*x*x
+          vp = 5.0537d01-1.2368d02*x+1.2381d02*x*x-4.3012d01*x*x*x
           vs=-4.3819d01+1.4853d02*x-1.5121d02*x*x+5.0526d01*x*x*x
-          Qmu=600.0d0
-          Qkappa=57827.0d0
+          Qmu = 600.0d0
+          Qkappa = 57827.0d0
 
           ! same properties everywhere in Mars crust if we decide to
           ! define only one layer in the crust. Use the value at
           ! 60 km depth (r = 3330 km) in modSOHL from IPGP
           if (ONE_CRUST) then
-            drhodr=0.0d0
-            rho=2.815d0
-            vp=7.747d0
-            vs=4.069d0
-            Qmu=600.0d0
-            Qkappa=57827.0d0
+            drhodr = 0.0d0
+            rho = 2.815d0
+            vp = 7.747d0
+            vs = 4.069d0
+            Qmu = 600.0d0
+            Qkappa = 57827.0d0
           endif
 
         else if (r > SOHL_RMIDDLE_CRUST .and. r <= SOHL_ROCEAN) then
-          drhodr=1.2062d02-2.0d0*1.2140d02*x+3.0d0*4.0519d01*x*x
+          drhodr = 1.2062d02-2.0d0*1.2140d02*x+3.0d0*4.0519d01*x*x
           rho=-3.6937d01+1.2062d02*x-1.2140d02*x*x+4.0519d01*x*x*x
-          vp=5.0537d01-1.2368d02*x+1.2381d02*x*x-4.3012d01*x*x*x
+          vp = 5.0537d01-1.2368d02*x+1.2381d02*x*x-4.3012d01*x*x*x
           vs=-4.3819d01+1.4853d02*x-1.5121d02*x*x+5.0526d01*x*x*x
-          Qmu=600.0d0
-          Qkappa=57827.0d0
+          Qmu = 600.0d0
+          Qkappa = 57827.0d0
 
         ! for density profile for gravity, we do not check that r <= R_MARS
         ! Obviously will not be used for Mars but could keep it for regolith
         else if (r > SOHL_ROCEAN) then
-          drhodr=1.2062d02-2.0d0*1.2140d02*x+3.0d0*4.0519d01*x*x
+          drhodr = 1.2062d02-2.0d0*1.2140d02*x+3.0d0*4.0519d01*x*x
           rho=-3.6937d01+1.2062d02*x-1.2140d02*x*x+4.0519d01*x*x*x
-          vp=5.0537d01-1.2368d02*x+1.2381d02*x*x-4.3012d01*x*x*x
+          vp = 5.0537d01-1.2368d02*x+1.2381d02*x*x-4.3012d01*x*x*x
           vs=-4.3819d01+1.4853d02*x-1.5121d02*x*x+5.0526d01*x*x*x
-          Qmu=600.0d0
-          Qkappa=57827.0d0
+          Qmu = 600.0d0
+          Qkappa = 57827.0d0
 
         endif
 
@@ -442,11 +448,12 @@
 !=====================================================================
 !
 
-  subroutine Sohl_density(x,rho,ONE_CRUST)
+  subroutine Sohl_density(x,rho)
 
-  use constants, only: R_MARS,REFERENCE_MODEL_SOHL,REFERENCE_MODEL_SOHL_B
+  use constants, only: R_MARS,REFERENCE_MODEL_SOHL,REFERENCE_MODEL_SOHL_B, &
+    REFERENCE_MODEL_CASE65TAY,REFERENCE_MODEL_MARS_1D
 
-  use shared_parameters, only: RHOAV,REFERENCE_1D_MODEL
+  use shared_parameters, only: RHOAV,REFERENCE_1D_MODEL,ONE_CRUST
 
   use model_sohl_par
 
@@ -454,12 +461,14 @@
 
   double precision, intent(in) :: x
   double precision, intent(out) :: rho
-  logical, intent(in) :: ONE_CRUST
 
   ! local parameters
   double precision :: r
   double precision :: SOHL_RMOHO,SOHL_R80,SOHL_R220,SOHL_R400,SOHL_R600,SOHL_R670, &
                       SOHL_R771,SOHL_RTOPDDOUBLEPRIME,SOHL_RCMB
+
+  ! note: this routine will also be called in case ellipticity is set and the reference model is REFERENCE_MODEL_CASE65TAY.
+  !       to compute ellipicity, we take the density profile of the Sohl model A reference model in that case.
 
   ! compute real physical radius in meters
   r = x * R_MARS
@@ -470,7 +479,9 @@
 
   ! calculates density according to radius
   select case(REFERENCE_1D_MODEL)
-  case (REFERENCE_MODEL_SOHL)
+  case (REFERENCE_MODEL_SOHL, &
+        REFERENCE_MODEL_CASE65TAY, &
+        REFERENCE_MODEL_MARS_1D)
     ! Model A
     if (r <= SOHL_RICB) then
       rho = 7.2942d0-13.4654d-3*x-1.6906d0*x*x-0.4225d0*x*x*x
@@ -511,7 +522,7 @@
     stop 'Error Sohl_density() routine: material properties for model B not implemented yet'
 
   case default
-    stop 'Invalid reference model Sohl in Sohl_density()'
+    stop 'Invalid 1D reference model in routine Sohl_density()'
   end select
 
   ! non-dimensionalize
@@ -528,7 +539,8 @@
 
 ! determines radii for Model A or Model B
 
-  use constants, only: REFERENCE_MODEL_SOHL,REFERENCE_MODEL_SOHL_B
+  use constants, only: REFERENCE_MODEL_SOHL,REFERENCE_MODEL_SOHL_B, &
+    REFERENCE_MODEL_CASE65TAY,REFERENCE_MODEL_MARS_1D
 
   use shared_parameters, only: REFERENCE_1D_MODEL
 
@@ -539,8 +551,13 @@
   double precision,intent(out) :: SOHL_RMOHO,SOHL_R80,SOHL_R220,SOHL_R400,SOHL_R600,SOHL_R670, &
                                   SOHL_R771,SOHL_RTOPDDOUBLEPRIME,SOHL_RCMB
 
+  ! note: this routine will also be called in case ellipticity is set and the reference model is REFERENCE_MODEL_CASE65TAY.
+  !       to compute ellipicity, we take the density profile of the Sohl model A reference model in that case.
+
   select case(REFERENCE_1D_MODEL)
-  case (REFERENCE_MODEL_SOHL)
+  case (REFERENCE_MODEL_SOHL, &
+        REFERENCE_MODEL_CASE65TAY, &
+        REFERENCE_MODEL_MARS_1D)
     ! Model A
     SOHL_RMOHO = SOHL_A_RMOHO
     SOHL_R80 = SOHL_A_R80
@@ -565,7 +582,7 @@
     SOHL_RCMB = SOHL_B_RCMB
 
   case default
-    stop 'Invalid 1D reference model for Sohl'
+    stop 'Invalid 1D reference model in routine get_model_Sohl_radii()'
   end select
 
   end subroutine get_model_Sohl_radii

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -38,22 +38,24 @@
   use specfem_par, only: &
     DT,t0,NSTEP, &
     seismo_offset,seismo_current, &
-    NTSTEP_BETWEEN_OUTPUT_SEISMOS,OUTPUT_FILES,SIMULATION_TYPE, &
+    NTSTEP_BETWEEN_OUTPUT_SAMPLE, &
+    nlength_seismogram, &
+    OUTPUT_FILES,SIMULATION_TYPE, &
     SAVE_ALL_SEISMOS_IN_ONE_FILE,USE_BINARY_FOR_LARGE_FILE, &
     myrank
 
   implicit none
 
-  real(kind=CUSTOM_REAL), dimension(5,NTSTEP_BETWEEN_OUTPUT_SEISMOS) :: seismogram_tmp
+  real(kind=CUSTOM_REAL), dimension(5,nlength_seismogram) :: seismogram_tmp
 
   integer :: iorientation
   character(len=MAX_STRING_LEN) :: sisname,sisname_big_file
 
   ! local parameters
-  integer :: it
+  integer :: it_current
   integer :: ier,isample
-  double precision :: value
-  double precision :: timeval
+  real(kind=CUSTOM_REAL) :: value,time_t
+  double precision :: time_t_db
   character(len=MAX_STRING_LEN) :: sisname_2
 
   ! add .ascii extension to seismogram file name for ASCII seismograms
@@ -84,25 +86,28 @@
   do isample = 1,seismo_current
 
     ! seismogram value
-    value = dble(seismogram_tmp(iorientation,isample))
+    value = seismogram_tmp(iorientation,isample)
 
     ! current time increment
-    it = seismo_offset + isample
+    it_current = seismo_offset + isample
 
     ! current time
     if (SIMULATION_TYPE == 3) then
-      timeval = dble(NSTEP-it)*DT - t0
+      time_t_db = dble(NSTEP - it_current * NTSTEP_BETWEEN_OUTPUT_SAMPLE) * DT - t0
     else
-      timeval = dble(it-1)*DT - t0
+      time_t_db = dble( (it_current-1) * NTSTEP_BETWEEN_OUTPUT_SAMPLE) * DT - t0
     endif
+
+    ! converts time to CUSTOM_REAL for output
+    time_t = real(time_t_db,kind=CUSTOM_REAL)
 
     ! writes out to file
     if (SAVE_ALL_SEISMOS_IN_ONE_FILE .and. USE_BINARY_FOR_LARGE_FILE) then
       ! distinguish between single and double precision for reals
-      write(IOUT) real(timeval, kind=CUSTOM_REAL), real(value, kind=CUSTOM_REAL)
+      write(IOUT) time_t,value
     else
       ! distinguish between single and double precision for reals
-      write(IOUT,*) real(timeval, kind=CUSTOM_REAL), ' ', real(value, kind=CUSTOM_REAL)
+      write(IOUT,*) time_t,value
     endif
   enddo
 

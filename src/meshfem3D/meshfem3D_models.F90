@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -29,8 +29,9 @@
 
 ! preparing model parameter coefficients on all processes
 
-  use shared_parameters, only: LOCAL_PATH,SAVE_MESH_FILES,THREE_D_MODEL
-  use meshfem3D_models_par
+  use shared_parameters, only: LOCAL_PATH,SAVE_MESH_FILES,ADD_SCATTERING_PERTURBATIONS, &
+      THREE_D_MODEL ! BS BS MCM
+  use meshfem_models_par
 
 #ifdef USE_MCM
   use model_MCM_params ! BS BS MCM begin
@@ -42,7 +43,7 @@
   integer :: ier
 
   ! sets up spline coefficients for ellipticity
-  if (ELLIPTICITY) call make_ellipticity(nspl,rspl,ellipicity_spline,ellipicity_spline2,ONE_CRUST)
+  if (ELLIPTICITY) call make_ellipticity(nspl_ellip,rspl_ellip,ellipicity_spline,ellipicity_spline2)
 
   ! read topography and bathymetry file
   if (TOPOGRAPHY) then
@@ -87,6 +88,9 @@
     else if (ATTENUATION_3D .and. .not. THREE_D_MODEL == THREE_D_MODEL_MCM) then
       ! Colleen's model defined originally between 24.4km and 650km
       call model_atten3D_QRFSI12_broadcast()
+    else if (ATTENUATION_3D_BERKELEY) then
+      ! Berkeley 3D attenuation model
+      call model_atten3D_berkeley_broadcast()
     else
       ! sets up attenuation coefficients according to the chosen, "pure" 1D model
       ! (including their 1D-crustal profiles)
@@ -96,6 +100,9 @@
 
   endif
 
+
+  ! sets up scattering perturbations
+  if (ADD_SCATTERING_PERTURBATIONS) call model_scattering_broadcast()
 
   end subroutine meshfem3D_models_broadcast
 
@@ -109,7 +116,7 @@
 
 ! preparing model parameter coefficients on all processes for reference models
 
-  use meshfem3D_models_par
+  use meshfem_models_par
 
   implicit none
 
@@ -141,6 +148,20 @@
 
     case (REFERENCE_MODEL_CASE65TAY)
       call model_case65TAY_broadcast(CRUSTAL)
+
+    case (REFERENCE_MODEL_MARS_1D)
+      call model_mars_1D_broadcast(CRUSTAL)
+
+    case (REFERENCE_MODEL_CCREM)
+      call model_ccrem_broadcast(CRUSTAL)
+
+    case (REFERENCE_MODEL_VPREMOON)
+      call model_vpremoon_broadcast(CRUSTAL)
+
+    case(REFERENCE_MODEL_SEMUCB)
+      ! Berkeley model always has external crust
+      call model_1dberkeley_broadcast()
+
   end select
 
   end subroutine meshfem3D_reference_model_broadcast
@@ -155,7 +176,7 @@
 ! preparing model parameter coefficients on all processes for mantle models
 
   use constants, only: myrank,IMAIN
-  use meshfem3D_models_par
+  use meshfem_models_par
 
   implicit none
 
@@ -231,6 +252,22 @@
         ! block-mantle-spherical-harmonics model
         call model_bkmns_mantle_broadcast()
 
+      case (THREE_D_MODEL_SPIRAL)
+        ! SPiRal model
+        call model_mantle_spiral_broadcast()
+
+      case (THREE_D_MODEL_HETEROGEN_PREM)
+        !chris modif checker 02/20/21
+        call model_heterogen_mntl_broadcast()
+
+      case (THREE_D_MODEL_SH_MARS)
+        ! Mars spherical harmonics model
+        call model_SH_mars_broadcast()
+
+     case(THREE_D_MODEL_BERKELEY,THREE_D_MODEL_BERKELEY_AZIM)
+        ! Berkeley SEMUCB models (should be used along with the Berkeley crust)
+        call model_berkeley_broadcast()
+
       case default
         call exit_MPI(myrank,'3D model not defined')
 
@@ -245,9 +282,15 @@
 
   ! Enclose this in an ifdef so we don't link to netcdf
   ! if we don't need it.
+  ! Collaborative Earth Model (CEM)
 #ifdef USE_CEM
   if (CEM_REQUEST .or. CEM_ACCEPT) &
     call model_cem_broadcast()
+#endif
+  ! IRIS EMC models
+#ifdef USE_EMC
+  if (EMC_MODEL) &
+    call model_EMC_broadcast()
 #endif
 
   ! GLL model
@@ -268,7 +311,7 @@
 
   use constants, only: myrank,IMAIN
   use shared_parameters, only: SAVE_MESH_FILES
-  use meshfem3D_models_par
+  use meshfem_models_par
 
   implicit none
 
@@ -324,6 +367,18 @@
       ! crustal structure in blocks between topography and 80km depth
       call model_bkmns_crust_broadcast()
 
+    case (ICRUST_SPIRAL)
+      ! anisotropic crust from SPiRaL
+      call model_crust_spiral_broadcast()
+
+    case (ICRUST_SH_MARS)
+      ! Mars SH model (defines both crust & mantle)
+      call model_SH_mars_broadcast()
+
+    case (ICRUST_BERKELEY)
+      ! Berkeley crust
+      call model_berkeley_crust_broadcast()
+
     case default
       stop 'crustal model type not defined'
 
@@ -354,7 +409,8 @@
 !
 ! routine returns: rho,vpv,vph,vsv,vsh,eta_aniso,Qkappa,Qmu
 
-  use meshfem3D_models_par
+  use shared_parameters, only: REGIONAL_MESH_CUTOFF
+  use meshfem_models_par
 
   implicit none
 
@@ -367,6 +423,26 @@
 
   ! local parameters
   double precision :: drhodr,vp,vs
+  logical :: check_doubling_flag
+
+  ! initializes
+  if (REGIONAL_MESH_CUTOFF) then
+    ! no need to check doubling flags
+    check_doubling_flag = .false.
+  else
+    ! check if mesh doubling flags and layering are consistent
+    check_doubling_flag = .true.
+  endif
+
+  vpv = ZERO
+  vph = ZERO
+  vsv = ZERO
+  vsh = ZERO
+  eta_aniso = ONE
+  rho = ZERO
+
+  Qmu = ZERO
+  Qkappa = ZERO
 
 !---
 !
@@ -377,13 +453,12 @@
   ! gets 1-D reference model parameters
   select case (REFERENCE_1D_MODEL)
 
-    case (REFERENCE_MODEL_PREM)
+    case (REFERENCE_MODEL_PREM,REFERENCE_MODEL_PREM2)
       ! PREM (by Dziewonski & Anderson) - used also as background for 3D models
       if (TRANSVERSE_ISOTROPY) then
         ! default PREM:
         !   gets anisotropic PREM parameters, with radial anisotropic extension (from moho to surface for crustal model)
-        call model_prem_aniso(r_prem,rho,vpv,vph,vsv,vsh,eta_aniso, &
-                              Qkappa,Qmu,idoubling,CRUSTAL,ONE_CRUST)
+        call model_prem_aniso(r_prem,rho,vpv,vph,vsv,vsh,eta_aniso,Qkappa,Qmu,idoubling,CRUSTAL,check_doubling_flag)
 
         ! calculates isotropic values
         vp = sqrt(((8.d0+4.d0*eta_aniso)*vph*vph + 3.d0*vpv*vpv &
@@ -405,13 +480,13 @@
         !case (THREE_D_MODEL_SGLOBE,THREE_D_MODEL_SGLOBE_ISO)
         !  ! gets anisotropic PREM parameters, with isotropic extension (from moho to surface for crustal model)
         !  call model_prem_aniso_extended_isotropic(r_prem,rho,vpv,vph,vsv,vsh,eta_aniso,Qkappa,Qmu, &
-        !                                           idoubling,CRUSTAL,ONE_CRUST)
+        !                                           idoubling,CRUSTAL,check_doubling_flag)
         !
         ! eventually also Ritsema models, check...
         !case (THREE_D_MODEL_S20RTS,THREE_D_MODEL_S40RTS)
         !  ! gets anisotropic PREM parameters, with isotropic extension (from moho to surface for crustal model)
         !  call model_prem_aniso_extended_isotropic(r_prem,rho,vpv,vph,vsv,vsh,eta_aniso,Qkappa,Qmu, &
-        !                                           idoubling,CRUSTAL,ONE_CRUST)
+        !                                           idoubling,CRUSTAL,check_doubling_flag)
         !
         !case default
         !  continue
@@ -419,8 +494,7 @@
 
       else
         ! isotropic PREM model
-        call model_prem_iso(r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL, &
-                            ONE_CRUST,.true.)
+        call model_prem_iso(r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL,check_doubling_flag)
         vpv = vp
         vph = vp
         vsv = vs
@@ -474,7 +548,7 @@
     case (REFERENCE_MODEL_IASP91)
       ! IASP91 (by Kennett & Engdahl) - pure isotropic model, used in 1D model mode only
       call model_iasp91(r_prem,rho,vp,vs,Qkappa,Qmu,idoubling, &
-                        ONE_CRUST,.true.,RICB,RCMB,RTOPDDOUBLEPRIME, &
+                        ONE_CRUST,check_doubling_flag,RICB,RCMB,RTOPDDOUBLEPRIME, &
                         R771,R670,R400,R220,R120,RMOHO,RMIDDLE_CRUST)
       vpv = vp
       vph = vp
@@ -485,7 +559,7 @@
     case (REFERENCE_MODEL_JP1D)
       !JP1D (by Zhao et al.) - pure isotropic model, used also as background for 3D models
       call model_jp1d(r_prem,rho,vp,vs,Qkappa,Qmu,idoubling, &
-                      .true.,RICB,RCMB,RTOPDDOUBLEPRIME, &
+                      check_doubling_flag,RICB,RCMB,RTOPDDOUBLEPRIME, &
                       R670,R220,R771,R400,R80,RMOHO,RMIDDLE_CRUST)
       vpv = vp
       vph = vp
@@ -502,10 +576,23 @@
       vsh = vs
       eta_aniso = 1.d0
 
+    case (REFERENCE_MODEL_CCREM)
+      ! CCREM (by Ma & Tkalcic) - pure isotropic model
+      call model_ccrem(r_prem,rho,vp,vs,Qkappa,Qmu,idoubling,iregion_code)
+      vpv = vp
+      vph = vp
+      vsv = vs
+      vsh = vs
+      eta_aniso = 1.d0
+
+    case(REFERENCE_MODEL_SEMUCB)
+      ! BERKELEY model SEMUCB
+      call model_1dberkeley(r_prem,rho,vpv,vph,vsv,vsh,eta_aniso,Qkappa,Qmu,iregion_code,CRUSTAL)
+
+    ! Mars 1D models
     case (REFERENCE_MODEL_SOHL)
       ! Mars
-      call model_Sohl(r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL, &
-                      ONE_CRUST,.true.)
+      call model_Sohl(r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL,check_doubling_flag)
       vpv = vp
       vph = vp
       vsv = vs
@@ -521,10 +608,19 @@
       vsh = vs
       eta_aniso = 1.d0
 
+    case (REFERENCE_MODEL_MARS_1D)
+      ! Mars
+      call model_mars_1D(r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL,.true.,iregion_code)
+      vpv = vp
+      vph = vp
+      vsv = vs
+      vsh = vs
+      eta_aniso = 1.d0
+
+    ! Moon 1D models
     case (REFERENCE_MODEL_VPREMOON)
       ! Moon
-      call model_vpremoon(r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL, &
-                          ONE_CRUST,.true.,iregion_code)
+      call model_vpremoon(r_prem,rho,drhodr,vp,vs,Qkappa,Qmu,idoubling,CRUSTAL,.true.,iregion_code)
       vpv = vp
       vph = vp
       vsv = vs
@@ -541,11 +637,6 @@
       call model_MCM_SEM3D(r_prem,r_prem,0.d0,0.d0,rho,vp,vs,Qkappa,Qmu, &
                   .false.) ! last parameter is MODEL_3D_MANTLE_PERTUBATIONS (here .false. for 1-D)
                   
-      vpv = vp
-      vph = vp
-      vsv = vs
-      vsh = vs
-      eta_aniso = 1.d0
 #endif
 
     case default
@@ -577,12 +668,12 @@
   subroutine meshfem3D_models_get3Dmntl_val(iregion_code,r_prem,rho, &
                                             vpv,vph,vsv,vsh,eta_aniso, &
                                             RCMB,RMOHO, &
-                                            xmesh,ymesh,zmesh,r, &
+                                            r,theta,phi, &
                                             c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
                                             c33,c34,c35,c36,c44,c45,c46,c55,c56,c66, &
                                             ispec,i,j,k)
 
-  use meshfem3D_models_par
+  use meshfem_models_par
 
   implicit none
 
@@ -592,7 +683,7 @@
   double precision, intent(inout) :: vpv,vph,vsv,vsh,eta_aniso
 
   double precision,intent(in) :: RCMB,RMOHO
-  double precision,intent(in) :: xmesh,ymesh,zmesh,r
+  double precision,intent(in) :: r,theta,phi
 
   ! the 21 coefficients for an anisotropic medium in reduced notation
   double precision,intent(inout) :: c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
@@ -602,7 +693,7 @@
   integer, intent(in) :: ispec, i, j, k
 
   ! local parameters
-  double precision :: r_used,r_dummy,theta,phi
+  double precision :: r_used
   double precision :: dvp,dvs,drho,vp,vs,moho,sediment
   double precision :: dvpv,dvph,dvsv,dvsh,deta
   double precision :: lat,lon
@@ -611,7 +702,7 @@
   real(kind=4) :: xcolat,xlon,xrad
   real(kind=4) :: xdvpv,xdvph,xdvsv,xdvsh
 
-  logical :: found_crust,suppress_mantle_extension,is_inside_region
+  logical :: found_crust,suppress_mantle_extension,is_inside_region,convert_tiso_to_cij
 
   ! initializes perturbation values
   dvs = ZERO
@@ -632,9 +723,13 @@
   r_used = ZERO
   suppress_mantle_extension = .false.
 
-  ! gets point's theta/phi
-  call xyz_2_rthetaphi_dble(xmesh,ymesh,zmesh,r_dummy,theta,phi)
-  call reduce(theta,phi)
+  ! note: global mantle models are in general defined with respect to a spherical Earth.
+  !       furthermore, geocentric and geographic colatitude (theta) is the same for a spherical Earth.
+  !
+  !       the only model using point locations at "true" Earth positions is the EMC model, where the mesh
+  !       can be either elliptical or not, depending on the Par_file 'ELLIPTICITY' flag.
+  !
+  !       TODO: in case, we will have more 3D (tomographic) models in future that need "true" positions, we can re-visit this.
 
 !---
 !
@@ -656,7 +751,10 @@
     !
     ! note: in general, models here make use of perturbation values with respect to their
     !          corresponding 1-D reference models
-    if (MODEL_3D_MANTLE_PERTUBATIONS .and. r_prem > RCMB/R_PLANET .and. .not. suppress_mantle_extension) then
+    if (MODEL_3D_MANTLE_PERTUBATIONS &
+        .and. r_prem > RCMB/R_PLANET &
+        .and. .not. suppress_mantle_extension &
+        .and. .not. USE_1D_REFERENCE) then
 
       ! extend 3-D mantle model above the Moho to the surface before adding the crust
       if (r_prem > RCMB/R_PLANET .and. r_prem < RMOHO/R_PLANET) then
@@ -683,7 +781,7 @@
           !       this is in general true, almost all mantle models fix the moho depth at 24.4 km (set as RMOHO reference)
           !       and invert their velocity models for structures below.
           !
-          !       however, in case a mantle models extends to shallower depths, those velocity regions will be ignored.
+          !       however, in case a mantle model extends to shallower depths, those velocity regions will be ignored.
           !
           ! to do in future: we might want to let the mantle routines decide where to this upper cut-off radius value
           r_used = 0.999999d0*RMOHO/R_PLANET
@@ -713,6 +811,7 @@
 
         case(THREE_D_MODEL_MANTLE_SH)
           ! full_sh model
+          ! gets lat/lon coordinates from geocentric theta/phi
           lat = (PI/2.0d0-theta)*180.0d0/PI
           lon = phi*180.0d0/PI
           if (lon > 180.0d0) lon = lon - 360.0d0
@@ -758,19 +857,11 @@
         case (THREE_D_MODEL_S362ANI,THREE_D_MODEL_S362WMANI, &
               THREE_D_MODEL_S362ANI_PREM,THREE_D_MODEL_S29EA)
           ! 3D Harvard models s362ani, s362wmani, s362ani_prem and s2.9ea
+          ! gets colat/lon coordinates from geocentric theta/phi
           xcolat = sngl(theta*180.0d0/PI)
           xlon = sngl(phi*180.0d0/PI)
           xrad = sngl(r_used*R_PLANET_KM)
           call model_s362ani_subshsv(xcolat,xlon,xrad,xdvsh,xdvsv,xdvph,xdvpv)
-
-          ! to use speed values from the 1D reference model but with 3D mesh variations
-          if (USE_1D_REFERENCE) then
-            ! sets all 3D variations in the mantle to zero
-            xdvpv = 0.d0
-            xdvph = 0.d0
-            xdvsv = 0.d0
-            xdvsh = 0.d0
-          endif
 
           if (TRANSVERSE_ISOTROPY) then
             ! tiso perturbation
@@ -816,7 +907,6 @@
 
         case (THREE_D_MODEL_SGLOBE,THREE_D_MODEL_SGLOBE_ISO)
           ! 3D SGLOBE-rani model (Chang)
-
           ! normally mantle perturbations are taken from 24.4km (R_MOHO) up.
           ! we need to add the if statement for sgloberani_iso or sgloberani_aniso to take from 50km up:
           if (r_prem > RCMB/R_PLANET .and. r_prem < 6321000.d0/R_PLANET) then
@@ -825,7 +915,6 @@
             ! this will then "extend the mantle up to the surface" from 50km depth
             r_used = 6321000.d0/R_PLANET
           endif
-
           call mantle_sglobe(r_used,theta,phi,vsv,vsh,dvsv,dvsh,dvp,drho)
 
           ! updates velocities from reference model
@@ -862,15 +951,85 @@
           ! GLAD model expansion on block-mantle-spherical-harmonics
           ! model takes actual position (includes topography between 80km depth and surface topo)
           r_used = r
-          call model_bkmns_mantle(lat,lon,r_used,vpv,vph,vsv,vsh,eta_aniso,rho)
+          call model_bkmns_mantle(r_used,theta,phi,vpv,vph,vsv,vsh,eta_aniso,rho)
+
+        case (THREE_D_MODEL_SPIRAL)
+          ! SPiRaL v1.4 anisotropic model
+          ! gets lat/lon coordinates from geocentric theta/phi
+          lat = (PI/2.0d0-theta)*180.0d0/PI
+          lon = phi*180.0d0/PI
+          ! input: lat in range [-90,90]; lon in range [-180,180]
+          if (lon > 180.0d0) lon = lon - 360.0d0
+          call model_mantle_spiral(r_used,lat,lon,vpv,vph,vsv,vsh,eta_aniso,rho, &
+                                   c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
+                                   c33,c34,c35,c36,c44,c45,c46,c55,c56,c66)
+
+        case (THREE_D_MODEL_BERKELEY)
+          ! 3D Berkeley model SEMUCB
+          ! note: passes r/theta/phi (geocentric coordinates)
+          call model_berkeley_shsv(r_used,theta,phi,vpv,vph,vsv,vsh,rho, &
+                                   dvsh,dvsv,dvph,dvpv,drho,eta_aniso,iregion_code,CRUSTAL)
+
+          ! updates velocities from reference model
+          if (TRANSVERSE_ISOTROPY) then
+            ! tiso perturbation
+            vpv = vpv*(1.0d0+dvpv)
+            vph = vph*(1.0d0+dvph)
+            vsv = vsv*(1.0d0+dvsv)
+            vsh = vsh*(1.0d0+dvsh)
+            rho = rho*(1.0d0+drho)
+          else
+            ! isotropic model
+            vpv = vpv+dvpv
+            vph = vph+dvph
+            vsv = vsv+dvsv
+            vsh = vsh+dvsh
+            rho = rho*(1.0d0+drho)
+            ! isotropic average (considers anisotropic parameterization eta,vsv,vsh,vpv,vph)
+            vp = sqrt(((8.d0+4.d0*eta_aniso)*vph*vph + 3.d0*vpv*vpv &
+                      + (8.d0 - 8.d0*eta_aniso)*vsv*vsv)/15.d0)
+            vs = sqrt(((1.d0-2.d0*eta_aniso)*vph*vph + vpv*vpv &
+                      + 5.d0*vsh*vsh + (6.d0+4.d0*eta_aniso)*vsv*vsv)/15.d0)
+            vpv = vp
+            vph = vp
+            vsv = vs
+            vsh = vs
+            eta_aniso = 1.0d0
+            rho = rho*(1.0d0+drho)
+          endif
+
+        case (THREE_D_MODEL_BERKELEY_AZIM)
+          ! 3D Berkeley model with azimuthal anisotropy
+          ! note: passes r/theta/phi (geocentric coordinates);
+          !       rotation to global reference inside subroutine as for JP Montagner's model
+          call model_berkeley_3dazim(r_used,theta,phi,vpv,vph,vsv,vsh,rho,eta_aniso, &
+                                     c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
+                                     c33,c34,c35,c36,c44,c45,c46,c55,c56,c66,iregion_code,CRUSTAL)
+
+        case (THREE_D_MODEL_HETEROGEN_PREM)
+          ! chris modif checkers 02/20/21
+          call model_heterogen_mantle(ispec,i,j,k,r_prem,theta,phi,dvs,dvp,drho)
+          ! vpv = vpv*(1.0d0+dvp) ! correct format with initial heterogenous model
+          vpv = dvp
+          vph = dvp
+          vsv = dvs
+          vsh = dvs
+          rho = drho
+
+        case (THREE_D_MODEL_SH_MARS)
+          ! Mars model expansion on spherical harmonics
+          r_used = r  ! takes actual position (between CMB and surface)
+          call model_SH_mars_crustmantle(r_used,theta,phi,vpv,vph,vsv,vsh,eta_aniso,rho)
 
 #ifdef USE_MCM
 ! BS BS MCM
         case(THREE_D_MODEL_MCM) 
             !call model_MCM_mantle_SEM3D(MODEL_3D_MANTLE_PERTUBATIONS,r_used,xmesh,ymesh,zmesh,vsh,vph,rho)
-            call model_MCM_SEM3D(r_used,xmesh,ymesh,zmesh,rho,vpv,vsv,c11,c12, & ! c11, and c12 actually get assigned Qkappa and
+            call model_MCM_SEM3D(r_used,xmesh,ymesh,zmesh,rho,vph,vsh,c11,c12, & ! c11, and c12 actually get assigned Qkappa and
                                  MODEL_3D_MANTLE_PERTUBATIONS)                   ! Qmu; that is, they are just used as dummy
                                                                                  ! variables here
+            vpv=vph
+            vsv=vsh
 #endif
 
          case default
@@ -884,10 +1043,12 @@
     ! heterogen model
     ! adds additional mantle perturbations
     ! (based on density variations) on top of reference 3D model
-    if (HETEROGEN_3D_MANTLE .and. .not. suppress_mantle_extension) then
+    if (HETEROGEN_3D_MANTLE &
+        .and. .not. suppress_mantle_extension &
+        .and. THREE_D_MODEL /= THREE_D_MODEL_HETEROGEN_PREM &
+        .and. .not. USE_1D_REFERENCE) then
       ! gets spherical coordinates of actual point location
-      call xyz_2_rthetaphi_dble(xmesh,ymesh,zmesh,r_used,theta,phi)
-      call reduce(theta,phi)
+      r_used = r
       ! adds hetergeneous perturbations (isotropic)
       call model_heterogen_mantle(ispec,i,j,k,r_used,theta,phi,dvs,dvp,drho)
       vpv = vpv*(1.0d0+dvp)
@@ -936,7 +1097,16 @@
 #ifdef USE_CEM
   if (CEM_ACCEPT) then
     ! over-imposes velocity values for all regions (crust/mantle,outer core,inner core)
-    call request_cem (vsh, vsv, vph, vpv, rho, iregion_code, ispec, i, j, k)
+    call request_cem(vsh, vsv, vph, vpv, rho, iregion_code, ispec, i, j, k)
+  endif
+#endif
+
+  ! IRIS EMC model
+#ifdef USE_EMC
+  if (EMC_MODEL) then
+    ! over-imposes velocity values for all possible regions (crust/mantle,outer core,inner core - in case)
+    r_used = r  ! takes actual position (between CMB and surface)
+    call model_EMC_crustmantle(iregion_code,r_used,theta,phi,vpv,vph,vsv,vsh,eta_aniso,rho)
   endif
 #endif
 
@@ -944,14 +1114,52 @@
   !
   ! converts isotropic/tiso parameters to fully anisotropic parameters
   if (ANISOTROPIC_3D_MANTLE .and. iregion_code == IREGION_CRUST_MANTLE) then
+    ! checks models if we need to convert tiso values to full cij
+    convert_tiso_to_cij = .true.
 
-    ! anisotropic model between the Moho and 670 km (change to CMB if desired)
+    ! special case for fully anisotropic models
+    ! anisotropic models defined between the Moho and 670 km (change to CMB if desired)
     if (THREE_D_MODEL == THREE_D_MODEL_ANISO_MANTLE) then
       ! special case for model_aniso_mantle()
-      ! c11,.. already set in model_aniso_mantle() routine
-      ! nothing to do left
-      continue
-    else
+      if (suppress_mantle_extension) then
+        ! point is in crust, and CRUSTAL == .false. (no 3D crustal model); model_aniso_mantle() hasn't been called.
+        ! we still need to convert the 1D reference crustal values (vpv,vph,..) to full cij coefficients
+        convert_tiso_to_cij = .true.
+      else
+        ! c11,.. already set in model_aniso_mantle() routine
+        ! nothing left to do
+        convert_tiso_to_cij = .false.
+      endif
+    endif
+
+    ! SPiRal model
+    if (THREE_D_MODEL == THREE_D_MODEL_SPIRAL) then
+      ! special case for appended _1Dcrust cases
+      if (suppress_mantle_extension) then
+        ! point is in crust, and CRUSTAL == .false. (no 3D crustal model); model_mantle_spiral() hasn't been called.
+        ! we still need to convert the 1D reference crustal values (vpv,vph,..) to full cij coefficients
+        convert_tiso_to_cij = .true.
+      else
+        ! sets c11,.. in model_mantle_spiral() routine
+        ! nothing left to do
+        convert_tiso_to_cij = .false.
+      endif
+    endif
+
+    ! Berkeley anisotropic model with azimuthal anisotropy
+    if (THREE_D_MODEL == THREE_D_MODEL_BERKELEY_AZIM) then
+      ! special case for appended _1Dcrust cases
+      if (suppress_mantle_extension) then
+        ! point is in crust, and CRUSTAL == .false. (no 3D crustal model); model_berkeley_3dazim() hasn't been called.
+        ! we still need to convert the 1D reference crustal values (vpv,vph,..) to full cij coefficients
+        convert_tiso_to_cij = .true.
+      else
+        !c11... already in model_berkeley_3dazim() routine
+        convert_tiso_to_cij = .false.
+      endif
+    endif
+
+    if (convert_tiso_to_cij) then
       ! convert isotropic/tiso parameters to full cij
       if (TRANSVERSE_ISOTROPY) then
         ! assume that transverse isotropy is given for a radial symmetry axis
@@ -971,6 +1179,7 @@
                                           c33,c34,c35,c36,c44,c45,c46,c55,c56,c66)
 
       else
+        ! we need to convert tiso/iso values to full cij coefficients
         ! calculates isotropic values from given (transversely isotropic) reference values
         ! (are non-dimensionalized)
         !
@@ -1007,6 +1216,7 @@
         c66 = c44
       endif
     endif
+
   endif ! ANISOTROPIC_3D_MANTLE
 
   if (ANISOTROPIC_INNER_CORE .and. iregion_code == IREGION_INNER_CORE) then
@@ -1102,7 +1312,7 @@
 !-------------------------------------------------------------------------------------------------
 !
 
-  subroutine meshfem3D_models_get3Dcrust_val(iregion_code,xmesh,ymesh,zmesh,r, &
+  subroutine meshfem3D_models_get3Dcrust_val(iregion_code,r,theta,phi, &
                                              vpv,vph,vsv,vsh,rho,eta_aniso, &
                                              c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
                                              c33,c34,c35,c36,c44,c45,c46,c55,c56,c66, &
@@ -1110,13 +1320,14 @@
 
 ! returns velocities and density for points in 3D crustal region
 
-  use meshfem3D_models_par
+  use meshfem_models_par
 
   implicit none
 
   integer,intent(in) :: iregion_code
   ! note: r is the exact radius (and not r_prem with tolerance)
-  double precision,intent(in) :: xmesh,ymesh,zmesh,r
+  !       theta in [0,PI], phi in [0,2PI]
+  double precision,intent(in) :: r,theta,phi
   double precision,intent(inout) :: vpv,vph,vsv,vsh,rho,eta_aniso
 
   ! the 21 coefficients for an anisotropic medium in reduced notation
@@ -1127,49 +1338,50 @@
   double precision,intent(inout) :: moho,sediment
 
   ! local parameters
-  double precision :: r_dummy,theta,phi
-  double precision :: lat,lon
   double precision :: vpvc,vphc,vsvc,vshc,etac
   double precision :: vpc,vsc,rhoc !vpc_eu
-
+  double precision :: c11c,c12c,c13c,c14c,c15c,c16c,c22c,c23c,c24c,c25c,c26c, &
+                      c33c,c34c,c35c,c36c,c44c,c45c,c46c,c55c,c56c,c66c
+  double precision :: A,C,L,N,F
   double precision :: dvs,dvp
   logical :: found_crust,is_inside_region,moho_only
 
   ! checks if anything to do, that is, there is nothing to do
   ! for point radius smaller than deepest possible crust radius (~80 km depth)
-  if (r < R_DEEPEST_CRUST ) return
-
-  ! gets point's position theta/phi, lat/lon
-  call xyz_2_rthetaphi_dble(xmesh,ymesh,zmesh,r_dummy,theta,phi)
-  call reduce(theta,phi)
-
-  ! lat/lon in degrees (range lat/lon = [-90,90] / [-180,180]
-  lat = (PI_OVER_TWO - theta) * RADIANS_TO_DEGREES
-  lon = phi * RADIANS_TO_DEGREES
-  if (lon > 180.0d0 ) lon = lon - 360.0d0
+  if (r < R_DEEPEST_CRUST) return
 
 !---
 !
 ! ADD YOUR MODEL HERE
 !
 !---
+
+  ! initializes
   found_crust = .false.
   moho_only = .false.
+  moho = 0.d0
+  sediment = 0.d0
 
   ! crustal model can vary for different 3-D models
   select case (THREE_D_MODEL)
 
     case (THREE_D_MODEL_SEA99_JP3D,THREE_D_MODEL_JP3D)
+      ! partial/regional crustal model only
       ! tries to use Zhao's model of the crust
       call model_jp3d_iso_zhao(r,theta,phi,vpc,vsc,dvp,dvs,rhoc,moho,sediment,found_crust,is_inside_region)
+
       if (.not. is_inside_region) then
         ! uses default crust outside of model region
-        call meshfem3D_model_crust(lat,lon,r,vpvc,vphc,vsvc,vshc,etac,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only)
+        call meshfem3D_model_crust(r,theta,phi,vpvc,vphc,vsvc,vshc,etac,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only, &
+                                   c11c,c12c,c13c,c14c,c15c,c16c,c22c,c23c,c24c,c25c,c26c, &
+                                   c33c,c34c,c35c,c36c,c44c,c45c,c46c,c55c,c56c,c66c)
       endif
 
     case default
       ! default crust
-      call meshfem3D_model_crust(lat,lon,r,vpvc,vphc,vsvc,vshc,etac,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only)
+      call meshfem3D_model_crust(r,theta,phi,vpvc,vphc,vsvc,vshc,etac,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only, &
+                                 c11c,c12c,c13c,c14c,c15c,c16c,c22c,c23c,c24c,c25c,c26c, &
+                                 c33c,c34c,c35c,c36c,c44c,c45c,c46c,c55c,c56c,c66c)
 
   end select
 
@@ -1184,29 +1396,70 @@
 
     ! sets anisotropy in crustal region as well
     if (ANISOTROPIC_3D_MANTLE .and. iregion_code == IREGION_CRUST_MANTLE) then
-      ! equivalent with an isotropic elastic tensor (given vpv and vsv as isotropic wave speeds)
-      ! note: todo - this could be written as a transversely isotropic tensor (given vphc,vpvc,vshc,vsvc and etac from above)
-      c11 = rho * vpv*vpv
-      c12 = rho * (vpv*vpv - 2.d0*vsv*vsv)
-      c13 = c12
-      c14 = 0.d0
-      c15 = 0.d0
-      c16 = 0.d0
-      c22 = c11
-      c23 = c12
-      c24 = 0.d0
-      c25 = 0.d0
-      c26 = 0.d0
-      c33 = c11
-      c34 = 0.d0
-      c35 = 0.d0
-      c36 = 0.d0
-      c44 = rho * vsv*vsv
-      c45 = 0.d0
-      c46 = 0.d0
-      c55 = c44
-      c56 = 0.d0
-      c66 = c44
+
+      if (THREE_D_MODEL == THREE_D_MODEL_SPIRAL .and. REFERENCE_CRUSTAL_MODEL == ICRUST_SPIRAL) then
+        ! SPiRal has fully anisotropic crustal parameters
+        ! c11,.. already set in model_crust_spiral() routine
+        c11 = c11c
+        c12 = c12c
+        c13 = c13c
+        c14 = c14c
+        c15 = c15c
+        c16 = c16c
+        c22 = c22c
+        c23 = c23c
+        c24 = c24c
+        c25 = c25c
+        c26 = c26c
+        c33 = c33c
+        c34 = c34c
+        c35 = c35c
+        c36 = c36c
+        c44 = c44c
+        c45 = c45c
+        c46 = c46c
+        c55 = c55c
+        c56 = c56c
+        c66 = c66c
+      else
+        if (TRANSVERSE_ISOTROPY) then
+          ! converts from a tiso crust parameterization to a fully anisotropic one
+          ! Love parameterization
+          A = rho * vph**2
+          C = rho * vpv**2
+          L = rho * vsv**2
+          N = rho * vsh**2
+          F = eta_aniso * (A - 2.d0 * L)
+          ! local (radial) coordinate system to global SPECFEM reference
+          call rotate_tensor_Love_to_global(theta,phi, &
+                                            A,C,N,L,F, &
+                                            c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
+                                            c33,c34,c35,c36,c44,c45,c46,c55,c56,c66)
+        else
+          ! equivalent with an isotropic elastic tensor (given vpv and vsv as isotropic wave speeds)
+          c11 = rho * vpv*vpv
+          c12 = rho * (vpv*vpv - 2.d0*vsv*vsv)
+          c13 = c12
+          c14 = 0.d0
+          c15 = 0.d0
+          c16 = 0.d0
+          c22 = c11
+          c23 = c12
+          c24 = 0.d0
+          c25 = 0.d0
+          c26 = 0.d0
+          c33 = c11
+          c34 = 0.d0
+          c35 = 0.d0
+          c36 = 0.d0
+          c44 = rho * vsv*vsv
+          c45 = 0.d0
+          c46 = 0.d0
+          c55 = c44
+          c56 = 0.d0
+          c66 = c44
+        endif
+      endif
     endif
   endif
 
@@ -1217,25 +1470,30 @@
 !
 
 
-  subroutine meshfem3D_model_crust(lat,lon,r,vpvc,vphc,vsvc,vshc,etac,rhoc, &
-                                   moho,sediment,found_crust,elem_in_crust,moho_only)
+  subroutine meshfem3D_model_crust(r,theta,phi,vpvc,vphc,vsvc,vshc,etac,rhoc, &
+                                   moho,sediment,found_crust,elem_in_crust,moho_only, &
+                                   c11c,c12c,c13c,c14c,c15c,c16c,c22c,c23c,c24c,c25c,c26c, &
+                                   c33c,c34c,c35c,c36c,c44c,c45c,c46c,c55c,c56c,c66c)
 
 ! returns velocity/density for default crust
 
-  use meshfem3D_models_par
+  use constants, only: USE_OLD_VERSION_FORMAT
+  use meshfem_models_par
 
   implicit none
 
-  ! lat/lon  - in degrees (range lat/lon = [-90,90] / [-180,180]
   ! radius r - normalized by globe radius [0,1.x]
-  double precision,intent(in) :: lat,lon,r
+  ! theta/phi - geocentric coordinates
+  double precision,intent(in) :: r,theta,phi
 
   double precision,intent(out) :: vpvc,vphc,vsvc,vshc,etac,rhoc
   double precision,intent(out) :: moho,sediment
   logical,intent(out) :: found_crust
   logical,intent(in) :: elem_in_crust,moho_only
-
+  double precision,intent(out) :: c11c,c12c,c13c,c14c,c15c,c16c,c22c,c23c,c24c,c25c,c26c, &
+                                  c33c,c34c,c35c,c36c,c44c,c45c,c46c,c55c,c56c,c66c
   ! local parameters
+  double precision :: lat,lon
   ! for isotropic crust
   double precision :: vpc,vsc
   double precision :: vpc_area,vsc_area,rhoc_area,moho_area,sediment_area
@@ -1254,9 +1512,17 @@
   ! isotropic by default
   etac = 1.d0
 
+  ! anisotropy
+  c11c = 0.d0; c12c = 0.d0; c13c = 0.d0
+  c14c = 0.d0; c15c = 0.d0; c16c = 0.d0
+  c22c = 0.d0; c23c = 0.d0; c24c = 0.d0
+  c25c = 0.d0; c26c = 0.d0; c33c = 0.d0
+  c34c = 0.d0; c35c = 0.d0; c36c = 0.d0
+  c44c = 0.d0; c45c = 0.d0; c46c = 0.d0
+  c55c = 0.d0; c56c = 0.d0; c66c = 0.d0
+
   ! moho depth
   moho = 0.d0
-
   ! sediment depth
   sediment = 0.d0
 
@@ -1268,13 +1534,63 @@
 ! ADD YOUR MODEL HERE
 !
 !---
-  ! lat/lon range: [-90,90] / [-180,180]
+
+  ! note: Here we assume that the crustal models are defined with respect to geographic lat/lon positions.
+  !       This is different to mantle models, where we assume that those are referenced to a spherical Earth.
+  !
+  !       Geocentric and geographic colatitude (theta) are only identical for a spherical Earth.
+  !       Depending on the Par_file 'ELLIPTICITY' flag however, we will stretch out the spherical mesh after assigining
+  !       the model velocities.
+  !
+  !       Given we want to assign the crustal velocities at point (x/y/z geocentric) which then corresponds to the
+  !       coordinates (lat/lon geographic) in the final, stretched out mesh, we need to calculate the (lat/lon) position
+  !       from (theta/phi) with the ellipticity correction.
+  !
+  !       again, in other words (see comment in moho_stretching.f90):
+  !       "
+  !       the mesh here by default starts as a spherical mesh. the position (x/y/z) is thus a geocentric position
+  !       and we want to assign the velocity & depth of the resulting geographic (lat/lon) position after stretching.
+  !
+  !       we would have two options to achieve this:
+  !       (a) we convert first all the crustal model (lat/lon) positions to the geocentric (lat'/lon') ones
+  !           and then search for the corresponding geocentric (lat'/lon') position here.
+  !       (b) we calculate the geographic (lat/lon) for this geocentric point location (x/y/z) and then
+  !           search for the geographic (lat/lon) position in the original crustal model positions.
+  !       the implementation here follows option (b) to leave the crustal model in its original form.
+  !
+  !       thus, having the geocentric (x/y/z) position and its geocentric (lat'/lon') coordinate, we account here for the
+  !       ellipticity stretching afterwards to find the proper resulting geographic (lat/lon) coordinate
+  !       for which the crustal model is defined.
+  !       in case the mesh stays spherical (no ELLIPTICITY), the geocentric (lat'/lon') coordinates are identical
+  !       to geographic (lat/lon) coordinates and no correction is applied.
+  !
+  !       this assumes that the crustal models are given for geographic (lat/lon) positions and
+  !       not corrected geocentric (lat'/lon') positions.
+  !       "
+  !
+  !       TODO: we might want to re-visit this assumption.
+
+  if (USE_OLD_VERSION_FORMAT) then
+    ! lat/lon from geocentric position w/out geodetic correction
+    lat = (PI_OVER_TWO - theta) * RADIANS_TO_DEGREES
+    lon = phi * RADIANS_TO_DEGREES
+  else
+    ! converts geocentric colatitude/lon (theta/phi) to geographic latitude/lon (lat/lon)
+    ! lat/lon in degrees (range lat/lon = [-90,90] / [-180,180]
+    call thetaphi_2_geographic_latlon_dble(theta,phi,lat,lon,ELLIPTICITY)
+  endif
+
+  ! lat/lon in degrees (range lat/lon = [-90,90] / [-180,180]
+  ! double-check lon in range [-180,180]
+  if (lon > 180.d0) lon = lon - 360.0d0
+  if (lon < -180.d0) lon = lon + 360.0d0
 
   select case (REFERENCE_CRUSTAL_MODEL)
 
     case (ICRUST_CRUST1)
       ! crust 1.0
       call model_crust_1_0(lat,lon,r,vpc,vsc,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only)
+      if (moho_only) return
       vpvc = vpc
       vphc = vpc
       vsvc = vsc
@@ -1284,6 +1600,7 @@
       ! default
       ! crust 2.0
       call model_crust_2_0(lat,lon,r,vpc,vsc,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only)
+      if (moho_only) return
       vpvc = vpc
       vphc = vpc
       vsvc = vsc
@@ -1292,6 +1609,7 @@
     case (ICRUST_CRUSTMAPS)
       ! general crustmaps
       call model_crustmaps(lat,lon,r,vpc,vsc,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only)
+      if (moho_only) return
       vpvc = vpc
       vphc = vpc
       vsvc = vsc
@@ -1343,6 +1661,7 @@
     case (ICRUST_SGLOBECRUST)
       ! modified crust 2.0 for SGLOBE-rani
       call model_sglobecrust(lat,lon,r,vpc,vsc,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only)
+      if (moho_only) return
       vpvc = vpc
       vphc = vpc
       vsvc = vsc
@@ -1352,14 +1671,44 @@
       ! GLAD model expansion on block-mantle-spherical-harmonics
       ! gets moho/sediment depth from Crust2.0 model
       call model_crust_2_0(lat,lon,r,vpc,vsc,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only)
+      if (moho_only) return
       vpvc = vpc
       vphc = vpc
       vsvc = vsc
       vshc = vsc
-      if (.not. moho_only) then
-        ! overimposes model values taken at actual position (with topography) between 80km depth and surface topo
-        call model_bkmns_crust(lat,lon,r,vpvc,vphc,vsvc,vshc,etac,rhoc)
-      endif
+      ! overimposes model values taken at actual position (with topography) between 80km depth and surface topo
+      call model_bkmns_crust(lat,lon,r,vpvc,vphc,vsvc,vshc,etac,rhoc)
+
+    case (ICRUST_SPIRAL)
+      ! anisotropic crust from SPiRaL
+      ! unless we use SPiRaL anisotropic mantle, provdies TI crust only
+      call model_crust_spiral(lat,lon,r,vpvc,vphc,vsvc,vshc,etac,rhoc,moho,sediment, &
+                              c11c,c12c,c13c,c14c,c15c,c16c,c22c,c23c,c24c,c25c,c26c, &
+                              c33c,c34c,c35c,c36c,c44c,c45c,c46c,c55c,c56c,c66c, &
+                              found_crust,elem_in_crust,moho_only)
+
+    case (ICRUST_SH_MARS)
+      ! Mars model expansion on spherical harmonics
+      ! SH mars model defines velocities in both crust & mantle
+      call model_SH_mars_crust(lat,lon,r,vpc,vsc,rhoc,moho,sediment,found_crust,elem_in_crust,moho_only)
+      if (moho_only) return
+      vpvc = vpc
+      vphc = vpc
+      vsvc = vsc
+      vshc = vsc
+
+    case (ICRUST_BERKELEY)
+      ! Berkeley crustal model
+      ! note: passes r/theta/phi (geocentric coordinates)
+      !       Berkeley crustal model is referencing geocentric positions in a spherical Earth frame
+      call model_berkeley_crust_aniso(r,theta,phi,vpvc,vphc,vsvc,vshc,etac,rhoc,moho,found_crust,elem_in_crust,moho_only)
+      ! old version - isotropic crustal velocities
+      !call model_berkeley_crust(r,theta,phi,vpc,vsc,rhoc,moho,found_crust,elem_in_crust,moho_only)
+      !vpvc = vpc
+      !vphc = vpc
+      !vsvc = vsc
+      !vshc = vsc
+      if (moho_only) return
 
     case default
       stop 'crustal model type not defined'
@@ -1373,10 +1722,12 @@
 !-------------------------------------------------------------------------------------------------
 !
 
-  subroutine meshfem3D_models_getatten_val(idoubling,xmesh,ymesh,zmesh,r_prem, &
+  subroutine meshfem3D_models_getatten_val(iregion_code,idoubling, &
+                                           r_prem,theta,phi, &
                                            ispec, i, j, k, &
                                            tau_e,tau_s, &
-                                           moho,Qmu,Qkappa,elem_in_crust)
+                                           moho,Qmu,Qkappa, &
+                                           elem_in_crust,rho)
 
 ! sets attenuation values tau_e and Qmu for a given point
 !
@@ -1384,21 +1735,22 @@
 
   use constants, only: N_SLS,SPONGE_MIN_Q,SPONGE_WIDTH_IN_DEGREES
 
-  use meshfem3D_models_par
+  use meshfem_models_par
 
   use model_prem_par, only: PREM_RMOHO
 
   use shared_parameters, only: ABSORB_USING_GLOBAL_SPONGE, &
-          SPONGE_LATITUDE_IN_DEGREES,SPONGE_LONGITUDE_IN_DEGREES,SPONGE_RADIUS_IN_DEGREES
+    SPONGE_LATITUDE_IN_DEGREES,SPONGE_LONGITUDE_IN_DEGREES,SPONGE_RADIUS_IN_DEGREES
 
   implicit none
 
-  integer,intent(in) :: idoubling
-
-  double precision,intent(in) :: xmesh,ymesh,zmesh
-  integer,intent(in) :: ispec,i,j,k
+  integer,intent(in) :: iregion_code,idoubling
 
   double precision,intent(in) :: r_prem
+  double precision,intent(in) :: theta,phi
+
+  integer,intent(in) :: ispec,i,j,k
+
   double precision,intent(in) :: moho
 
   ! attenuation values
@@ -1406,13 +1758,13 @@
   double precision, dimension(N_SLS),intent(inout) :: tau_s, tau_e
 
   logical,intent(in) :: elem_in_crust
+  double precision, intent(in) :: rho
 
   ! local parameters
-  double precision :: r_dummy,theta,phi,theta_degrees,phi_degrees
+  double precision :: theta_degrees,phi_degrees
   double precision :: r_used
-
   ! geographical values
-  double precision :: r, dist, theta_c, phi_c, dist_c, edge, sponge
+  double precision :: dist, theta_c, phi_c, dist_c, edge, sponge
 
 #ifdef USE_MCM
   ! Dummy variables for model_MCM_Q
@@ -1431,19 +1783,20 @@
   ! Get the value of Qmu (Attenuation) dependent on
   ! the radius (r_prem) and idoubling flag
   if (ATTENUATION_GLL) then
-     call model_attenuation_gll(ispec, i, j, k, Qmu)
-  else if (ATTENUATION_3D) then
-    ! used for models: s362ani_3DQ, s362iso_3DQ, 3D_attenuation
+    ! GLL models with attenuation
+    call model_attenuation_gll(ispec, i, j, k, Qmu)
 
-    ! gets spherical coordinates
-    call xyz_2_rthetaphi_dble(xmesh,ymesh,zmesh,r_dummy,theta,phi)
-    call reduce(theta,phi)
+  else if (ATTENUATION_3D) then
+    ! 3D attenuation model
+    ! used for models: s362ani_3DQ, s362iso_3DQ, 3D_attenuation, SPiRal
+
+    ! gets spherical coordinates in degrees
     theta_degrees = theta / DEGREES_TO_RADIANS
     phi_degrees = phi / DEGREES_TO_RADIANS
 
     ! in case models incorporate a 3D crust, attenuation values for mantle
     ! get expanded up to surface, and for the crustal points Qmu for PREM crust is imposed
-    r_used = r_prem*R_PLANET_KM
+    r_used = r_prem * R_PLANET_KM
     if (CRUSTAL) then
       if (r_prem > (ONE-moho) .or. elem_in_crust) then
         ! points in actual crust: puts point radius into prem crust
@@ -1471,11 +1824,22 @@
     !-----TB---TB----
 #endif
 
-  else
+  else if (ATTENUATION_3D_BERKELEY) then
+    ! 3D Berkeley attenuation model
+    if (elem_in_crust) then
+      ! fixes Q for crust
+      Qmu = 300.0d0
+      Qkappa = 99900.d0  !  not used so far...
+    else
+      r_used = r_prem
+      call model_atten3D_berkeley(r_used,theta,phi,rho,Qkappa,Qmu,iregion_code,CRUSTAL)
+    endif
 
+  else
+    ! default 1D reference (attenuation) model
     select case (REFERENCE_1D_MODEL)
 
-      ! case (REFERENCE_MODEL_PREM)
+      ! case (REFERENCE_MODEL_PREM,REFERENCE_MODEL_PREM2)
       ! this case is probably not needed since Qmu is 600. between R80 and surface
       !   call model_attenuation_1D_PREM(r_prem, Qmu)
 
@@ -1488,8 +1852,8 @@
           ! takes crustal Q value only if point is in actual crust
           if (r_prem > (ONE-moho) .or. elem_in_crust) then
             ! reference from 1D-REF aka STW105
-            Qmu=300.0d0
-            Qkappa=57822.5d0 !  not used so far...
+            Qmu = 300.0d0
+            Qkappa = 57822.5d0 !  not used so far...
           endif
         endif ! CRUSTAL
 
@@ -1527,20 +1891,44 @@
         endif ! CRUSTAL
 #endif
 
+      case (REFERENCE_MODEL_SEMUCB)
+        ! SEMUCB Berkeley model
+        ! fixes Q for crust
+        if (CRUSTAL) then
+          if (elem_in_crust) then
+            Qmu = 300.0d0
+            Qkappa = 57822.5d0 !  not used so far...
+          endif
+        endif
+
     end select
 
   endif
 
+#ifdef USE_EMC
+  ! IRIS EMC model
+  ! over-imposes Qmu values
+  if (EMC_MODEL_QMU) then
+    ! EMC model w/ 3D Qmu parameterization
+    r_used = r_prem  ! takes actual position (between CMB and surface)
+    call model_EMC_attenuation(r_used,theta,phi,Qmu)
+  endif
+#endif
+
+
   ! sponge layer
   if (ABSORB_USING_GLOBAL_SPONGE) then
     ! get distance to chunk center
-    call xyz_2_rthetaphi_dble(xmesh, ymesh, zmesh, r, theta, phi)
-
-    call lat_2_geocentric_colat_dble(SPONGE_LATITUDE_IN_DEGREES, theta_c)
+    ! note: assuming mesh is still spherical, no need to correct colatitude by ellipticity factor
+    call lat_2_geocentric_colat_dble(SPONGE_LATITUDE_IN_DEGREES, theta_c, ELLIPTICITY)
     phi_c = SPONGE_LONGITUDE_IN_DEGREES * DEGREES_TO_RADIANS
+
+    ! theta to [0,PI] and phi to [0,2PI]
     call reduce(theta_c, phi_c)
 
-    dist = acos(cos(theta)*cos(theta_c) + sin(theta)*sin(theta_c)*cos(phi-phi_c))
+    ! epicentral distance (in rad)
+    call get_greatcircle_distance(theta,phi,theta_c,phi_c,dist)
+
     dist_c = SPONGE_RADIUS_IN_DEGREES * DEGREES_TO_RADIANS
     edge = SPONGE_WIDTH_IN_DEGREES * DEGREES_TO_RADIANS
 
@@ -1565,19 +1953,19 @@
 !
 
 
-  subroutine meshfem3D_models_impose_val(iregion_code,xmesh,ymesh,zmesh,ispec,i,j,k, &
+  subroutine meshfem3D_models_impose_val(iregion_code,r,theta,phi,ispec,i,j,k, &
                                          vpv,vph,vsv,vsh,rho,eta_aniso, &
                                          c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
                                          c33,c34,c35,c36,c44,c45,c46,c55,c56,c66)
 
 ! overwrites values with updated model values (from iteration step) here, given at all GLL points
 
-  use meshfem3D_models_par
+  use meshfem_models_par
 
   implicit none
 
   integer,intent(in) :: iregion_code,ispec,i,j,k
-  double precision,intent(in) :: xmesh,ymesh,zmesh
+  double precision,intent(in) :: r,theta,phi
 
   double precision,intent(inout) :: vpv,vph,vsv,vsh,rho,eta_aniso
   double precision,intent(inout) :: c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
@@ -1588,7 +1976,7 @@
   if (.not. MODEL_GLL) return
 
   ! over-impose values from model GLL values
-  call model_gll_impose_val(iregion_code,xmesh,ymesh,zmesh,ispec,i,j,k, &
+  call model_gll_impose_val(iregion_code,r,theta,phi,ispec,i,j,k, &
                             vpv,vph,vsv,vsh,rho,eta_aniso, &
                             c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
                             c33,c34,c35,c36,c44,c45,c46,c55,c56,c66)
@@ -1603,8 +1991,12 @@
 
 ! creates VTK output file for moho depths spanning full globe
 
-  use constants, only: PI,IREGION_CRUST_MANTLE,MAX_STRING_LEN,IMAIN,myrank
-  use shared_parameters, only: LOCAL_PATH,R_PLANET_KM
+  use constants, only: PI,IREGION_CRUST_MANTLE,MAX_STRING_LEN,IMAIN,myrank, &
+    DEGREES_TO_RADIANS,R_UNIT_SPHERE
+  use shared_parameters, only: LOCAL_PATH,R_PLANET_KM,R_PLANET, &
+    TOPOGRAPHY,ELLIPTICITY
+  use meshfem_models_par, only: ibathy_topo
+  use meshfem_models_par, only: nspl_ellip,rspl_ellip,ellipicity_spline,ellipicity_spline2
 
   implicit none
 
@@ -1615,7 +2007,7 @@
   double precision :: vpv,vph,vsv,vsh,rho,eta_aniso
   double precision :: c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
                       c33,c34,c35,c36,c44,c45,c46,c55,c56,c66
-  double precision :: moho,sediment
+  double precision :: moho,sediment,elevation
   integer :: iregion_code
   logical :: elem_in_crust
 
@@ -1664,19 +2056,32 @@
       lat = 90.d0 - j*dlat + 0.5d0
       lon = -180.d0 + i*dlon - 0.5d0
 
-      ! converts to colatitude theta/phi in radians
-      theta = (90.d0 - lat) * PI/180.d0   ! colatitude between [0,pi]
-      phi = lon * PI/180.d0               ! longitude between [-pi,pi]
-      r = 1.0d0                           ! radius at surface (normalized)
+      ! converts geographic latitude (degrees) to geocentric colatitude theta (radians)
+      call lat_2_geocentric_colat_dble(lat,theta,ELLIPTICITY)
 
-      ! gets point's position
-      call rthetaphi_2_xyz_dble(xmesh,ymesh,zmesh,r,theta,phi)
+      ! converts to longitude in radians (between [-pi,pi])
+      phi = lon * DEGREES_TO_RADIANS
 
-      ! debug
-      !print *,'debug: lat/lon',lat,lon,theta,phi,'xyz',xmesh,ymesh,zmesh
+      ! theta to [0,PI] and phi to [0,2PI]
+      call reduce(theta,phi)
+
+      ! radius at surface (normalized)
+      r = R_UNIT_SPHERE
+
+      ! finds elevation of position lat/lon
+      if (TOPOGRAPHY) then
+         call get_topo_bathy(lat,lon,elevation,ibathy_topo)
+         r = r + elevation/R_PLANET
+      endif
+
+      ! ellipticity
+      if (ELLIPTICITY) then
+        ! adds ellipticity factor to radius
+        call add_ellipticity_rtheta(r,theta,nspl_ellip,rspl_ellip,ellipicity_spline,ellipicity_spline2)
+      endif
 
       ! gets moho
-      call meshfem3D_models_get3Dcrust_val(iregion_code,xmesh,ymesh,zmesh,r, &
+      call meshfem3D_models_get3Dcrust_val(iregion_code,r,theta,phi, &
                                            vpv,vph,vsv,vsh,rho,eta_aniso, &
                                            c11,c12,c13,c14,c15,c16,c22,c23,c24,c25,c26, &
                                            c33,c34,c35,c36,c44,c45,c46,c55,c56,c66, &
@@ -1685,9 +2090,16 @@
       iglob = i + (j-1) * NLON
       moho_depth(iglob) = moho * R_PLANET_KM  ! dimensionalize moho depth to km
       sediment_depth(iglob) = sediment * R_PLANET_KM
+
+      ! gets point's (geocentric) position x/y/z
+      call rthetaphi_2_xyz_dble(xmesh,ymesh,zmesh,r,theta,phi)
+
       tmp_x(iglob) = xmesh
       tmp_y(iglob) = ymesh
       tmp_z(iglob) = zmesh
+
+      ! debug
+      !print *,'debug: lat/lon',lat,lon,theta,phi,'xyz',xmesh,ymesh,zmesh
     enddo
   enddo
 
@@ -1751,9 +2163,12 @@
 
 ! creates VTK output file for moho depths spanning full globe
 
-  use constants, only: PI,MAX_STRING_LEN,IMAIN,myrank
-  use shared_parameters, only: LOCAL_PATH,RESOLUTION_TOPO_FILE,R_PLANET_KM
-  use meshfem3D_models_par, only: ibathy_topo
+  use constants, only: PI,MAX_STRING_LEN,IMAIN,myrank, &
+    DEGREES_TO_RADIANS,R_UNIT_SPHERE
+  use shared_parameters, only: LOCAL_PATH,RESOLUTION_TOPO_FILE,R_PLANET,R_PLANET_KM, &
+    TOPOGRAPHY,ELLIPTICITY
+  use meshfem_models_par, only: ibathy_topo
+  use meshfem_models_par, only: nspl_ellip,rspl_ellip,ellipicity_spline,ellipicity_spline2
 
   implicit none
 
@@ -1797,8 +2212,8 @@
   call flush_IMAIN()
 
   ! limits size of output file
-  if (samples_per_degree > 2) then
-    samples_per_degree = 2.d0
+  if (samples_per_degree > 4.d0) then
+    samples_per_degree = 4.d0
     NLAT = int(NLAT_g * samples_per_degree)
     NLON = int(NLON_g * samples_per_degree)
     ! info
@@ -1824,6 +2239,8 @@
   dlat = 180.d0/NLAT
   dlon = 360.d0/NLON
 
+  elevation = 0.d0
+
   ! loop in 1-degree steps over the globe
   do j = 1,NLAT
     do i = 1,NLON
@@ -1831,19 +2248,36 @@
       lat = 90.d0 - j*dlat + 0.5d0*dlat
       lon = -180.d0 + i*dlon - 0.5d0*dlon
 
-      ! converts to colatitude theta/phi in radians
-      theta = (90.d0 - lat) * PI/180.d0   ! colatitude between [0,pi]
-      phi = lon * PI/180.d0               ! longitude between [-pi,pi]
-      r = 1.0d0                           ! radius at surface (normalized)
+      ! converts geographic latitude (degrees) to geocentric colatitude theta (radians)
+      call lat_2_geocentric_colat_dble(lat,theta,ELLIPTICITY)
+
+      ! converts to longitude in radians (between [-pi,pi])
+      phi = lon * DEGREES_TO_RADIANS
+
+      ! theta to [0,PI] and phi to [0,2PI]
+      call reduce(theta,phi)
+
+      ! radius at surface (normalized)
+      r = R_UNIT_SPHERE
+
+      ! finds elevation of position lat/lon
+      if (TOPOGRAPHY) then
+        ! compute elevation at current point
+        call get_topo_bathy(lat,lon,elevation,ibathy_topo)
+        r = r + elevation/R_PLANET
+      endif
+
+      ! ellipticity
+      if (ELLIPTICITY) then
+        ! adds ellipticity factor to radius
+        call add_ellipticity_rtheta(r,theta,nspl_ellip,rspl_ellip,ellipicity_spline,ellipicity_spline2)
+      endif
 
       ! gets point's position
       call rthetaphi_2_xyz_dble(xmesh,ymesh,zmesh,r,theta,phi)
 
       ! debug
       !print *,'debug: lat/lon',lat,lon,theta,phi,'xyz',xmesh,ymesh,zmesh
-
-      ! compute elevation at current point
-      call get_topo_bathy(lat,lon,elevation,ibathy_topo)
 
       ! stores
       iglob = i + (j-1) * NLON

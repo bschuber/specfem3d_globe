@@ -1,8 +1,8 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -26,6 +26,7 @@
 !
 !=====================================================================
 */
+
 /* trivia
 
    - for most working arrays we use now "realw" instead of "float" type declarations to make it easier to switch
@@ -47,16 +48,31 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <sys/time.h>
 #include <sys/resource.h>
 
 #include "config.h"
 
+#ifdef WITH_MPI
+#include <mpi.h>
+// CUDA-aware support
+#ifdef WITH_CUDA_AWARE_MPI
+// extension
+#if defined(OPEN_MPI)
+#include <mpi-ext.h> /* extensions */
+#endif
+#endif  // WITH_CUDA_AWARE_MPI
+#endif  // WITH_MPI
+
 #ifdef USE_CUDA
 #include <cuda.h>
 #include <cuda_runtime.h>
 #endif
+
+#ifdef USE_HIP
+#include <hip/hip_runtime.h>
+#endif
+
 
 // type of "working" variables: see also CUSTOM_REAL in constants.h
 //
@@ -79,7 +95,9 @@ typedef double realw;
 #endif
 
 /*----------------------------------------------------------------------------------------------- */
+
 // for debugging and benchmarking
+
 /*----------------------------------------------------------------------------------------------- */
 
 // debug: outputs traces
@@ -132,6 +150,9 @@ typedef double realw;
 // debug: outputs maximum and preferred work group size (for OpenCL kernels)
 #define DEBUG_KERNEL_WORK_GROUP_SIZE 0
 
+// performance timers
+#define GPU_TIMING 0
+
 // error checking after cuda function calls
 // (note: this synchronizes many calls, thus e.g. no asynchronous memcpy possible)
 #define ENABLE_VERY_SLOW_ERROR_CHECKING 0
@@ -142,10 +163,34 @@ typedef double realw;
 #endif
 
 // maximum function
+#if !defined(MAX)
 #define MAX(x, y)                  (((x) < (y)) ? (y) : (x))
+#endif
+
+// HIP
+#ifdef USE_HIP
+// for HIP-CPU installation
+#if defined(__HIP_CPU_RT__)
+//#pragma message ("\nCompiling with: HIP-CPU enabled\n")
+// forces __forceinline__ keyword to be inline to avoid "duplicate symbol.." linking errors
+#if defined(__forceinline__)
+#undef __forceinline__
+#endif
+//#define __forceinline__ inline
+// or
+#define __forceinline__ __attribute__((always_inline)) inline
+#endif
+#endif
+
+// macros for version output
+#define VALUE_TO_STRING(x) #x
+#define VALUE(x) VALUE_TO_STRING(x)
+#define VAR_NAME_VALUE(var) #var " = "  VALUE(var)
 
 /*----------------------------------------------------------------------------------------------- */
+
 // GPU constant arrays
+
 /*----------------------------------------------------------------------------------------------- */
 // (must match constants.h definitions)
 
@@ -154,8 +199,9 @@ typedef double realw;
 
 // Gauss-Lobatto-Legendre
 #define NGLLX 5
-#define NGLL2 25
-#define NGLL3 125 // no padding: requires same size as in Fortran for NGLLX * NGLLY * NGLLZ
+#define NGLL2 25        // assumes NGLLX == NGLLY == NGLLZ
+#define NGLLSQUARE 25
+#define NGLL3 125       // no padding: requires same size as in Fortran for NGLLX * NGLLY * NGLLZ
 
 // padding: 128 == 2**7 might improve on older graphics cards w/ coalescent memory accesses:
 #define NGLL3_PADDED 128
@@ -168,14 +214,15 @@ typedef double realw;
 // region ids
 #define IREGION_CRUST_MANTLE  1
 #define IREGION_OUTER_CORE    2
-#define IREGION_INNER_CORE  3
+#define IREGION_INNER_CORE    3
 
 // inner core : fictitious elements id (from constants.h)
 #define IFLAG_IN_FICTITIOUS_CUBE  11
 
 // Asynchronous memory copies between GPU and CPU
 // (set to 0 for synchronuous/blocking copies, set to 1 for asynchronuous copies)
-#define GPU_ASYNC_COPY 1
+// uncomment for static compilation (must match setting in setup/constants.h and replace with usage of variable mp->GPU_ASYNC_COPY)
+//#define GPU_ASYNC_COPY 0
 
 // Reduce GPU-register pressure by limited the number of thread spread
 // (GPU for embedded devices are not powerful enough for big kernels)
@@ -186,7 +233,9 @@ typedef double realw;
 
 /*----------------------------------------------------------------------------------------------- */
 
-// (optional) pre-processing directive used in kernels: if defined check that it is also set in src/shared/constants.h:
+// (optional) pre-processing directive used in kernels
+// if defined check that it is also set in setup/constants.h
+
 // leads up to ~ 5% performance increase
 //#define USE_MESH_COLORING_GPU
 
@@ -223,10 +272,6 @@ typedef double realw;
   #endif
 #endif
 
-
-// (optional) unrolling loops
-// leads up to ~10% performance increase in OpenCL and ~1% in Cuda
-#define MANUALLY_UNROLLED_LOOPS
 
 // CUDA compiler specifications
 // (optional) use launch_bounds specification to increase compiler optimization
@@ -277,13 +322,30 @@ typedef double realw;
 // shared memory size 96KB per SM (maximum shared memory per thread block)
 // maximum registers 255 per thread
 //
-// Volta V100: Using --ptxas-options -v flags, by default
-//             crust_mantle_impl_kernel_forward kernel Used 81 registers, 6200 bytes smem, 948 bytes cmem[0]
-//             81 * 128 threads -> 10368 registers     for Volta: total of 65536 -> limits active blocks to 6
-//             using launch bounds to increase the number of blocks to 7 will lead to register spilling.
-//             For Volta, the spilling slows down the kernels by ~5%
+// Volta V100: check register usage by using CUDA_FLAGS --ptxas-options -v
+//             crust_mantle_impl_kernel_forward kernel:
+//               ptxas info    : Used 48 registers, 6200 bytes smem, 996 bytes cmem[0]
+//             48 * 128 threads -> 6144 registers     for Volta: total of 65536 -> limits active blocks to 10
+//             using launch bounds to increase the number of blocks to 12 will lead to register spilling.
+//             For Volta, the spilling slows down the kernels by ~5-10%
 #undef USE_LAUNCH_BOUNDS
-//#define LAUNCH_MIN_BLOCKS 6  // with 6 blocks, kernel uses 80 registers and would lead to ~1% speed up
+//#define USE_LAUNCH_BOUNDS
+//#define LAUNCH_MIN_BLOCKS 12  // with 12 blocks, kernel uses 40 registers and would lead to a slow down
+
+// using float3 instead of float numbers to make use of CUDA intrinsic float formats
+// compiler infos (--ptxas-options -v flag)
+// Cuda compilation tools, release 11.0, V11.0.194
+// - with float:
+//  ptxas info    : Function properties for _Z32crust_mantle_impl_kernel_forward
+//                   32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 79 registers, 6200 bytes smem, 1004 bytes cmem[0]
+//  ptxas info    : Used 79 registers, 6200 bytes smem, 1004 bytes cmem[0], 8 bytes cmem[2]
+// - with float3:
+//  ptxas info    : Function properties for _Z32crust_mantle_impl_kernel_forward
+//                    32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 80 registers, 6200 bytes smem, 1004 bytes cmem[0], 8 bytes cmem[2]
+// no performance gain so far...
+//#define USE_FLOAT3
 #endif
 
 #ifdef GPU_DEVICE_Turing
@@ -298,6 +360,60 @@ typedef double realw;
 // specifics see: https://docs.nvidia.com/cuda/ampere-tuning-guide/index.html
 // register file size 64k 32-bit registers per SM
 // shared memory size 164KB per SM (maximum shared memory, 163KB per thread block)
+// maximum registers 255 per thread
+#undef USE_LAUNCH_BOUNDS
+//
+// - w/out launch_bounds:
+//  ptxas info    : Function properties for _Z32crust_mantle_impl_kernel_forward
+//                   32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 80 registers, 6200 bytes smem, 1004 bytes cmem[0], 8 bytes cmem[2]
+// - with launch_bounds:
+//                   40 bytes stack frame, 8 bytes spill stores, 8 bytes spill loads
+//  ptxas info    : Used 72 registers, 6200 bytes smem, 1004 bytes cmem[0], 8 bytes cmem[2]
+// no performance gain so far...
+//#define USE_LAUNCH_BOUNDS
+//#define LAUNCH_MIN_BLOCKS 7
+
+// using float3 instead of float numbers to make use of CUDA intrinsic float formats
+// compiler infos (--ptxas-options -v flag)
+// Cuda compilation tools, release 11.0, V11.0.194
+// - with float:
+//  ptxas info    : Function properties for _Z32crust_mantle_impl_kernel_forward
+//                   32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 79 registers, 6200 bytes smem, 1004 bytes cmem[0], 8 bytes cmem[2]
+// - with float3:
+//  ptxas info    : Function properties for _Z32crust_mantle_impl_kernel_forward
+//                    32 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 80 registers, 6200 bytes smem, 1004 bytes cmem[0], 8 bytes cmem[2]
+// no performance gain so far...
+//#define USE_FLOAT3
+
+// CUDA w/ asynchronuous shared memory copies for Ampere architectures
+// see: https://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html#async_data_operations
+// makes use of async copies, pipelines and cooperative groups, and float3 arrays
+// - w/out cuda_shared_async:
+//  ptxas info    : Function properties for _Z32crust_mantle_impl_kernel_forward
+//                    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 48 registers, 6200 bytes smem, 996 bytes cmem[0]
+//  ptxas info    : Compiling entry function '_Z38crust_mantle_aniso_impl_kernel_forward
+//                    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 48 registers, 6200 bytes smem, 956 bytes cmem[0]
+//
+// - with cuda_shared_async:
+//  ptxas info    : Function properties for _Z32crust_mantle_impl_kernel_forward
+//                    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 90 registers, 34252 bytes smem, 996 bytes cmem[0]
+//  ptxas info    : Compiling entry function '_Z38crust_mantle_aniso_impl_kernel_forward
+//                    0 bytes stack frame, 0 bytes spill stores, 0 bytes spill loads
+//  ptxas info    : Used 90 registers, 33752 bytes smem, 956 bytes cmem[0]
+// no performance gain so far...
+//#define CUDA_SHARED_ASYNC
+#endif
+
+#ifdef GPU_DEVICE_Hopper
+// specifics see: https://docs.nvidia.com/cuda/hopper-tuning-guide/index.html
+// register file size 64k 32-bit registers per SM
+// shared memory size 228KB per SM (maximum shared memory, 227KB per thread block)
 // maximum registers 255 per thread
 #undef USE_LAUNCH_BOUNDS
 #endif
@@ -371,12 +487,27 @@ typedef double realw;
 
 /*----------------------------------------------------------------------------------------------- */
 
+// OpenCL specifics
 #ifdef USE_OPENCL
 #include "mesh_constants_ocl.h"
 #endif
+
+// CUDA specifics
 #ifdef USE_CUDA
 #include "mesh_constants_cuda.h"
 #endif
+
+// HIP specifics
+#ifdef USE_HIP
+#include "mesh_constants_hip.h"
+#endif
+
+// runtime flags
+extern int run_opencl;
+extern int run_cuda;
+extern int run_hip;
+
+/* ----------------------------------------------------------------------------------------------- */
 
 typedef union {
 #ifdef USE_OPENCL
@@ -384,6 +515,9 @@ typedef union {
 #endif
 #ifdef USE_CUDA
   int *cuda;
+#endif
+#ifdef USE_HIP
+  int *hip;
 #endif
 } gpu_int_mem;
 
@@ -394,6 +528,9 @@ typedef union {
 #ifdef USE_CUDA
   realw *cuda;
 #endif
+#ifdef USE_HIP
+  realw *hip;
+#endif
 } gpu_realw_mem;
 
 typedef union {
@@ -402,6 +539,9 @@ typedef union {
 #endif
 #ifdef USE_CUDA
   double *cuda;
+#endif
+#ifdef USE_HIP
+  double *hip;
 #endif
 } gpu_double_mem;
 
@@ -412,6 +552,9 @@ typedef union {
 #ifdef USE_CUDA
   void *cuda;
 #endif
+#ifdef USE_HIP
+  void *hip;
+#endif
 } gpu_mem;
 
 
@@ -421,11 +564,10 @@ typedef union {
 #define EXTERN_LANG
 #endif
 
-extern int run_cuda;
-extern int run_opencl;
-
 /*----------------------------------------------------------------------------------------------- */
+
 // mesh pointer wrapper structure
+
 /*----------------------------------------------------------------------------------------------- */
 
 typedef struct mesh_ {
@@ -554,6 +696,7 @@ typedef struct mesh_ {
 
   int nspec_outer_crust_mantle;
   int nspec_inner_crust_mantle;
+
   int nspec2D_bottom_crust_mantle;
 
   int num_colors_inner_crust_mantle;
@@ -609,6 +752,7 @@ typedef struct mesh_ {
 
   int nspec_outer_outer_core;
   int nspec_inner_outer_core;
+
   int nspec2D_top_outer_core;
   int nspec2D_bottom_outer_core;
 
@@ -833,10 +977,24 @@ typedef struct mesh_ {
   // sources
   // ------------------------------------------------------------------   //
   int nsources_local;
-  gpu_realw_mem d_sourcearrays;
-  gpu_double_mem d_stf_pre_compute;
-  gpu_int_mem d_islice_selected_source;
-  gpu_int_mem d_ispec_selected_source;
+  int NSTEP;
+  int NSTAGES;
+  gpu_int_mem d_ispec_selected_source_local;
+  gpu_realw_mem d_sourcearrays_local;
+  gpu_realw_mem d_stf_local;
+
+  // for LDDRK and non-undo-attenuation cases
+  int use_b_stf;
+  gpu_realw_mem d_b_stf_local;
+
+  // full NSOURCES arrays not needed anymore...
+  // we will move to store only local source arrays with full source time function traces
+  // to avoid memory copies before the compute_add_sources() kernel, as those memcopies synchronize streams and will slow down performance...
+  //gpu_realw_mem d_sourcearrays;
+  //gpu_double_mem d_stf_pre_compute;
+  //gpu_int_mem d_islice_selected_source;
+
+  gpu_int_mem d_ispec_selected_source; // needed only for pure adjoint simulation cases
 
   // ------------------------------------------------------------------   //
   // receivers
@@ -891,6 +1049,7 @@ typedef struct mesh_ {
   gpu_int_mem d_nibool_interfaces_crust_mantle;
   gpu_int_mem d_ibool_interfaces_crust_mantle;
 
+  // mpi buffers
   gpu_realw_mem d_send_accel_buffer_crust_mantle;
   gpu_realw_mem d_b_send_accel_buffer_crust_mantle;
 
@@ -899,6 +1058,7 @@ typedef struct mesh_ {
   gpu_int_mem d_nibool_interfaces_inner_core;
   gpu_int_mem d_ibool_interfaces_inner_core;
 
+  // mpi buffers
   gpu_realw_mem d_send_accel_buffer_inner_core;
   gpu_realw_mem d_b_send_accel_buffer_inner_core;
 
@@ -907,72 +1067,34 @@ typedef struct mesh_ {
   gpu_int_mem d_nibool_interfaces_outer_core;
   gpu_int_mem d_ibool_interfaces_outer_core;
 
+  // mpi buffers
   gpu_realw_mem d_send_accel_buffer_outer_core;
   gpu_realw_mem d_b_send_accel_buffer_outer_core;
 
   // ------------------------------------------------------------------   //
   // absorbing boundaries
   // ------------------------------------------------------------------   //
+  // crust/mantle
+  int num_abs_boundary_faces_crust_mantle;
+  gpu_int_mem d_abs_boundary_ispec_crust_mantle;
+  gpu_int_mem d_abs_boundary_npoin_crust_mantle;
+  gpu_int_mem d_abs_boundary_ijk_crust_mantle;
+  gpu_realw_mem d_abs_boundary_jacobian2Dw_crust_mantle;
+  gpu_realw_mem d_abs_boundary_normal_crust_mantle;
 
-  int nspec2D_xmin_crust_mantle, nspec2D_xmax_crust_mantle;
-  int nspec2D_ymin_crust_mantle, nspec2D_ymax_crust_mantle;
-
-  gpu_int_mem d_nimin_crust_mantle;
-  gpu_int_mem d_nimax_crust_mantle;
-  gpu_int_mem d_njmin_crust_mantle;
-  gpu_int_mem d_njmax_crust_mantle;
-  gpu_int_mem d_nkmin_xi_crust_mantle;
-  gpu_int_mem d_nkmin_eta_crust_mantle;
-
-  gpu_int_mem d_ibelm_xmin_crust_mantle;
-  gpu_int_mem d_ibelm_xmax_crust_mantle;
-  gpu_int_mem d_ibelm_ymin_crust_mantle;
-  gpu_int_mem d_ibelm_ymax_crust_mantle;
-
-  gpu_realw_mem d_normal_xmin_crust_mantle;
-  gpu_realw_mem d_normal_xmax_crust_mantle;
-  gpu_realw_mem d_normal_ymin_crust_mantle;
-  gpu_realw_mem d_normal_ymax_crust_mantle;
-
-  gpu_realw_mem d_jacobian2D_xmin_crust_mantle;
-  gpu_realw_mem d_jacobian2D_xmax_crust_mantle;
-  gpu_realw_mem d_jacobian2D_ymin_crust_mantle;
-  gpu_realw_mem d_jacobian2D_ymax_crust_mantle;
-
-  gpu_realw_mem d_absorb_xmin_crust_mantle;
-  gpu_realw_mem d_absorb_xmax_crust_mantle;
-  gpu_realw_mem d_absorb_ymin_crust_mantle;
-  gpu_realw_mem d_absorb_ymax_crust_mantle;
+  gpu_realw_mem d_absorb_buffer_crust_mantle;
 
   gpu_realw_mem d_rho_vp_crust_mantle;
   gpu_realw_mem d_rho_vs_crust_mantle;
 
-  int nspec2D_xmin_outer_core, nspec2D_xmax_outer_core;
-  int nspec2D_ymin_outer_core, nspec2D_ymax_outer_core;
-  int nspec2D_zmin_outer_core;
+  // outer core
+  int num_abs_boundary_faces_outer_core;
+  gpu_int_mem d_abs_boundary_ispec_outer_core;
+  gpu_int_mem d_abs_boundary_npoin_outer_core;
+  gpu_int_mem d_abs_boundary_ijk_outer_core;
+  gpu_realw_mem d_abs_boundary_jacobian2Dw_outer_core;
 
-  gpu_int_mem d_nimin_outer_core;
-  gpu_int_mem d_nimax_outer_core;
-  gpu_int_mem d_njmin_outer_core;
-  gpu_int_mem d_njmax_outer_core;
-  gpu_int_mem d_nkmin_xi_outer_core;
-  gpu_int_mem d_nkmin_eta_outer_core;
-
-  gpu_int_mem d_ibelm_xmin_outer_core;
-  gpu_int_mem d_ibelm_xmax_outer_core;
-  gpu_int_mem d_ibelm_ymin_outer_core;
-  gpu_int_mem d_ibelm_ymax_outer_core;
-
-  gpu_realw_mem d_jacobian2D_xmin_outer_core;
-  gpu_realw_mem d_jacobian2D_xmax_outer_core;
-  gpu_realw_mem d_jacobian2D_ymin_outer_core;
-  gpu_realw_mem d_jacobian2D_ymax_outer_core;
-
-  gpu_realw_mem d_absorb_xmin_outer_core;
-  gpu_realw_mem d_absorb_xmax_outer_core;
-  gpu_realw_mem d_absorb_ymin_outer_core;
-  gpu_realw_mem d_absorb_ymax_outer_core;
-  gpu_realw_mem d_absorb_zmin_outer_core;
+  gpu_realw_mem d_absorb_buffer_outer_core;
 
   gpu_realw_mem d_vp_outer_core;
 
@@ -1000,6 +1122,14 @@ typedef struct mesh_ {
   // ------------------------------------------------------------------ //
   // optimizations
   // ------------------------------------------------------------------ //
+
+  // CUDA-aware MPI flag
+  int use_cuda_aware_mpi;
+
+  // Asynchronous memory copies between GPU and CPU
+  // (set to 0 for synchronuous/blocking copies, set to 1 for asynchronuous copies)
+  // (dynamic variable - will be set to setting from setup/constants.h)
+  int GPU_ASYNC_COPY;
 
   // A buffer for MPI send/recv, which is duplicated in Fortran but is
   // allocated with pinned memory to facilitate asynchronous device <->
@@ -1050,14 +1180,14 @@ typedef struct mesh_ {
 #endif
 
   // streams
-#ifdef USE_CUDA
   // overlapped memcpy streams
-  cudaStream_t compute_stream;
-  cudaStream_t copy_stream;
+  gpu_stream compute_stream;
+  gpu_stream copy_stream;
 
   // event
-  cudaEvent_t kernel_event;
+  gpu_event kernel_event;
 
+#ifdef USE_CUDA
   // graphs
 #ifdef USE_CUDA_GRAPHS
   int use_graph_call_elastic;
@@ -1078,8 +1208,7 @@ typedef struct mesh_ {
   cudaGraphExec_t graphExec_norm;
   cudaGraphExec_t graphExec_norm_strain;
 #endif
-
-#endif
+#endif // USE_CUDA
 
 #ifdef USE_OPENCL
   cl_event last_copy_evt;
@@ -1168,7 +1297,9 @@ typedef struct mesh_ {
 
 
 /*----------------------------------------------------------------------------------------------- */
+
 // utility functions
+
 /*----------------------------------------------------------------------------------------------- */
 
 // defined in helper_functions_gpu.c
@@ -1176,17 +1307,18 @@ void gpuCreateCopy_todevice_int (gpu_int_mem *d_array_addr_ptr, int *h_array, si
 void gpuCreateCopy_todevice_realw (gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size);
 
 void gpuCopy_todevice_realw (gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size);
+void gpuCopy_todevice_realw_offset (gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size, size_t offset);
+void gpuCopy_todevice_realw_padded (gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size);
+
 void gpuCopy_todevice_double (gpu_double_mem *d_array_addr_ptr, double *h_array, size_t size);
 void gpuCopy_todevice_int (gpu_int_mem *d_array_addr_ptr, int *h_array, size_t size);
 
 void gpuCopy_from_device_realw (gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size);
+void gpuCopy_from_device_realw_offset (gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size, size_t offset);
 
 void gpuCopy_from_device_realw_asyncEvent (Mesh *mp, gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size);
 void gpuRecordEvent(Mesh *mp);
 void gpuWaitEvent (Mesh *mp);
-
-void gpuCopy_todevice_realw_offset (gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size, size_t offset);
-void gpuCopy_from_device_realw_offset (gpu_realw_mem *d_array_addr_ptr, realw *h_array, size_t size, size_t offset);
 
 void gpuRegisterHost_realw ( realw *h_array, const size_t size);
 void gpuUnregisterHost_realw ( realw *h_array);
@@ -1203,11 +1335,19 @@ void gpuInitialize_buffers (Mesh *mp);
 void gpuSynchronize ();
 void gpuReset ();
 
+void gpuStreamCreate(gpu_stream* stream_ptr);
+void gpuStreamSynchronize(gpu_stream stream);
+
 void exit_on_gpu_error (const char *kernel_name);
 void exit_on_error (const char *info);
 
 void synchronize_mpi ();
 double get_time_val ();
+
+// event timing
+void start_timing_gpu(gpu_event* start, gpu_event* stop);
+void stop_timing_gpu(gpu_event* start, gpu_event* stop, const char* info_str);
+void stop_timing_gpu_t(gpu_event* start, gpu_event* stop, const char* info_str, realw* t);
 
 // defined in check_fields_gpu.c
 void get_free_memory (double *free_db, double *used_db, double *total_db);
@@ -1223,10 +1363,14 @@ realw get_device_array_maximum_value (gpu_realw_mem d_array, int size);
 #ifndef TAKE_REF_CUDA
 #define TAKE_REF_CUDA(_buffer_)
 #endif
+#ifndef TAKE_REF_HIP
+#define TAKE_REF_HIP(_buffer_)
+#endif
 
 #define gpuTakeRef(_buffer_) _buffer_ ;         \
   TAKE_REF_OCL(_buffer_);                       \
-  TAKE_REF_CUDA(_buffer_);
+  TAKE_REF_CUDA(_buffer_);                      \
+  TAKE_REF_HIP(_buffer_);
 
 #ifndef INITIALIZE_OFFSET_OCL
 #define INITIALIZE_OFFSET_OCL()
@@ -1234,10 +1378,14 @@ realw get_device_array_maximum_value (gpu_realw_mem d_array, int size);
 #ifndef INITIALIZE_OFFSET_CUDA
 #define INITIALIZE_OFFSET_CUDA()
 #endif
+#ifndef INITIALIZE_OFFSET_HIP
+#define INITIALIZE_OFFSET_HIP()
+#endif
 
 #define INITIALIZE_OFFSET()                     \
   INITIALIZE_OFFSET_OCL();                      \
-  INITIALIZE_OFFSET_CUDA();
+  INITIALIZE_OFFSET_CUDA();                     \
+  INITIALIZE_OFFSET_HIP();
 
 #ifndef INIT_OFFSET_OCL
 #define INIT_OFFSET_OCL(_buffer_, _offset_)
@@ -1245,11 +1393,15 @@ realw get_device_array_maximum_value (gpu_realw_mem d_array, int size);
 #ifndef INIT_OFFSET_CUDA
 #define INIT_OFFSET_CUDA(_buffer_, _offset_)
 #endif
+#ifndef INIT_OFFSET_HIP
+#define INIT_OFFSET_HIP(_buffer_, _offset_)
+#endif
 
 #define INIT_OFFSET(_buffer_, _offset_)         \
   __typeof__(mp->_buffer_) _buffer_##_##_offset_;   \
   INIT_OFFSET_OCL(_buffer_, _offset_);           \
-  INIT_OFFSET_CUDA(_buffer_, _offset_);
+  INIT_OFFSET_CUDA(_buffer_, _offset_);          \
+  INIT_OFFSET_HIP(_buffer_, _offset_);
 
 #define PASS_OFFSET(_buffer_, _offset_) _buffer_##_##_offset_
 
@@ -1259,13 +1411,20 @@ realw get_device_array_maximum_value (gpu_realw_mem d_array, int size);
 #ifndef RELEASE_OFFSET_CUDA
 #define RELEASE_OFFSET_CUDA(_buffer_, _offset_) {}
 #endif
+#ifndef RELEASE_OFFSET_HIP
+#define RELEASE_OFFSET_HIP(_buffer_, _offset_) {}
+#endif
 
 #define RELEASE_OFFSET(_buffer_, _offset_)      \
   RELEASE_OFFSET_OCL(_buffer_, _offset_);        \
-  RELEASE_OFFSET_CUDA(_buffer_, _offset_);
+  RELEASE_OFFSET_CUDA(_buffer_, _offset_);       \
+  RELEASE_OFFSET_HIP(_buffer_, _offset_);
+
 
 /* ----------------------------------------------------------------------------------------------- */
+
 // kernel setup function
+
 /* ----------------------------------------------------------------------------------------------- */
 // moved here into header to inline function calls if possible
 
@@ -1284,7 +1443,7 @@ static inline void get_blocks_xy (int num_blocks, int *num_blocks_x, int *num_bl
   }
 
 #if DEBUG == 1
-  printf("work group - total %d has group size x = %d / y = %d\n",
+  printf("  work group - total %d has group size x = %d / y = %d\n",
          num_blocks,*num_blocks_x,*num_blocks_y);
 #endif
 
@@ -1298,7 +1457,7 @@ static inline void get_blocks_xy (int num_blocks, int *num_blocks_x, int *num_bl
   }
 
 #if DEBUG == 1
-  printf("balancing work group with limit size %d - total %d has group size x = %d / y = %d\n",
+  printf("  balancing work group with limit size %d - total %d has group size x = %d / y = %d\n",
          BALANCE_WORK_GROUP_UNITS,num_blocks,*num_blocks_x,*num_blocks_y);
 #endif
 

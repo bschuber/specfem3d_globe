@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -48,12 +48,47 @@
 
 !*********************************************************************************************************
 
-!! DK DK added this temporarily here to make SPECFEM3D and SPECFEM3D_GLOBE much more similar
-!! DK DK in terms of the structure of their main time iteration loop; these are future features
-!! DK DK that are missing in this code but implemented in the other and that could thus be cut and pasted one day
+!!-----------------------------------------------------------
+!!
+!! Gauss-Lobatto-Legendre resolution
+!!
+!!-----------------------------------------------------------
+! number of GLL points in each direction of an element (degree plus one)
+  integer, parameter :: NGLLX = 5
+  integer, parameter :: NGLLY = NGLLX
+  integer, parameter :: NGLLZ = NGLLX
+
+
+!!-----------------------------------------------------------
+!!
+!! Energy
+!!
+!!-----------------------------------------------------------
+!! added this temporarily here to make SPECFEM3D and SPECFEM3D_GLOBE much more similar
+!! in terms of the structure of their main time iteration loop; these are future features
+!! that are missing in this code but implemented in the other and that could thus be cut and pasted one day
   logical, parameter :: OUTPUT_ENERGY = .false.
   integer, parameter :: IOUT_ENERGY = 937  ! file number for the energy file
   logical, parameter :: GRAVITY_SIMULATION = .false.
+
+
+!!-----------------------------------------------------------
+!!
+!! new version compatibility
+!!
+!!-----------------------------------------------------------
+! for comparison against older versions
+! in version 7.0: tiso was constrained to below moho, new version allows also in crust
+! in version 8.0: conversions between geodetic & geocentric latitudes were always applied,
+!                 and additional differences in 1-chunk centering & source positioning
+  logical, parameter :: USE_OLD_VERSION_FORMAT = .false.
+
+
+!!-----------------------------------------------------------
+!!
+!! I/O
+!!
+!!-----------------------------------------------------------
 
 ! if files on a local path on each node are also seen as global with same path
 ! set to .true. typically on a machine with a common (shared) file system, e.g. LUSTRE, GPFS or NFS-mounted /home
@@ -156,7 +191,7 @@
   character (len=*), parameter :: PATHNAME_TOPO_FILE_1 = &
     'DATA/topo_bathy/topo_bathy_etopo1_ice_c_smoothed_window_3.bin'
 
-!--- Default
+!!--- Default
 ! Topography defaults to ETOPO4
   integer, parameter :: EARTH_NX_BATHY = NX_BATHY_4
   integer, parameter :: EARTH_NY_BATHY = NY_BATHY_4
@@ -206,6 +241,41 @@
 
 !!-----------------------------------------------------------
 !!
+!! for Berkeley model
+!!
+!!-----------------------------------------------------------
+
+! Path to A3d model
+! Make sure this line ends on "/"
+  character (len=*), parameter :: A3d_folder = "DATA/SEMUCB_A3d/"
+
+! topography model
+!!--- ETOPO1 5 - Berkeley filtered
+! size of topography and bathymetry file
+! note: NX = 360     to match longitude range [0,360[ , i.e., 0,1,2,..,359
+!       NY = 180 + 1 to match colatitude range [0,180], i.e., 0,1,2,..,180
+  integer, parameter :: NX_BATHY_BERKELEY = 360,NY_BATHY_BERKELEY = 181
+! resolution of topography file in minutes (1 degree == 60 minutes)
+  integer, parameter :: RESOLUTION_TOPO_FILE_BERKELEY = 60
+! pathname of the topography file (un-smoothed)
+  character (len=*), parameter :: PATHNAME_TOPO_FILE_BERKELEY = trim(A3d_folder)//"ETOPO5_1x1_filtre.dat"
+
+!! uncomment this only to use Berkeley topography as default for all other Earth models as well
+!! note: Berkeley topography setting is used by default for SEMUCB model (see in get_model_parameters.F90 file).
+!!       uncommenting the lines below here (- and commenting out corresponding parameters in the topo/bathy section above)
+!!       will force the Berkeley topo to be used as the default topography for all Earth models.
+!! Topography defaults to Berkeley
+!  integer, parameter :: EARTH_NX_BATHY = NX_BATHY_BERKELEY
+!  integer, parameter :: EARTH_NY_BATHY = NY_BATHY_BERKELEY
+!  double precision, parameter :: EARTH_RESOLUTION_TOPO_FILE = RESOLUTION_TOPO_FILE_BERKELEY
+!  character (len=*), parameter :: EARTH_PATHNAME_TOPO_FILE = PATHNAME_TOPO_FILE_BERKELEY
+
+! Save mirror files - not implemented yet
+!  logical, parameter :: SAVE_MIRRORS = .false.
+
+
+!!-----------------------------------------------------------
+!!
 !! for crustal model
 !!
 !!-----------------------------------------------------------
@@ -225,18 +295,6 @@
   logical, parameter :: INCLUDE_SEDIMENTS_IN_CRUST = .true.
   logical, parameter :: INCLUDE_ICE_IN_CRUST       = .false. ! always set this to false except for gravity integral calculations
   double precision, parameter :: MINIMUM_SEDIMENT_THICKNESS = 2.d0 ! minimim thickness in km
-
-
-!!-----------------------------------------------------------
-!!
-!! Gauss-Lobatto-Legendre resolution
-!!
-!!-----------------------------------------------------------
-
-! number of GLL points in each direction of an element (degree plus one)
-  integer, parameter :: NGLLX = 5
-  integer, parameter :: NGLLY = NGLLX
-  integer, parameter :: NGLLZ = NGLLX
 
 
 !!-----------------------------------------------------------
@@ -395,12 +453,68 @@
 !!
 !!-----------------------------------------------------------
 
-  integer, parameter :: ADIOS_BUFFER_SIZE_IN_MB = 400
-  character(len=*), parameter :: ADIOS_TRANSPORT_METHOD = "MPI"
+! for undo_att snapshots
+! use only one file for all steps or a single file per iteration step
+  logical, parameter :: ADIOS_SAVE_ALL_SNAPSHOTS_IN_ONE_FILE = .true.
 
-! ADIOS transport methods for undo save_frame** data files (see ADIOS manual for details)
+! type selection to use compression operation before saving undo_att forward snapshot arrays
+! compression algorithm: 0 == none / 1 == ZFP compression / 2 == SZ compression (needs to be supported by ADIOS2 library)
+  integer, parameter :: ADIOS_COMPRESSION_ALGORITHM = 0     ! (default none)
+
+!! ZFP compression
+! mode options: see https://zfp.readthedocs.io/en/release0.5.5/modes.html
+! parameters: 'rate'      w/ value '8'    - fixed-rate mode: choose values between ~8-20, higher for better accuracy
+!             'accuracy'  w/ value '0.01' - fixed-accuracy mode: choose smaller value for better accuracy
+!             'precision' w/ value '10'   - fixed-precision mode: choose between ~10-50, higher for better accuracy
+!                                           (https://www.osti.gov/pages/servlets/purl/1572236)
+!
+! test setup: global simulation (s362ani model), NEX=160, ADIOS 2.5.0
+!             duration 30 min, 9 snapshot files (w/ estimated total size 117.6 GB)
+! - {'rate','8'} leads to a rather constant compression by using (8+1)-bit representation for 4 32-bit floats
+!     compression rate factor: ~3.98x (123474736 Bytes / 30998320 Bytes ~ 118 GB / 30GB)
+!                              betav_kl_crust_mantle total norm of difference :   2.6486799E-22
+! - {'rate','12'} has better accuracy (leading to small wavefield perturbations)
+!     compression rate factor: ~2.65x (123474736 Bytes / 46423124 Bytes ~ 118 GB / 45GB)
+!                              betav_kl_crust_mantle total norm of difference :   4.3890730E-24
+! - {'precision','10'} leads to a more variable compression for wavefields depending on their dynamic range
+!     compression rate factor: ~4.05x (123474736 Bytes / 30460388 Bytes ~ 118 GB / 30 GB)
+!                              betav_kl_crust_mantle total norm of difference :   5.3706092E-24
+! - {'precision','12'} has better accuracy (leading to small wavefield perturbations)
+!     compression rate factor: ~3.43x (123474736 Bytes / 35972672 Bytes ~ 118 GB / 35GB)
+!                              betav_kl_crust_mantle total norm of difference :   1.9846376E-25
+! - {'precision','20'} has good accuracy (almost identical reconstructed waveforms)
+!     compression rate factor: ~2.12x (123474736 Bytes / 58020080 Bytes ~ 118 GB / 56 GB)
+!                              betav_kl_crust_mantle total norm of difference :   2.5939579E-30
+!
+! performance overhead for compressing/decompressing is negligible in all cases
+! (a few seconds, compared to minutes for the total simulaton)
+!
+! a default setting of {'precision','12'} seems a good compromise between accuracy and compression rate
+  character(len=*), parameter :: ADIOS_COMPRESSION_MODE = 'precision'     ! 'precision','rate'
+  character(len=*), parameter :: ADIOS_COMPRESSION_MODE_VALUE = '12'      ! '8','12,'20'
+
+!! SZ compression
+! parameters: 'accuracy', value '0.0000000001' = 1.e-10
+!             leaving empty '','' chooses automatic setting? to check...
+  !character(len=*), parameter :: ADIOS_COMPRESSION_MODE = ''
+  !character(len=*), parameter :: ADIOS_COMPRESSION_MODE_VALUE = ''
+
+!! LZ4 compression (lossless)
+! parameters: level 'lvl=9' and 'threshold=4096' 4K-bytes
+  !character(len=*), parameter :: ADIOS_COMPRESSION_MODE = 'lvl'
+  !character(len=*), parameter :: ADIOS_COMPRESSION_MODE_VALUE = '9,threshold=4096'
+
+! size of the ADIOS buffer to use
+  integer, parameter :: ADIOS_BUFFER_SIZE_IN_MB = 400
+
+! ADIOS transport methods (see ADIOS manual for details)
 !! MPI (default)
-  character(len=*), parameter :: ADIOS_TRANSPORT_METHOD_UNDO_ATT = "MPI"   ! or check with: "POSIX", "MPI_AGGREGATE",..
+  character(len=*), parameter :: ADIOS_TRANSPORT_METHOD = "MPI"
+  character(len=*), parameter :: ADIOS_METHOD_PARAMS =  ''
+
+! ADIOS transport methods for undo save_frame** data files
+!! MPI (default)
+  character(len=*), parameter :: ADIOS_TRANSPORT_METHOD_UNDO_ATT = "MPI"
   character(len=*), parameter :: ADIOS_METHOD_PARAMS_UNDO_ATT =  ''
 ! or
 !! POSIX
@@ -414,7 +528,6 @@
 !! MPI_LUSTRE
 !  character(len=*), parameter :: ADIOS_TRANSPORT_METHOD_UNDO_ATT = "MPI_LUSTRE"
 !  character(len=*), parameter :: ADIOS_METHOD_PARAMS_UNDO_ATT =  "stripe_count=16,stripe_size=4194304,block_size=4194304"
-
 
 !!-----------------------------------------------------------
 !!
@@ -453,14 +566,15 @@
 !!-----------------------------------------------------------
 
 ! keeps track of everything
-  logical, parameter :: ASDF_OUTPUT_PROVENANCE = .true.
+! stores specfem provenance string in ASDF file
+  logical, parameter :: ASDF_OUTPUT_PROVENANCE = .false.
 
 ! ASDF string lengths
   integer, parameter :: ASDF_MAX_STRING_LENGTH = 1024
   integer, parameter :: ASDF_MAX_QUAKEML_LENGTH = 8096
   integer, parameter :: ASDF_MAX_STATIONXML_LENGTH = 16182
-  integer, parameter :: ASDF_MAX_PARFILE_LENGTH = 20000
-  integer, parameter :: ASDF_MAX_CONSTANTS_LENGTH = 45000
+  integer, parameter :: ASDF_MAX_PARFILE_LENGTH = 25000
+  integer, parameter :: ASDF_MAX_CONSTANTS_LENGTH = 65000
   integer, parameter :: ASDF_MAX_TIME_STRING_LENGTH = 22
 
 
@@ -503,16 +617,10 @@
 ! flag to use source-receicer preconditioner instead of source-source preconditioner
   logical, parameter :: USE_SOURCE_RECEIVER_Hessian = .true.
 
-!!-----------------------------------------------------------
-!!
-!! new version compatibility
-!!
-!!-----------------------------------------------------------
-! old version 5.1.5 uses full 3d attenuation arrays (set to .true.), CUSTOM_REAL for attenuation arrays (Qmu_store, tau_e_store)
-! new version uses optional full 3d attenuation
-  logical, parameter :: USE_OLD_VERSION_5_1_5_FORMAT = .false.
-! for comparison against older versions: in version 7.0 tiso was constrained to below moho, new version allows also in crust
-  logical, parameter :: USE_OLD_VERSION_7_0_0_FORMAT = .false.
+! number of timesteps between calling compute_kernels() in adjoint simulation with undo_attenuation
+! note: this flag is tested for stationary kernels only (STEADY_STATE_KERNEL = .true.)
+! be careful when changing this flag when computing classical kernel
+  integer, parameter :: NTSTEP_BETWEEN_COMPUTE_KERNELS = 1
 
 
 !!-----------------------------------------------------------
@@ -551,6 +659,19 @@
 ! (useful for postprocessing during simulation time)
   logical, parameter :: RUN_EXTERNAL_MOVIE_SCRIPT = .false.
   character(len=*),parameter :: MOVIE_SCRIPT_NAME = "./tar_movie_files.sh"
+
+!!-----------------------------------------------------------
+!!
+!! smoothing of the sensitivity kernels
+!!
+!!-----------------------------------------------------------
+
+! using this is more precise, but more costly
+  logical, parameter :: USE_QUADRATURE_RULE_FOR_SMOOTHING = .true.
+
+! using Euclidian vector distance to calculate vertical and horizontal distances between two points,
+! which is faster than using the exact epicentral distance for the horizontal distance.
+  logical, parameter :: USE_VECTOR_DISTANCE_FOR_SMOOTHING = .true.
 
 
 !!-----------------------------------------------------------
@@ -596,7 +717,7 @@
 
 ! number of points in each horizontal direction of the observation grid of each cubed-sphere chunk
 ! at the altitude of the observation point
-!! DK DK 4 is a fictitious value used to save memory when the GRAVITY_INTEGRALS option is off
+!! 4 is a fictitious value used to save memory when the GRAVITY_INTEGRALS option is off
   integer, parameter :: NX_OBSERVATION = 4 ! 500
   integer, parameter :: NY_OBSERVATION = NX_OBSERVATION
 
@@ -660,21 +781,14 @@
   ! Number of time steps between dumping the forward run
   integer, parameter :: NSTEP_FOR_EXACT_UNDOING = 500
 
-! SEM3D BS BS
-  ! number of wavefields to be used (e.g., 2 in case of SEM3D_1D_PLUS_3D)
-  integer, parameter :: SEM3D_NF = 2 ! In case it is set to non-parameter status,
-                                     ! make sure to broadcast the parameter in
-                                     ! SEM3D/src/shared/broadcast_computed_parameters.F90
-
-
 !------------------------------------------------------
 !----------- do not modify anything below -------------
 !------------------------------------------------------
 
 ! on some processors (e.g. some Intel chips) it is necessary to suppress underflows
 ! by using a small initial field instead of zero
-!! DK DK August 2018: on modern processors this does not happen any more,
-!! DK DK August 2018: and thus no need to purposely lose accuracy to avoid underflows; thus turning it off by default
+!! August 2018: on modern processors this does not happen any more,
+!! August 2018: and thus no need to purposely lose accuracy to avoid underflows; thus turning it off by default
   logical, parameter :: FIX_UNDERFLOW_PROBLEM = .false. ! .true.
 
 ! some useful constants
@@ -704,6 +818,9 @@
 ! number of nodes for 2D and 3D shape functions for hexahedra with 27 nodes
   integer, parameter :: NGNOD = 27, NGNOD2D = 9
 
+! assumes NGLLX == NGLLY == NGLLZ
+  integer, parameter :: NGLLSQUARE = NGLLX * NGLLY
+
 ! Deville routines optimized for NGLLX = NGLLY = NGLLZ = 5
   integer, parameter :: m1 = NGLLX, m2 = NGLLX * NGLLY
   integer, parameter :: NGLLCUBE = NGLLX * NGLLY * NGLLZ
@@ -714,9 +831,9 @@
   integer, parameter :: MIDZ = (NGLLZ+1)/2
 
 ! gravitational constant in S.I. units i.e. in m3 kg-1 s-2, or equivalently in N.(m/kg)^2
-!! DK DK April 2014: switched to the 2010 Committee on Data for Science and Technology (CODATA) recommended value
-!! DK DK see e.g. http://www.physics.nist.gov/cgi-bin/cuu/Value?bg
-!! DK DK and http://en.wikipedia.org/wiki/Gravitational_constant
+!! April 2014: switched to the 2010 Committee on Data for Science and Technology (CODATA) recommended value
+!! see e.g. http://www.physics.nist.gov/cgi-bin/cuu/Value?bg
+!! and http://en.wikipedia.org/wiki/Gravitational_constant
 !! double precision, parameter :: GRAV = 6.6723d-11
 !! double precision, parameter :: GRAV = 6.67430d-11  ! newer suggestion by CODATA 2018
   double precision, parameter :: GRAV = 6.67384d-11  ! CODATA 2010
@@ -768,7 +885,7 @@
   integer, parameter :: CHUNK_AB_ANTIPODE = 6
 
 ! maximum number of regions in the mesh
-  integer, parameter :: MAX_NUM_REGIONS = 3
+  integer, parameter :: MAX_NUM_REGIONS = 5    ! (CRUST_MANTLE, OUTER_CORE, INNER_CORE) + (TRINFINITE, INFINITE) regions
 
 ! define flag for planet
 ! strictly speaking, the moon is not a planet but a natural satellite. well, let's stay with IPLANET_** for now.
@@ -780,6 +897,10 @@
   integer, parameter :: IREGION_CRUST_MANTLE = 1
   integer, parameter :: IREGION_OUTER_CORE = 2
   integer, parameter :: IREGION_INNER_CORE = 3
+
+! define flag for region of the infinite-element mesh surrounding the global mesh
+  integer, parameter :: IREGION_TRINFINITE = 4      ! transition-to-infinite region
+  integer, parameter :: IREGION_INFINITE = 5        ! infinite mesh region
 
 ! define flag for elements
   integer, parameter :: IFLAG_CRUST = 1
@@ -816,18 +937,28 @@
   integer, parameter :: NGNOD_EIGHT_CORNERS = 8
 
 ! define flag for reference 1D Earth model
-  integer, parameter :: REFERENCE_MODEL_PREM   = 1
-  integer, parameter :: REFERENCE_MODEL_IASP91 = 2
-  integer, parameter :: REFERENCE_MODEL_1066A  = 3
-  integer, parameter :: REFERENCE_MODEL_AK135F_NO_MUD = 4
-  integer, parameter :: REFERENCE_MODEL_1DREF = 5
-  integer, parameter :: REFERENCE_MODEL_JP1D  = 6
-  integer, parameter :: REFERENCE_MODEL_SEA1D = 7
-  integer, parameter :: REFERENCE_MODEL_SOHL = 8        ! Mars
-  integer, parameter :: REFERENCE_MODEL_SOHL_B = 9      ! Mars
-  integer, parameter :: REFERENCE_MODEL_CASE65TAY = 10  ! Mars
-  integer, parameter :: REFERENCE_MODEL_VPREMOON = 11   ! Moon
-  integer, parameter :: REFERENCE_MODEL_MOON_MEENA = 12 ! Moon
+  integer, parameter :: REFERENCE_MODEL_PREM       = 1
+  integer, parameter :: REFERENCE_MODEL_PREM2      = 2
+  integer, parameter :: REFERENCE_MODEL_IASP91     = 3
+  integer, parameter :: REFERENCE_MODEL_1066A      = 4
+  integer, parameter :: REFERENCE_MODEL_AK135F_NO_MUD = 5
+  integer, parameter :: REFERENCE_MODEL_1DREF      = 6
+  integer, parameter :: REFERENCE_MODEL_JP1D       = 7
+  integer, parameter :: REFERENCE_MODEL_SEA1D      = 8
+  integer, parameter :: REFERENCE_MODEL_CCREM      = 9
+  integer, parameter :: REFERENCE_MODEL_SEMUCB     = 10   ! Berkeley reference model
+
+  ! Mars
+  integer, parameter :: REFERENCE_MODEL_SOHL       = 101
+  integer, parameter :: REFERENCE_MODEL_SOHL_B     = 102
+  integer, parameter :: REFERENCE_MODEL_CASE65TAY  = 103
+  integer, parameter :: REFERENCE_MODEL_MARS_1D    = 104  ! defined by file
+
+  ! Moon
+  integer, parameter :: REFERENCE_MODEL_VPREMOON   = 201
+  integer, parameter :: REFERENCE_MODEL_MOON_MEENA = 202
+
+  ! Mantle circulation model
   integer, parameter :: REFERENCE_MODEL_MCM = 903 ! BS BS MCM
 
 ! crustal model constants
@@ -839,6 +970,9 @@
   integer, parameter :: ICRUST_EUCRUST     = 6    ! EUcrust07
   integer, parameter :: ICRUST_SGLOBECRUST = 7    ! modified Crust2.0 for SGLOBE-rani
   integer, parameter :: ICRUST_BKMNS_GLAD  = 8    ! Block Mantle Spherical-Harmonics model
+  integer, parameter :: ICRUST_SPIRAL      = 9    ! SPiRaL
+  integer, parameter :: ICRUST_SH_MARS     = 10   ! SH mars models (define crust & mantle values)
+  integer, parameter :: ICRUST_BERKELEY    = 11   ! Berkeley crustal model
 
 ! define flag for 3D Earth model
   integer, parameter :: THREE_D_MODEL_S20RTS        = 101
@@ -858,7 +992,13 @@
   integer, parameter :: THREE_D_MODEL_SGLOBE_ISO    = 115
   integer, parameter :: THREE_D_MODEL_ANISO_MANTLE  = 116
   integer, parameter :: THREE_D_MODEL_BKMNS_GLAD    = 117
+  integer, parameter :: THREE_D_MODEL_SPIRAL        = 118
+  integer, parameter :: THREE_D_MODEL_HETEROGEN_PREM = 119
+  integer, parameter :: THREE_D_MODEL_SH_MARS       = 120
+  integer, parameter :: THREE_D_MODEL_BERKELEY      = 121
+  integer, parameter :: THREE_D_MODEL_BERKELEY_AZIM = 122
   integer, parameter :: THREE_D_MODEL_MCM           = 903 ! BS BS MCM
+
   ! inner core model
   integer, parameter :: THREE_D_MODEL_INNER_CORE_ISHII = 201
 
@@ -959,7 +1099,7 @@
 ! parameters for GLL model (used for iterative model inversions)
   character(len=*), parameter :: PATHNAME_GLL_modeldir = 'DATA/GLL/'
 
-! to create a reference model based on 1D_REF but with 3D crust and 410/660 topography
+! to create a reference model based on the 1D reference model but with 3D crust and 410/660 topography
   logical,parameter :: USE_1D_REFERENCE = .false.
 
 !!-- uncomment for using PREM as reference model (used in CEM inversion)
@@ -981,7 +1121,7 @@
 !!-----------------------------------------------------------
 
 ! for the stretching of crustal elements in the case of 3D models
-! (values are chosen for 3D models to have RMOHO_FICTICIOUS at 35 km
+! (values are chosen for 3D models to have RMOHO_FICTITIOUS at 35 km
 !  and RMIDDLE_CRUST to become 15 km with stretching function stretch_tab)
   double precision, parameter :: EARTH_MAX_RATIO_CRUST_STRETCHING = 0.75d0
   double precision, parameter :: EARTH_RMOHO_STRETCH_ADJUSTMENT = 5000.d0 ! moho up to 35km
@@ -1077,7 +1217,7 @@
 !!
 !!-----------------------------------------------------------
 ! Model MARS
-  double precision, parameter :: MARS_R = 3390000.d0
+  double precision, parameter :: MARS_R = 3390000.d0    ! default 3390.0 km radius based on Sohl models
   double precision, parameter :: R_MARS = MARS_R
 
 ! radius of the MARS in km
@@ -1245,3 +1385,73 @@
 ! adapted regional moho stretching (use only for special areas to optimize a local mesh)
   logical, parameter :: MOON_REGIONAL_MOHO_MESH = .false.
   logical, parameter :: MOON_HONOR_DEEP_MOHO = .false.
+
+
+!!-----------------------------------------------------------
+!!
+!! Spectral infinite-element mesh
+!!
+!!-----------------------------------------------------------
+
+! transition-to-infinite and infinite regions
+  logical, parameter :: ADD_TRINF = .true.
+  integer, parameter :: NLAYER_TRINF = 10           ! default 10
+
+! pole position for infinite element region
+! center of the Earth
+  double precision, dimension(NDIM), parameter :: POLE_INF = (/ 0.d0, 0.d0, 0.d0 /)
+! or
+!! center of the source or disturbance
+!!  double precision, dimension(NDIM), parameter :: POLE_INF = (/ -0.6334289d0, 0.4764568d0, 0.6045561d0 /)
+
+! degrees of freedoms
+  integer, parameter :: NNDOFU   = 0 ! displacement components
+  integer, parameter :: NNDOFCHI = 0 ! displacement potential
+  integer, parameter :: NNDOFP   = 0 ! pressure
+  integer, parameter :: NNDOFPHI = 1 ! gravitational potential
+
+! all nodal freedoms
+  integer, parameter :: NNDOF    = NNDOFU + NNDOFCHI + NNDOFP + NNDOFPHI
+
+! number of GLL points in each direction of an element (degree plus one)
+  integer, parameter :: NGLLX_INF = 3
+  integer, parameter :: NGLLY_INF = NGLLX_INF
+  integer, parameter :: NGLLZ_INF = NGLLX_INF
+  integer, parameter :: NGLLCUBE_INF = NGLLX_INF * NGLLY_INF * NGLLZ_INF
+
+!------------------------------------------------------------
+! Level-1 solver
+!------------------------------------------------------------
+  integer, parameter :: NEDOFU1   = NGLLCUBE_INF * NNDOFU, &
+                        NEDOFCHI1 = NGLLCUBE_INF * NNDOFCHI, &
+                        NEDOFP1   = NGLLCUBE_INF * NNDOFP, &
+                        NEDOFPHI1 = NGLLCUBE_INF * NNDOFPHI
+
+  integer, parameter :: NEDOF1    = NGLLCUBE_INF * NNDOF
+
+!------------------------------------------------------------
+! Level-2 solver
+!------------------------------------------------------------
+  integer, parameter :: NEDOFU   = NGLLCUBE * NNDOFU, &
+                        NEDOFCHI = NGLLCUBE * NNDOFCHI, &
+                        NEDOFP   = NGLLCUBE * NNDOFP, &
+                        NEDOFPHI = NGLLCUBE * NNDOFPHI
+
+  integer, parameter :: NEDOF    = NGLLCUBE * NNDOF
+
+!!-----------------------------------------------------------
+!!
+!! Poisson's solver
+!!
+!!-----------------------------------------------------------
+
+! maximum number of iteration for conjugate gradient solver
+  integer, parameter :: ISOLVER_BUILTIN = 0, ISOLVER_PETSC = 1
+
+! Level-2 solver
+  logical, parameter :: USE_POISSON_SOLVER_5GLL = .false.
+
+! If the following parameter is .true., contribution of the perturbed gravity is discarded in compute force routines
+! (perturbed gravity is still computed from the density perturbation)
+  logical, parameter :: DISCARD_GCONTRIB = .false.
+

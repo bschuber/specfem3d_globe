@@ -1,8 +1,8 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -50,6 +50,22 @@ void get_free_memory (double *free_db, double *used_db, double *total_db) {
     cudaError_t cuda_status = cudaMemGetInfo( &free_byte, &total_byte ) ;
     if (cudaSuccess != cuda_status) {
       printf("Error: cudaMemGetInfo fails, %s \n", cudaGetErrorString(cuda_status) );
+      exit(EXIT_FAILURE);
+    }
+
+    *free_db = (double)free_byte ;
+    *total_db = (double)total_byte ;
+    *used_db = *total_db - *free_db ;
+  }
+#endif
+#ifdef USE_HIP
+  if (run_hip) {
+    // gets memory usage in byte
+    size_t free_byte ;
+    size_t total_byte ;
+    hipError_t hip_status = hipMemGetInfo( &free_byte, &total_byte ) ;
+    if (hipSuccess != hip_status) {
+      printf("Error: hipMemGetInfo fails, %s \n", hipGetErrorString(hip_status) );
       exit(EXIT_FAILURE);
     }
 
@@ -206,32 +222,33 @@ void FC_FUNC_ (check_norm_elastic_acoustic_from_device,
   //debug
 #if (DEBUG_FIELDS == 1)
   {
-    printf ("rank %d - check norm max: nglob outer_core %d crust_mantle %d inner_core %d\n",
-            mp->myrank, mp->NGLOB_OUTER_CORE,mp->NGLOB_CRUST_MANTLE,mp->NGLOB_INNER_CORE);
-    fflush (stdout);
-    synchronize_mpi ();
+    printf ("rank %d - check norm max: nglob outer_core/crust_mantle/inner_core = %d / %d / %d - FORWARD_OR_ADJOINT = %i\n",
+            mp->myrank,mp->NGLOB_OUTER_CORE,mp->NGLOB_CRUST_MANTLE,mp->NGLOB_INNER_CORE,*FORWARD_OR_ADJOINT);
+    fflush(stdout);
+    synchronize_mpi();
     realw max_d, max_v, max_a;
     max_d = get_device_array_maximum_value(mp->d_displ_outer_core, mp->NGLOB_OUTER_CORE);
     max_v = get_device_array_maximum_value(mp->d_veloc_outer_core, mp->NGLOB_OUTER_CORE);
     max_a = get_device_array_maximum_value(mp->d_accel_outer_core, mp->NGLOB_OUTER_CORE);
-    printf ("rank %d - check norm max outer_core displ: %e veloc: %e accel: %e, %i\n", mp->myrank, max_d, max_v, max_a, *FORWARD_OR_ADJOINT);
-    fflush (stdout);
+    printf ("rank %d - check norm max: outer_core   displ/veloc/accel = %e / %e / %e\n", mp->myrank, max_d, max_v, max_a);
+    fflush(stdout);
     max_d = get_device_array_maximum_value(mp->d_displ_crust_mantle, NDIM * mp->NGLOB_CRUST_MANTLE);
     max_v = get_device_array_maximum_value(mp->d_veloc_crust_mantle, NDIM * mp->NGLOB_CRUST_MANTLE);
     max_a = get_device_array_maximum_value(mp->d_accel_crust_mantle, NDIM * mp->NGLOB_CRUST_MANTLE);
-    printf ("rank %d - check norm max crust_mantle displ: %e veloc: %e accel: %e, %i\n", mp->myrank, max_d, max_v, max_a, *FORWARD_OR_ADJOINT);
-    fflush (stdout);
+    printf ("rank %d - check norm max: crust_mantle displ/veloc/accel = %e / %e / %e\n", mp->myrank, max_d, max_v, max_a);
+    fflush(stdout);
     max_d = get_device_array_maximum_value(mp->d_displ_inner_core, NDIM * mp->NGLOB_INNER_CORE);
     max_v = get_device_array_maximum_value(mp->d_veloc_inner_core, NDIM * mp->NGLOB_INNER_CORE);
     max_a = get_device_array_maximum_value(mp->d_accel_inner_core, NDIM * mp->NGLOB_INNER_CORE);
-    printf ("rank %d - check norm max inner_core displ: %e veloc: %e accel: %e, %i\n", mp->myrank, max_d, max_v, max_a, *FORWARD_OR_ADJOINT);
-    fflush (stdout);
-    synchronize_mpi ();
+    printf ("rank %d - check norm max: inner_core   displ/veloc/accel = %e / %e / %e\n", mp->myrank, max_d, max_v, max_a);
+    fflush(stdout);
+    synchronize_mpi();
   }
 #endif
 
   // launch simple reduction kernel
   int blocksize = BLOCKSIZE_TRANSFER;
+  gpu_realw_mem displ;
 
   // outer core
   size_nonpadded = mp->NGLOB_OUTER_CORE;
@@ -243,15 +260,7 @@ void FC_FUNC_ (check_norm_elastic_acoustic_from_device,
   //realw *h_max_fluid = (realw *) calloc (size_block_fluid, sizeof (realw));
   //if (h_max_fluid == NULL) { exit_on_error("Error allocating h_max array in check_norm_elastic_acoustic_from_device() routine"); }
 
-  // sets gpu arrays
-  gpu_realw_mem displ;
-  if (*FORWARD_OR_ADJOINT == 1) {
-    displ = mp->d_displ_outer_core;
-  } else {
-    displ = mp->d_b_displ_outer_core;
-  }
-
-  // graph
+  // cuda graph
 #ifdef USE_CUDA_GRAPHS
   if (mp->init_graph_norm){
     // debug: synchronizes first
@@ -262,42 +271,60 @@ void FC_FUNC_ (check_norm_elastic_acoustic_from_device,
 #endif
 
   // outer core maximum
+  if (mp->NGLOB_OUTER_CORE > 0) {
+    // sets gpu arrays
+    if (*FORWARD_OR_ADJOINT == 1) {
+      displ = mp->d_displ_outer_core;
+    } else {
+      displ = mp->d_b_displ_outer_core;
+    }
+
 #ifdef USE_OPENCL
-  if (run_opencl) {
-    size_t global_work_size[2];
-    size_t local_work_size[2];
-    cl_uint idx = 0;
+    if (run_opencl) {
+      size_t global_work_size[2];
+      size_t local_work_size[2];
+      cl_uint idx = 0;
 
-    local_work_size[0] = blocksize;
-    local_work_size[1] = 1;
-    global_work_size[0] = num_blocks_x * blocksize;
-    global_work_size[1] = num_blocks_y;
+      local_work_size[0] = blocksize;
+      local_work_size[1] = 1;
+      global_work_size[0] = num_blocks_x * blocksize;
+      global_work_size[1] = num_blocks_y;
 
-    clCheck (clSetKernelArg (mocl.kernels.get_maximum_scalar_kernel, idx++, sizeof (cl_mem), (void *) &displ.ocl));
-    clCheck (clSetKernelArg (mocl.kernels.get_maximum_scalar_kernel, idx++, sizeof (int), (void *) &size_nonpadded));
-    clCheck (clSetKernelArg (mocl.kernels.get_maximum_scalar_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_norm_max.ocl));
+      clCheck (clSetKernelArg (mocl.kernels.get_maximum_scalar_kernel, idx++, sizeof (cl_mem), (void *) &displ.ocl));
+      clCheck (clSetKernelArg (mocl.kernels.get_maximum_scalar_kernel, idx++, sizeof (int), (void *) &size_nonpadded));
+      clCheck (clSetKernelArg (mocl.kernels.get_maximum_scalar_kernel, idx++, sizeof (cl_mem), (void *) &mp->d_norm_max.ocl));
 
-    clCheck (clEnqueueNDRangeKernel (mocl.command_queue, mocl.kernels.get_maximum_scalar_kernel, 2, NULL,
-                                     global_work_size, local_work_size, 0, NULL, NULL));
-  }
+      clCheck (clEnqueueNDRangeKernel (mocl.command_queue, mocl.kernels.get_maximum_scalar_kernel, 2, NULL,
+                                       global_work_size, local_work_size, 0, NULL, NULL));
+    }
 #endif
 #ifdef USE_CUDA
-  if (run_cuda) {
-    // graph
+    if (run_cuda) {
+      // graph
 #ifdef USE_CUDA_GRAPHS
-    if (! mp->use_graph_call_norm){
+      if (! mp->use_graph_call_norm){
 #endif
 
-    dim3 grid(num_blocks_x,num_blocks_y);
-    dim3 threads(blocksize,1,1);
+      dim3 grid(num_blocks_x,num_blocks_y);
+      dim3 threads(blocksize,1,1);
 
-    get_maximum_scalar_kernel<<<grid,threads,0,mp->compute_stream>>>(displ.cuda,size_nonpadded,mp->d_norm_max.cuda);
+      get_maximum_scalar_kernel<<<grid,threads,0,mp->compute_stream>>>(displ.cuda,size_nonpadded,mp->d_norm_max.cuda);
 
 #ifdef USE_CUDA_GRAPHS
-    } // graph
+      } // graph
 #endif
-  }
+    }
 #endif
+#ifdef USE_HIP
+    if (run_hip) {
+      dim3 grid(num_blocks_x,num_blocks_y);
+      dim3 threads(blocksize,1,1);
+
+      hipLaunchKernelGGL(HIP_KERNEL_NAME(get_maximum_scalar_kernel), grid, threads, 0, mp->compute_stream,
+                                                                     displ.hip,size_nonpadded,mp->d_norm_max.hip);
+    }
+#endif
+  } //outer_core
 
   // crust_mantle
   size_nonpadded = mp->NGLOB_CRUST_MANTLE;
@@ -360,11 +387,19 @@ void FC_FUNC_ (check_norm_elastic_acoustic_from_device,
 #ifdef USE_CUDA_GRAPHS
     } // graph
 #endif
-
   }
 #endif
-  RELEASE_OFFSET(d_norm_max, offset1);
+#ifdef USE_HIP
+  if (run_hip) {
+    dim3 grid = dim3(num_blocks_x,num_blocks_y);
+    dim3 threads = dim3(blocksize,1,1);
 
+    hipLaunchKernelGGL(HIP_KERNEL_NAME(get_maximum_vector_kernel), grid, threads, 0, mp->compute_stream,
+                                                                   displ.hip,size_nonpadded,tmp.hip);
+  }
+#endif
+
+  RELEASE_OFFSET(d_norm_max, offset1);
 
   // inner_core
   size_nonpadded = mp->NGLOB_INNER_CORE;
@@ -376,74 +411,99 @@ void FC_FUNC_ (check_norm_elastic_acoustic_from_device,
   //realw *h_max_ic = (realw *) calloc (size_block_ic, sizeof (realw));
   //if (h_max_ic == NULL) { exit_on_error("Error allocating h_max array for inner core in check_norm_elastic_acoustic_from_device() routine"); }
 
-  // sets gpu arrays
-  if (*FORWARD_OR_ADJOINT == 1) {
-    displ = mp->d_displ_inner_core;
-  } else {
-    displ = mp->d_b_displ_inner_core;
-  }
+  if (mp->NGLOB_INNER_CORE > 0) {
+    // sets gpu arrays
+    if (*FORWARD_OR_ADJOINT == 1) {
+      displ = mp->d_displ_inner_core;
+    } else {
+      displ = mp->d_b_displ_inner_core;
+    }
 
-  offset2 = size_block_fluid + size_block_cm;
-  INIT_OFFSET(d_norm_max, offset2);
+    offset2 = size_block_fluid + size_block_cm;
+    INIT_OFFSET(d_norm_max, offset2);
 
-  tmp = gpuTakeRef(PASS_OFFSET(d_norm_max, offset2));
+    tmp = gpuTakeRef(PASS_OFFSET(d_norm_max, offset2));
 
 #ifdef USE_OPENCL
-  if (run_opencl) {
-    size_t global_work_size[2];
-    size_t local_work_size[2];
-    cl_uint idx = 0;
+    if (run_opencl) {
+      size_t global_work_size[2];
+      size_t local_work_size[2];
+      cl_uint idx = 0;
 
-    local_work_size[0] = blocksize;
-    local_work_size[1] = 1;
-    global_work_size[0] = num_blocks_x * blocksize;
-    global_work_size[1] = num_blocks_y;
+      local_work_size[0] = blocksize;
+      local_work_size[1] = 1;
+      global_work_size[0] = num_blocks_x * blocksize;
+      global_work_size[1] = num_blocks_y;
 
-    clCheck (clSetKernelArg (mocl.kernels.get_maximum_vector_kernel, idx++, sizeof (cl_mem), (void *) &displ.ocl));
-    clCheck (clSetKernelArg (mocl.kernels.get_maximum_vector_kernel, idx++, sizeof (int), (void *) &size_nonpadded));
-    clCheck (clSetKernelArg (mocl.kernels.get_maximum_vector_kernel, idx++, sizeof (cl_mem), (void *) &tmp.ocl));
+      clCheck (clSetKernelArg (mocl.kernels.get_maximum_vector_kernel, idx++, sizeof (cl_mem), (void *) &displ.ocl));
+      clCheck (clSetKernelArg (mocl.kernels.get_maximum_vector_kernel, idx++, sizeof (int), (void *) &size_nonpadded));
+      clCheck (clSetKernelArg (mocl.kernels.get_maximum_vector_kernel, idx++, sizeof (cl_mem), (void *) &tmp.ocl));
 
-    clCheck (clEnqueueNDRangeKernel (mocl.command_queue, mocl.kernels.get_maximum_vector_kernel, 2, NULL,
-                                     global_work_size, local_work_size, 0, NULL, NULL));
-  }
+      clCheck (clEnqueueNDRangeKernel (mocl.command_queue, mocl.kernels.get_maximum_vector_kernel, 2, NULL,
+                                       global_work_size, local_work_size, 0, NULL, NULL));
+    }
 #endif
 #ifdef USE_CUDA
-  if (run_cuda) {
-    // graph
+    if (run_cuda) {
+      // graph
 #ifdef USE_CUDA_GRAPHS
-    if (! mp->use_graph_call_norm){
+      if (! mp->use_graph_call_norm){
 #endif
 
-    dim3 grid = dim3(num_blocks_x,num_blocks_y);
-    dim3 threads = dim3(blocksize,1,1);
+      dim3 grid = dim3(num_blocks_x,num_blocks_y);
+      dim3 threads = dim3(blocksize,1,1);
 
-    get_maximum_vector_kernel<<<grid,threads,0,mp->compute_stream>>>(displ.cuda,size_nonpadded,tmp.cuda);
+      get_maximum_vector_kernel<<<grid,threads,0,mp->compute_stream>>>(displ.cuda,size_nonpadded,tmp.cuda);
 
 #ifdef USE_CUDA_GRAPHS
-    } // graph
+      } // graph
 #endif
-  }
+    }
 #endif
-  RELEASE_OFFSET(d_norm_max, offset2);
+#ifdef USE_HIP
+    if (run_hip) {
+      dim3 grid = dim3(num_blocks_x,num_blocks_y);
+      dim3 threads = dim3(blocksize,1,1);
+
+      hipLaunchKernelGGL(HIP_KERNEL_NAME(get_maximum_vector_kernel), grid, threads, 0, mp->compute_stream,
+                                                                     displ.hip,size_nonpadded,tmp.hip);
+    }
+#endif
+
+    RELEASE_OFFSET(d_norm_max, offset2);
+  } //inner_core
 
   // graph
 #ifdef USE_CUDA_GRAPHS
   if (! mp->use_graph_call_norm){
 #endif
-
   // note: we use event synchronization to make sure that compute stream has finished before copying data to host.
   //       the same for continuing only after copy to host has finished.
   //
   //       capturing graphs seems only to work with this sort of event synchronization...
 
+#if defined(__HIP_CPU_RT__)
+  // HIP-CPU: the current version seems to have some issue with Event recording
+  //          it would stall and wait forever.
+  // as a work-around we do explicit synchronization here
+  gpuSynchronize();
+#else
   // create event for synchronizing with async copy
   gpuRecordEvent(mp);
+#endif
 
   // copies to CPU
   gpuCopy_from_device_realw_asyncEvent(mp, &mp->d_norm_max, mp->h_norm_max, size_block_fluid + size_block_cm + size_block_ic);
 
+#if defined(__HIP_CPU_RT__)
+  // HIP-CPU: the current version seems to have some issue with Event recording
+  //          it would stall and wait forever.
+  // as a work-around we do explicit synchronization here
+  gpuSynchronize();
+#else
   // makes sure copy has finished
   gpuWaitEvent(mp);
+#endif
 
 #ifdef USE_CUDA_GRAPHS
   } // graph
@@ -483,9 +543,12 @@ void FC_FUNC_ (check_norm_elastic_acoustic_from_device,
   realw *h_norm_max = mp->h_norm_max;
 
   // determines fluid max for all blocks
-  max = h_norm_max[0];
-  for (int i = 1; i < size_block_fluid; i++) {
-    if (max < h_norm_max[i]) max = h_norm_max[i];
+  max = 0.0f;
+  if (mp->NGLOB_OUTER_CORE > 0) {
+    max = h_norm_max[0];
+    for (int i = 1; i < size_block_fluid; i++) {
+      if (max < h_norm_max[i]) max = h_norm_max[i];
+    }
   }
   // return result
   *fluidnorm = max;
@@ -499,9 +562,12 @@ void FC_FUNC_ (check_norm_elastic_acoustic_from_device,
   max_crust_mantle = max;
 
   // determines max for all blocks inner_core
-  max = h_norm_max[size_block_fluid + size_block_cm];
-  for (int i = size_block_fluid + size_block_cm + 1; i < size_block_fluid + size_block_cm + size_block_ic; i++) {
-    if (max < h_norm_max[i]) max = h_norm_max[i];
+  max = 0.0f;
+  if (mp->NGLOB_INNER_CORE > 0) {
+    max = h_norm_max[size_block_fluid + size_block_cm];
+    for (int i = size_block_fluid + size_block_cm + 1; i < size_block_fluid + size_block_cm + size_block_ic; i++) {
+      if (max < h_norm_max[i]) max = h_norm_max[i];
+    }
   }
   max_inner_core = max;
 
@@ -512,11 +578,14 @@ void FC_FUNC_ (check_norm_elastic_acoustic_from_device,
   //debug
 #if (DEBUG_FIELDS == 1)
   {
-    printf ("rank %d - norm elastic: size fluid %d cm %d ic %d\n",mp->myrank,size_block_fluid,size_block_cm,size_block_ic);
-    printf ("rank %d - norm elastic: size total used %d - crust_mantle = %e inner_core = %e\n",
-            mp->myrank,(size_block_fluid + size_block_cm + size_block_ic),max_crust_mantle,max_inner_core);
-    fflush (stdout);
-    synchronize_mpi ();
+    printf ("rank %d - norm elastic: size fluid/cm/ic = %d / %d / %d\n",
+            mp->myrank,size_block_fluid,size_block_cm,size_block_ic);
+    printf ("rank %d - norm elastic: size total used  = %d\n",
+            mp->myrank,(size_block_fluid + size_block_cm + size_block_ic));
+    printf ("rank %d - norm elastic: max crust_mantle/inner_core = %e / %e\n",
+            mp->myrank,max_crust_mantle,max_inner_core);
+    fflush(stdout);
+    synchronize_mpi();
   }
 #endif
 
@@ -551,21 +620,22 @@ void FC_FUNC_ (check_norm_strain_from_device,
 
   // checks if anything to do
   if (! mp->compute_and_store_strain) return;
+  if (mp->NSPEC_CRUST_MANTLE_STRAIN_ONLY <= 1) return;
 
   //debug
 #if (DEBUG_FIELDS == 1)
   {
     printf ("rank %d - norm strain: blocksize_transfer %d nspec_strain_only = %d\n",
             mp->myrank,BLOCKSIZE_TRANSFER,mp->NSPEC_CRUST_MANTLE_STRAIN_ONLY);
-    fflush (stdout);
-    synchronize_mpi ();
+    fflush(stdout);
+    synchronize_mpi();
     realw max_1, max_2, max_3;
     max_1 = get_device_array_maximum_value(mp->d_epsilondev_xx_crust_mantle, NGLL3 * mp->NSPEC_CRUST_MANTLE);
     max_2 = get_device_array_maximum_value(mp->d_epsilondev_yy_crust_mantle, NGLL3 * mp->NSPEC_CRUST_MANTLE);
     max_3 = get_device_array_maximum_value(mp->d_epsilondev_xy_crust_mantle, NGLL3 * mp->NSPEC_CRUST_MANTLE);
     printf ("rank %d - norm strain: max xx: %e yy: %e xy: %e\n", mp->myrank, max_1, max_2, max_3);
-    fflush (stdout);
-    synchronize_mpi ();
+    fflush(stdout);
+    synchronize_mpi();
   }
 #endif
 
@@ -626,7 +696,9 @@ void FC_FUNC_ (check_norm_strain_from_device,
       dim3 threads = dim3(blocksize,1,1);
 
       // reduction kernel
-      get_maximum_scalar_kernel<<<grid,threads,0,mp->compute_stream>>>(mp->d_eps_trace_over_3_crust_mantle.cuda,size_nonpadded,mp->d_norm_strain_max.cuda);
+      get_maximum_scalar_kernel<<<grid,threads,0,mp->compute_stream>>>(mp->d_eps_trace_over_3_crust_mantle.cuda,
+                                                                       size_nonpadded,
+                                                                       mp->d_norm_strain_max.cuda);
 
       // graph
 #ifdef USE_CUDA_GRAPHS
@@ -634,6 +706,19 @@ void FC_FUNC_ (check_norm_strain_from_device,
 #endif
     }
 #endif
+#ifdef USE_HIP
+    if (run_hip) {
+      dim3 grid = dim3(num_blocks_x,num_blocks_y);
+      dim3 threads = dim3(blocksize,1,1);
+
+      // reduction kernel
+      hipLaunchKernelGGL(HIP_KERNEL_NAME(get_maximum_scalar_kernel), grid, threads, 0, mp->compute_stream,
+                                                                     mp->d_eps_trace_over_3_crust_mantle.hip,
+                                                                     size_nonpadded,
+                                                                     mp->d_norm_strain_max.hip);
+    }
+#endif
+
   } // NSPEC_CRUST_MANTLE_STRAIN_ONLY
 
   // crust_mantle arrays
@@ -698,7 +783,9 @@ void FC_FUNC_ (check_norm_strain_from_device,
       dim3 threads = dim3(blocksize,1,1);
 
       // determines max for: epsilondev_xx_crust_mantle
-      get_maximum_scalar_kernel<<<grid,threads,0,mp->compute_stream>>>(d_epsilondev_HH_crust_mantle[loop].cuda,size_nonpadded,tmp.cuda);
+      get_maximum_scalar_kernel<<<grid,threads,0,mp->compute_stream>>>(d_epsilondev_HH_crust_mantle[loop].cuda,
+                                                                       size_nonpadded,
+                                                                       tmp.cuda);
 
       // graph
 #ifdef USE_CUDA_GRAPHS
@@ -706,6 +793,19 @@ void FC_FUNC_ (check_norm_strain_from_device,
 #endif
     }
 #endif
+#ifdef USE_HIP
+    if (run_hip) {
+      dim3 grid = dim3(num_blocks_x,num_blocks_y);
+      dim3 threads = dim3(blocksize,1,1);
+
+      // determines max for: epsilondev_xx_crust_mantle
+      hipLaunchKernelGGL(HIP_KERNEL_NAME(get_maximum_scalar_kernel), grid, threads, 0, mp->compute_stream,
+                                                                     d_epsilondev_HH_crust_mantle[loop].hip,
+                                                                     size_nonpadded,
+                                                                     tmp.hip);
+    }
+#endif
+
     RELEASE_OFFSET(d_norm_strain_max, offset);
   }
 
@@ -718,14 +818,28 @@ void FC_FUNC_ (check_norm_strain_from_device,
   //
   //       capturing graphs seems only to work with this sort of event synchronization...
 
+#if defined(__HIP_CPU_RT__)
+  // HIP-CPU: the current version seems to have some issue with Event recording
+  //          it would stall and wait forever.
+  // as a work-around we do explicit synchronization here
+  gpuSynchronize();
+#else
   // create event for synchronizing with async copy
   gpuRecordEvent(mp);
+#endif
 
   // copies array to CPU
-  gpuCopy_from_device_realw_asyncEvent (mp, &mp->d_norm_strain_max, mp->h_norm_strain_max, size_block_strain + 5 * size_block);
+  gpuCopy_from_device_realw_asyncEvent(mp, &mp->d_norm_strain_max, mp->h_norm_strain_max, size_block_strain + 5 * size_block);
 
+#if defined(__HIP_CPU_RT__)
+  // HIP-CPU: the current version seems to have some issue with Event recording
+  //          it would stall and wait forever.
+  // as a work-around we do explicit synchronization here
+  gpuSynchronize();
+#else
   // makes sure copy has finished
   gpuWaitEvent(mp);
+#endif
 
   // graph
 #ifdef USE_CUDA_GRAPHS
@@ -772,6 +886,7 @@ void FC_FUNC_ (check_norm_strain_from_device,
   realw *h_max = mp->h_norm_strain_max;
 
   // determines maximum
+  max = 0.0f;
   // strain trace
   if (mp->NSPEC_CRUST_MANTLE_STRAIN_ONLY > 1){
     max = h_max[0];
@@ -783,9 +898,12 @@ void FC_FUNC_ (check_norm_strain_from_device,
   }
 
   // strain
-  max = h_max[size_block_strain];
-  for (int i = size_block_strain + 1; i < size_block_strain + 5 * size_block; i++) {
-    if (max < h_max[i]) max = h_max[i];
+  max = 0.0f;
+  if (size_block > 0){
+    max = h_max[size_block_strain];
+    for (int i = size_block_strain + 1; i < size_block_strain + 5 * size_block; i++) {
+      if (max < h_max[i]) max = h_max[i];
+    }
   }
   //max_eps = MAX (max_eps, max);
   // strain maximum
@@ -796,8 +914,8 @@ void FC_FUNC_ (check_norm_strain_from_device,
   {
     printf ("rank %d - norm strain: size used %d - strain trace = %e strain = %e \n",
             mp->myrank,(size_block_strain + 5 * size_block),*strain_norm,*strain_norm);
-    fflush (stdout);
-    synchronize_mpi ();
+    fflush(stdout);
+    synchronize_mpi();
   }
 #endif
 

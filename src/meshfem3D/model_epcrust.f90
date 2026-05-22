@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -33,6 +33,8 @@
 !--------------------------------------------------------------------------------------------------
 
   module model_epcrust_par
+
+  implicit none
 
   ! parameters for EPCRUST , from Molinari & Morelli model(2011)
   !       latitude :  9.0N - 89.5N
@@ -188,6 +190,18 @@
   found_crust = .false.
   point_in_area = .false.
 
+  vpc = ZERO
+  vsc = ZERO
+  rhoc = ZERO
+
+  mohoc = ZERO
+  sedimentc = ZERO
+
+  zsmooth(:)   = ZERO
+  vpsmooth(:)  = ZERO
+  vssmooth(:)  = ZERO
+  rhosmooth(:) = ZERO
+
   ! min/max area:
   !
   ! EPcrust lat/lon range:     lat[9.0/ 89.5] / lon[-56.0 / 70.0]
@@ -254,7 +268,6 @@
   if (INCLUDE_SEDIMENTS_IN_CRUST .and. zsmooth(1) >= MINIMUM_SEDIMENT_THICKNESS) then
     sedimentc = zsmooth(1) / R_PLANET_KM
   endif
-
 
   ! initializes
   vp = ZERO

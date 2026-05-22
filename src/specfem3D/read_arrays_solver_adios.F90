@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -27,20 +27,22 @@
 
 !===============================================================================
 !> \brief Read adios arrays created by the mesher (file: regX_solver_data.bp)
-subroutine read_arrays_solver_adios(iregion_code, &
-                                    nspec,nglob,nglob_xy, &
-                                    nspec_iso,nspec_tiso,nspec_ani, &
-                                    rho_vp,rho_vs,xstore,ystore,zstore, &
-                                    xix,xiy,xiz,etax,etay,etaz,gammax,gammay,gammaz, &
-                                    rhostore, kappavstore,muvstore,kappahstore,muhstore,eta_anisostore, &
-                                    c11store,c12store,c13store,c14store,c15store,c16store,c22store, &
-                                    c23store,c24store,c25store,c26store,c33store,c34store,c35store, &
-                                    c36store,c44store,c45store,c46store,c55store,c56store,c66store, &
-                                    mu0store, &
-                                    ibool,idoubling,ispec_is_tiso, &
-                                    rmassx,rmassy,rmassz, &
-                                    nglob_oceans,rmass_ocean_load, &
-                                    b_rmassx,b_rmassy)
+
+  subroutine read_arrays_solver_adios(iregion_code, &
+                                      nspec,nglob,nglob_xy, &
+                                      nspec_iso,nspec_tiso,nspec_ani, &
+                                      rho_vp,rho_vs, &
+                                      xstore,ystore,zstore, &
+                                      xix,xiy,xiz,etax,etay,etaz,gammax,gammay,gammaz, &
+                                      rhostore, kappavstore,muvstore,kappahstore,muhstore,eta_anisostore, &
+                                      c11store,c12store,c13store,c14store,c15store,c16store,c22store, &
+                                      c23store,c24store,c25store,c26store,c33store,c34store,c35store, &
+                                      c36store,c44store,c45store,c46store,c55store,c56store,c66store, &
+                                      mu0store, &
+                                      ibool,idoubling,ispec_is_tiso, &
+                                      rmassx,rmassy,rmassz, &
+                                      nglob_oceans,rmass_ocean_load, &
+                                      b_rmassx,b_rmassy)
 
 
   use constants_solver
@@ -49,10 +51,6 @@ subroutine read_arrays_solver_adios(iregion_code, &
   use adios_helpers_mod
   use manager_adios
 
-#ifdef USE_MCM
-  use shared_parameters, only: SEM3D_1D_PLUS_3D ! BS BS MCM
-#endif
-
   implicit none
 
   integer,intent(in) :: iregion_code
@@ -60,44 +58,42 @@ subroutine read_arrays_solver_adios(iregion_code, &
   integer,intent(in) :: nspec_iso,nspec_tiso,nspec_ani
 
   ! Stacey
-  real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec):: rho_vp,rho_vs
+  real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout):: rho_vp,rho_vs
 
-  real(kind=CUSTOM_REAL), dimension(nglob) :: xstore,ystore,zstore
+  real(kind=CUSTOM_REAL), dimension(nglob),intent(inout) :: xstore,ystore,zstore
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec) :: &
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout) :: &
     xix,xiy,xiz,etax,etay,etaz,gammax,gammay,gammaz
 
   ! material properties
-  real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec_iso) :: &
+  real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec_iso),intent(inout) :: &
     rhostore,kappavstore,muvstore
 
   ! additional arrays for anisotropy stored only where needed to save memory
-  real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec_tiso) :: &
+  real(kind=CUSTOM_REAL),dimension(NGLLX,NGLLY,NGLLZ,nspec_tiso),intent(inout) :: &
     kappahstore,muhstore,eta_anisostore
 
   ! additional arrays for full anisotropy
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec_ani) :: &
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec_ani),intent(inout) :: &
     c11store,c12store,c13store,c14store,c15store,c16store, &
     c22store,c23store,c24store,c25store,c26store,c33store,c34store, &
     c35store,c36store,c44store,c45store,c46store,c55store,c56store,c66store
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec) :: mu0store
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout) :: mu0store
 
   ! global addressing
-  integer,dimension(NGLLX,NGLLY,NGLLZ,nspec) :: ibool
-  integer, dimension(nspec) :: idoubling
-  logical, dimension(nspec) :: ispec_is_tiso
+  integer,dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout) :: ibool
+  integer, dimension(nspec),intent(inout) :: idoubling
+  logical, dimension(nspec),intent(inout) :: ispec_is_tiso
 
   ! mass matrices and additional ocean load mass matrix
-  real(kind=CUSTOM_REAL), dimension(nglob_xy) :: rmassx,rmassy
-  real(kind=CUSTOM_REAL), dimension(nglob_xy) :: b_rmassx,b_rmassy
+  real(kind=CUSTOM_REAL), dimension(nglob_xy),intent(inout) :: rmassx,rmassy
+  real(kind=CUSTOM_REAL), dimension(nglob_xy),intent(inout) :: b_rmassx,b_rmassy
 
-  real(kind=CUSTOM_REAL), dimension(nglob)    :: rmassz
+  real(kind=CUSTOM_REAL), dimension(nglob),intent(inout)    :: rmassz
 
-  integer :: nglob_oceans
-  real(kind=CUSTOM_REAL), dimension(nglob_oceans) :: rmass_ocean_load
-
-  character(len=MAX_STRING_LEN) :: file_name
+  integer,intent(in) :: nglob_oceans
+  real(kind=CUSTOM_REAL), dimension(nglob_oceans),intent(inout) :: rmass_ocean_load
 
   ! local parameters
   integer :: lnspec, lnglob
@@ -106,10 +102,11 @@ subroutine read_arrays_solver_adios(iregion_code, &
   integer(kind=8), dimension(1) :: start, count
 
   integer(kind=8), dimension(256),target :: selections
-  integer :: sel_num, i
+  integer :: sel_num, i, istep
   integer(kind=8), pointer :: sel => null()
 
   character(len=128) :: region_name, region_name_scalar
+  character(len=MAX_STRING_LEN) :: file_name
 
   ! user output
   if (myrank == 0) then
@@ -126,13 +123,32 @@ subroutine read_arrays_solver_adios(iregion_code, &
 
   sel_num = 0
 
-  file_name= get_adios_filename(trim(LOCAL_PATH) // "/solver_data")
+  file_name = get_adios_filename(trim(LOCAL_PATH) // "/solver_data")
 
   ! Setup the ADIOS library to read the file
+  call init_adios_group(myadios_group,"SolverReader")
   call open_file_adios_read_and_init_method(myadios_file,myadios_group,file_name)
+
+  ! note: adios2 increases step numbers on variables when appending to a file.
+  !       this can lead to issues when reading back values for the next regions, for example, reg2/nspec
+  !       to work-around this, we explicitly call begin_step() and end_step() for writing out region1/2/3 data
+  !
+  !       here, we will need to skip these steps again from previous regions.
+  !       we thus call begin_step explicitly for reading in region1/2/3
+  ! skips steps from previous regions
+  do istep = 1,iregion_code-1
+    ! start step
+    call read_adios_begin_step(myadios_file)
+    ! ends step for this region
+    call read_adios_end_step(myadios_file)
+  enddo
+
+  ! starts step for this region
+  call read_adios_begin_step(myadios_file)
 
   ! debug
   !call show_adios_file_variables(myadios_file,myadios_group,file_name)
+  !call synchronize_all()
 
   ! read coordinates of the mesh
   call read_adios_scalar(myadios_file, myadios_group, myrank, trim(region_name) // "nspec",lnspec)
@@ -201,33 +217,29 @@ subroutine read_arrays_solver_adios(iregion_code, &
   ! perform actual reading
   call read_adios_perform(myadios_file)
 
+  ! checks if anything else to do for infinite regions
+  if (iregion_code == IREGION_TRINFINITE .or. iregion_code == IREGION_INFINITE) then
+    ! ends step for this region
+    call read_adios_end_step(myadios_file)
+
+    ! Clean everything and close the ADIOS file
+    do i = 1, sel_num
+      sel => selections(i)
+      call delete_adios_selection(sel)
+    enddo
+
+    ! closes adios file & cleans/removes group object
+    call close_file_adios_read_and_finalize_method(myadios_file)
+    call delete_adios_group(myadios_group,"SolverReader")
+    return
+  endif
+
   local_dim = NGLLX * NGLLY * NGLLZ * nspec_iso  ! see read_mesh_databases for settings of nspec_iso
   start(1) = local_dim * int(myrank,kind=8); count(1) = local_dim
   sel_num = sel_num+1
   sel => selections(sel_num)
   call set_selection_boundingbox(sel, start, count)
 
-#ifdef USE_MCM
-  ! In case of SEM3D_1D_PLUS_3D, read in the additional
-  ! 1-D kappa, mu and rho values
-  ! In this case, kappahstore, muhstore and eta_anisostore contain
-  ! the 1-D kappa, mu and rho values
-  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
-                                 trim(region_name) // "rhostore/array", rhostore(1,:))
-  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
-                                 trim(region_name) // "kappavstore/array", kappavstore(1,:))
-  if (iregion_code /= IREGION_OUTER_CORE) then
-    call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
-                                   trim(region_name) // "muvstore/array", muvstore(1,:))
-  endif
-  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
-  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
-                                 trim(region_name) // "eta_anisostore/array", rhostore(2,:))
-  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
-                                 trim(region_name) // "kappahstore/array", kappavstore(2,:))
-    call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
-                                   trim(region_name) // "muhstore/array", muvstore(2,:))
-#else
   call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
                                  trim(region_name) // "rhostore/array", rhostore)
   call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
@@ -236,8 +248,6 @@ subroutine read_arrays_solver_adios(iregion_code, &
     call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
                                    trim(region_name) // "muvstore/array", muvstore)
   endif
-#endif
-
   ! perform actual reading
   call read_adios_perform(myadios_file)
 
@@ -396,19 +406,9 @@ subroutine read_arrays_solver_adios(iregion_code, &
   sel => selections(sel_num)
   call set_selection_boundingbox(sel, start, count)
 
-#ifdef USE_MCM
-  call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, trim(region_name) // "rmassz/array", rmassz(1,:))
-  if (SEM3D_1D_PLUS_3D .and. iregion_code == IREGION_CRUST_MANTLE) then
-    ! In case of SEM3D_1D_PLUS_3D, rmassy contains the mass matrix for the 1-D model
-    call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, trim(region_name) // "rmassy/array", rmassz(2,:))
-  endif
-#else
   call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, trim(region_name) // "rmassz/array", rmassz)
-#endif
-
   ! perform actual reading
   call read_adios_perform(myadios_file)
-
 
   if ((ROTATION_VAL .and. EXACT_MASS_MATRIX_FOR_ROTATION_VAL .and. iregion_code == IREGION_CRUST_MANTLE) .or. &
       (ROTATION_VAL .and. EXACT_MASS_MATRIX_FOR_ROTATION_VAL .and. iregion_code == IREGION_INNER_CORE)) then
@@ -436,10 +436,12 @@ subroutine read_arrays_solver_adios(iregion_code, &
 
     call read_adios_schedule_array(myadios_file, myadios_group, sel, start, count, &
                                    trim(region_name) // "rmass_ocean_load/array", rmass_ocean_load)
+    ! perform actual reading
+    call read_adios_perform(myadios_file)
   endif
 
-  ! perform actual reading
-  call read_adios_perform(myadios_file)
+  ! ends step for this region
+  call read_adios_end_step(myadios_file)
 
   ! Clean everything and close the ADIOS file
   do i = 1, sel_num
@@ -447,10 +449,11 @@ subroutine read_arrays_solver_adios(iregion_code, &
     call delete_adios_selection(sel)
   enddo
 
-  ! closes adios file
+  ! closes adios file & cleans/removes group object
   call close_file_adios_read_and_finalize_method(myadios_file)
+  call delete_adios_group(myadios_group,"SolverReader")
 
   ! synchronizes processes
   call synchronize_all()
 
-end subroutine read_arrays_solver_adios
+  end subroutine read_arrays_solver_adios

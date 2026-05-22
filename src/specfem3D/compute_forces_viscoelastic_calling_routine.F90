@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -33,6 +33,7 @@
   use specfem_par_crustmantle
   use specfem_par_innercore
   use specfem_par_movie
+  use specfem_par_full_gravity
 
   implicit none
 
@@ -81,7 +82,8 @@
                                        epsilondev_xx_crust_mantle,epsilondev_yy_crust_mantle,epsilondev_xy_crust_mantle, &
                                        epsilondev_xz_crust_mantle,epsilondev_yz_crust_mantle, &
                                        eps_trace_over_3_crust_mantle, &
-                                       alphaval,betaval,gammaval)
+                                       alphaval,betaval,gammaval, &
+                                       pgrav_cm)
 
       ! inner core region
       call compute_forces_inner_core(NSPEC_INNER_CORE_STR_OR_ATT,NGLOB_INNER_CORE, &
@@ -97,7 +99,8 @@
                                      epsilondev_xx_inner_core,epsilondev_yy_inner_core,epsilondev_xy_inner_core, &
                                      epsilondev_xz_inner_core,epsilondev_yz_inner_core, &
                                      eps_trace_over_3_inner_core, &
-                                     alphaval,betaval,gammaval)
+                                     alphaval,betaval,gammaval, &
+                                     pgrav_ic)
     else
       ! on GPU
       ! contains forward FORWARD_OR_ADJOINT == 1
@@ -121,21 +124,23 @@
       endif
 
       ! for inner core
-      call compute_forces_inner_core_gpu(Mesh_pointer,iphase,ALPHA_LDDRK(istage),BETA_LDDRK(istage),1)
+      if (NSPEC_INNER_CORE > 0) then
+        call compute_forces_inner_core_gpu(Mesh_pointer,iphase,ALPHA_LDDRK(istage),BETA_LDDRK(istage),1)
 
-      ! initiates asynchronous MPI transfer
-      if (NPROCTOT_VAL > 1) then
-        if (GPU_ASYNC_COPY .and. iphase == 2) then
-          ! inner core region
-          ! wait for asynchronous copy to finish
-          call sync_copy_from_device(Mesh_pointer,iphase,buffer_send_vector_inner_core,IREGION_INNER_CORE,1)
-          ! sends MPI buffers
-          call assemble_MPI_vector_send_gpu(NPROCTOT_VAL, &
-                        buffer_send_vector_inner_core,buffer_recv_vector_inner_core, &
-                        num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                        nibool_interfaces_inner_core, &
-                        my_neighbors_inner_core, &
-                        request_send_vector_ic,request_recv_vector_ic)
+        ! initiates asynchronous MPI transfer
+        if (NPROCTOT_VAL > 1) then
+          if (GPU_ASYNC_COPY .and. iphase == 2) then
+            ! inner core region
+            ! wait for asynchronous copy to finish
+            call sync_copy_from_device(Mesh_pointer,iphase,buffer_send_vector_inner_core,IREGION_INNER_CORE,1)
+            ! sends MPI buffers
+            call assemble_MPI_vector_send_gpu(NPROCTOT_VAL, &
+                          buffer_send_vector_inner_core,buffer_recv_vector_inner_core, &
+                          num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                          nibool_interfaces_inner_core, &
+                          my_neighbors_inner_core, &
+                          request_send_vector_ic,request_recv_vector_ic)
+          endif
         endif
       endif
     endif ! GPU_MODE
@@ -201,23 +206,6 @@
           ! on CPU
           ! sends accel values to corresponding MPI interface neighbors
           ! crust mantle
-#ifdef USE_MCM
-          call assemble_MPI_vector_s_1D3D(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
-                        accel_crust_mantle, &
-                        buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle, &
-                        num_interfaces_crust_mantle,max_nibool_interfaces_cm, &
-                        nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
-                        my_neighbors_crust_mantle, &
-                        request_send_vector_cm,request_recv_vector_cm)
-          ! inner core
-          call assemble_MPI_vector_s_1D3D(NPROCTOT_VAL,NGLOB_INNER_CORE, &
-                        accel_inner_core, &
-                        buffer_send_vector_inner_core,buffer_recv_vector_inner_core, &
-                        num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                        nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
-                        my_neighbors_inner_core, &
-                        request_send_vector_ic,request_recv_vector_ic)
-#else
           call assemble_MPI_vector_s(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                         accel_crust_mantle, &
                         buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle, &
@@ -226,14 +214,14 @@
                         my_neighbors_crust_mantle, &
                         request_send_vector_cm,request_recv_vector_cm)
           ! inner core
-          call assemble_MPI_vector_s(NPROCTOT_VAL,NGLOB_INNER_CORE, &
-                        accel_inner_core, &
-                        buffer_send_vector_inner_core,buffer_recv_vector_inner_core, &
-                        num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                        nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
-                        my_neighbors_inner_core, &
-                        request_send_vector_ic,request_recv_vector_ic)
-#endif
+          if (NSPEC_INNER_CORE > 0) &
+            call assemble_MPI_vector_s(NPROCTOT_VAL,NGLOB_INNER_CORE, &
+                          accel_inner_core, &
+                          buffer_send_vector_inner_core,buffer_recv_vector_inner_core, &
+                          num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                          nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
+                          my_neighbors_inner_core, &
+                          request_send_vector_ic,request_recv_vector_ic)
         else
           ! on GPU
           ! sends accel values to corresponding MPI interface neighbors
@@ -246,9 +234,10 @@
           call transfer_boun_from_device(Mesh_pointer, &
                                          buffer_send_vector_crust_mantle, &
                                          IREGION_CRUST_MANTLE,1)
-          call transfer_boun_from_device(Mesh_pointer, &
-                                         buffer_send_vector_inner_core, &
-                                         IREGION_INNER_CORE,1)
+          if (NSPEC_INNER_CORE > 0) &
+            call transfer_boun_from_device(Mesh_pointer, &
+                                           buffer_send_vector_inner_core, &
+                                           IREGION_INNER_CORE,1)
 
           if (.not. GPU_ASYNC_COPY) then
             ! for synchronous transfers, sending over MPI can directly proceed
@@ -260,12 +249,13 @@
                           my_neighbors_crust_mantle, &
                           request_send_vector_cm,request_recv_vector_cm)
             ! inner core
-            call assemble_MPI_vector_send_gpu(NPROCTOT_VAL, &
-                          buffer_send_vector_inner_core,buffer_recv_vector_inner_core, &
-                          num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                          nibool_interfaces_inner_core, &
-                          my_neighbors_inner_core, &
-                          request_send_vector_ic,request_recv_vector_ic)
+            if (NSPEC_INNER_CORE > 0) &
+              call assemble_MPI_vector_send_gpu(NPROCTOT_VAL, &
+                            buffer_send_vector_inner_core,buffer_recv_vector_inner_core, &
+                            num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                            nibool_interfaces_inner_core, &
+                            my_neighbors_inner_core, &
+                            request_send_vector_ic,request_recv_vector_ic)
           endif
         endif ! GPU_MODE
       endif
@@ -274,24 +264,6 @@
       if (NPROCTOT_VAL > 1) then
         if (.not. GPU_MODE) then
           ! on CPU
-#ifdef USE_MCM
-          ! crust mantle
-          call assemble_MPI_vector_w_1D3D(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
-                                accel_crust_mantle, &
-                                buffer_recv_vector_crust_mantle,num_interfaces_crust_mantle, &
-                                max_nibool_interfaces_cm, &
-                                nibool_interfaces_crust_mantle,ibool_interfaces_crust_mantle, &
-                                my_neighbors_crust_mantle, &
-                                request_send_vector_cm,request_recv_vector_cm)
-          ! inner core
-          call assemble_MPI_vector_w_1D3D(NPROCTOT_VAL,NGLOB_INNER_CORE, &
-                                accel_inner_core, &
-                                buffer_recv_vector_inner_core,num_interfaces_inner_core, &
-                                max_nibool_interfaces_ic, &
-                                nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
-                                my_neighbors_inner_core, &
-                                request_send_vector_ic,request_recv_vector_ic)
-#else
           ! crust mantle
           call assemble_MPI_vector_w(NPROCTOT_VAL,NGLOB_CRUST_MANTLE, &
                                 accel_crust_mantle, &
@@ -301,14 +273,14 @@
                                 my_neighbors_crust_mantle, &
                                 request_send_vector_cm,request_recv_vector_cm)
           ! inner core
-          call assemble_MPI_vector_w(NPROCTOT_VAL,NGLOB_INNER_CORE, &
-                                accel_inner_core, &
-                                buffer_recv_vector_inner_core,num_interfaces_inner_core, &
-                                max_nibool_interfaces_ic, &
-                                nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
-                                my_neighbors_inner_core, &
-                                request_send_vector_ic,request_recv_vector_ic)
-#endif
+          if (NSPEC_INNER_CORE > 0) &
+            call assemble_MPI_vector_w(NPROCTOT_VAL,NGLOB_INNER_CORE, &
+                                  accel_inner_core, &
+                                  buffer_recv_vector_inner_core,num_interfaces_inner_core, &
+                                  max_nibool_interfaces_ic, &
+                                  nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
+                                  my_neighbors_inner_core, &
+                                  request_send_vector_ic,request_recv_vector_ic)
         else
           ! on GPU
           if (GPU_ASYNC_COPY) then
@@ -322,10 +294,11 @@
                                              request_recv_vector_cm, &
                                              IREGION_CRUST_MANTLE,1)
             ! inner core region
-            call transfer_boundary_to_device(Mesh_pointer,NPROCTOT_VAL,buffer_recv_vector_inner_core, &
-                                             num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                                             request_recv_vector_ic, &
-                                             IREGION_INNER_CORE,1)
+            if (NSPEC_INNER_CORE > 0) &
+              call transfer_boundary_to_device(Mesh_pointer,NPROCTOT_VAL,buffer_recv_vector_inner_core, &
+                                               num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                                               request_recv_vector_ic, &
+                                               IREGION_INNER_CORE,1)
           endif
 
           ! waits for MPI send/receive requests to be completed and assembles values
@@ -336,11 +309,12 @@
                               request_send_vector_cm,request_recv_vector_cm, &
                               IREGION_CRUST_MANTLE,1) ! -- 1 == fwd accel
           ! inner core
-          call assemble_MPI_vector_write_gpu(Mesh_pointer,NPROCTOT_VAL, &
-                              buffer_recv_vector_inner_core, &
-                              num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                              request_send_vector_ic,request_recv_vector_ic, &
-                              IREGION_INNER_CORE,1)
+          if (NSPEC_INNER_CORE > 0) &
+            call assemble_MPI_vector_write_gpu(Mesh_pointer,NPROCTOT_VAL, &
+                                buffer_recv_vector_inner_core, &
+                                num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                                request_send_vector_ic,request_recv_vector_ic, &
+                                IREGION_INNER_CORE,1)
         endif
       endif
     endif ! iphase == 1
@@ -399,6 +373,7 @@
   use specfem_par_crustmantle
   use specfem_par_innercore
   use specfem_par_movie
+  use specfem_par_full_gravity
 
   implicit none
 
@@ -411,7 +386,7 @@
   ! checks
   if (SIMULATION_TYPE /= 3 ) return
 
-!daniel debug: att - debug
+! debug: att - debug
 !  integer :: iglob
 !  logical,parameter :: DEBUG = .false.
 !  if (DEBUG) then
@@ -482,7 +457,8 @@
                                        b_epsilondev_xy_crust_mantle, &
                                        b_epsilondev_xz_crust_mantle,b_epsilondev_yz_crust_mantle, &
                                        b_eps_trace_over_3_crust_mantle, &
-                                       b_alphaval,b_betaval,b_gammaval)
+                                       b_alphaval,b_betaval,b_gammaval, &
+                                       b_pgrav_cm)
       ! inner core region
       call compute_forces_inner_core(NSPEC_INNER_CORE_ADJOINT,NGLOB_INNER_CORE_ADJOINT, &
                                      NSPEC_INNER_CORE_STR_AND_ATT, &
@@ -497,7 +473,8 @@
                                      b_epsilondev_xx_inner_core,b_epsilondev_yy_inner_core,b_epsilondev_xy_inner_core, &
                                      b_epsilondev_xz_inner_core,b_epsilondev_yz_inner_core, &
                                      b_eps_trace_over_3_inner_core, &
-                                     b_alphaval,b_betaval,b_gammaval)
+                                     b_alphaval,b_betaval,b_gammaval, &
+                                     b_pgrav_ic)
     else
       ! on GPU
       ! contains forward FORWARD_OR_ADJOINT == 3
@@ -519,23 +496,24 @@
       endif
 
       ! for inner core
-      call compute_forces_inner_core_gpu(Mesh_pointer,iphase,ALPHA_LDDRK(istage),BETA_LDDRK(istage),3)
+      if (NSPEC_INNER_CORE > 0) then
+        call compute_forces_inner_core_gpu(Mesh_pointer,iphase,ALPHA_LDDRK(istage),BETA_LDDRK(istage),3)
 
-      ! initiates asynchronous MPI transfer
-      if (GPU_ASYNC_COPY .and. iphase == 2) then
-        ! inner core region
-        ! wait for asynchronous copy to finish
-        call sync_copy_from_device(Mesh_pointer,iphase,b_buffer_send_vector_inner_core,IREGION_INNER_CORE,3)
+        ! initiates asynchronous MPI transfer
+        if (GPU_ASYNC_COPY .and. iphase == 2) then
+          ! inner core region
+          ! wait for asynchronous copy to finish
+          call sync_copy_from_device(Mesh_pointer,iphase,b_buffer_send_vector_inner_core,IREGION_INNER_CORE,3)
 
-        ! sends MPI buffers
-        call assemble_MPI_vector_send_gpu(NPROCTOT_VAL, &
-                      b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core, &
-                      num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                      nibool_interfaces_inner_core, &
-                      my_neighbors_inner_core, &
-                      b_request_send_vector_ic,b_request_recv_vector_ic)
+          ! sends MPI buffers
+          call assemble_MPI_vector_send_gpu(NPROCTOT_VAL, &
+                        b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core, &
+                        num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                        nibool_interfaces_inner_core, &
+                        my_neighbors_inner_core, &
+                        b_request_send_vector_ic,b_request_recv_vector_ic)
+        endif
       endif
-
     endif ! GPU_MODE
 
     ! computes additional contributions to acceleration field
@@ -595,13 +573,14 @@
                       my_neighbors_crust_mantle, &
                       b_request_send_vector_cm,b_request_recv_vector_cm)
         ! inner core
-        call assemble_MPI_vector_s(NPROCTOT_VAL,NGLOB_INNER_CORE, &
-                      b_accel_inner_core, &
-                      b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core, &
-                      num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                      nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
-                      my_neighbors_inner_core, &
-                      b_request_send_vector_ic,b_request_recv_vector_ic)
+        if (NSPEC_INNER_CORE > 0) &
+          call assemble_MPI_vector_s(NPROCTOT_VAL,NGLOB_INNER_CORE, &
+                        b_accel_inner_core, &
+                        b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core, &
+                        num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                        nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
+                        my_neighbors_inner_core, &
+                        b_request_send_vector_ic,b_request_recv_vector_ic)
       else
         ! on GPU
         ! sends accel values to corresponding MPI interface neighbors
@@ -614,9 +593,10 @@
         call transfer_boun_from_device(Mesh_pointer, &
                                        b_buffer_send_vector_cm, &
                                        IREGION_CRUST_MANTLE,3)
-        call transfer_boun_from_device(Mesh_pointer, &
-                                       b_buffer_send_vector_inner_core, &
-                                       IREGION_INNER_CORE,3)
+        if (NSPEC_INNER_CORE > 0) &
+          call transfer_boun_from_device(Mesh_pointer, &
+                                         b_buffer_send_vector_inner_core, &
+                                         IREGION_INNER_CORE,3)
 
         if (.not. GPU_ASYNC_COPY) then
           ! for synchronous transfers, sending over MPI can directly proceed
@@ -628,12 +608,13 @@
                       my_neighbors_crust_mantle, &
                       b_request_send_vector_cm,b_request_recv_vector_cm)
           ! inner core
-          call assemble_MPI_vector_send_gpu(NPROCTOT_VAL, &
-                      b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core, &
-                      num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                      nibool_interfaces_inner_core, &
-                      my_neighbors_inner_core, &
-                      b_request_send_vector_ic,b_request_recv_vector_ic)
+          if (NSPEC_INNER_CORE > 0) &
+            call assemble_MPI_vector_send_gpu(NPROCTOT_VAL, &
+                        b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core, &
+                        num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                        nibool_interfaces_inner_core, &
+                        my_neighbors_inner_core, &
+                        b_request_send_vector_ic,b_request_recv_vector_ic)
         endif
       endif ! GPU
     else
@@ -650,13 +631,14 @@
                             my_neighbors_crust_mantle, &
                             b_request_send_vector_cm,b_request_recv_vector_cm)
         ! inner core
-        call assemble_MPI_vector_w(NPROCTOT_VAL,NGLOB_INNER_CORE, &
-                            b_accel_inner_core, &
-                            b_buffer_recv_vector_inner_core,num_interfaces_inner_core, &
-                            max_nibool_interfaces_ic, &
-                            nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
-                            my_neighbors_inner_core, &
-                            b_request_send_vector_ic,b_request_recv_vector_ic)
+        if (NSPEC_INNER_CORE > 0) &
+          call assemble_MPI_vector_w(NPROCTOT_VAL,NGLOB_INNER_CORE, &
+                              b_accel_inner_core, &
+                              b_buffer_recv_vector_inner_core,num_interfaces_inner_core, &
+                              max_nibool_interfaces_ic, &
+                              nibool_interfaces_inner_core,ibool_interfaces_inner_core, &
+                              my_neighbors_inner_core, &
+                              b_request_send_vector_ic,b_request_recv_vector_ic)
 
       else
         ! on GPU
@@ -672,10 +654,11 @@
                                            b_request_recv_vector_cm, &
                                            IREGION_CRUST_MANTLE,3)
           ! inner core region
-          call transfer_boundary_to_device(Mesh_pointer,NPROCTOT_VAL,b_buffer_recv_vector_inner_core, &
-                                           num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                                           b_request_recv_vector_ic, &
-                                           IREGION_INNER_CORE,3)
+          if (NSPEC_INNER_CORE > 0) &
+            call transfer_boundary_to_device(Mesh_pointer,NPROCTOT_VAL,b_buffer_recv_vector_inner_core, &
+                                             num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                                             b_request_recv_vector_ic, &
+                                             IREGION_INNER_CORE,3)
         endif
 
         ! waits for MPI send/receive requests to be completed and assembles values
@@ -686,11 +669,12 @@
                           b_request_send_vector_cm,b_request_recv_vector_cm, &
                           IREGION_CRUST_MANTLE,3) ! -- 3 == adjoint b_accel
         ! inner core
-        call assemble_MPI_vector_write_gpu(Mesh_pointer,NPROCTOT_VAL, &
-                          b_buffer_recv_vector_inner_core, &
-                          num_interfaces_inner_core,max_nibool_interfaces_ic, &
-                          b_request_send_vector_ic,b_request_recv_vector_ic, &
-                          IREGION_INNER_CORE,3)
+        if (NSPEC_INNER_CORE > 0) &
+          call assemble_MPI_vector_write_gpu(Mesh_pointer,NPROCTOT_VAL, &
+                            b_buffer_recv_vector_inner_core, &
+                            num_interfaces_inner_core,max_nibool_interfaces_ic, &
+                            b_request_send_vector_ic,b_request_recv_vector_ic, &
+                            IREGION_INNER_CORE,3)
       endif
     endif ! iphase == 1
 
@@ -735,7 +719,7 @@
     call update_veloc_elastic_newmark_backward()
   endif
 
-!daniel debug: att - debug
+! debug: att - debug
 !  if (DEBUG) then
 !    if (SIMULATION_TYPE == 1) then
 !      if (it > NSTEP - 1000 .and. myrank == 0) then
@@ -766,7 +750,8 @@
                                           epsilondev_xx,epsilondev_yy,epsilondev_xy, &
                                           epsilondev_xz,epsilondev_yz, &
                                           epsilon_trace_over_3, &
-                                          alphaval,betaval,gammaval)
+                                          alphaval,betaval,gammaval, &
+                                          pgrav_crust_mantle)
 
 ! wrapper function, decides about Deville optimization
 !
@@ -778,10 +763,6 @@
   ! note: passes sum_terms array as subroutine argument which will help for performance (better than use-statement)
   use specfem_par_crustmantle, only: sum_terms_crust_mantle,factor_common_crust_mantle
 
-#ifdef USE_MCM
-  use constants, only: SEM3D_NF ! BS BS MCM
-#endif
-
   implicit none
 
   integer,intent(in) :: NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT
@@ -789,15 +770,9 @@
   ! time step
   real(kind=CUSTOM_REAL),intent(in) :: deltat
 
-#ifdef USE_MCM
-  ! displacement, velocity and acceleration
-  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB),intent(in) :: displ_crust_mantle
-  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB),intent(inout) :: accel_crust_mantle
-#else
   ! displacement, velocity and acceleration
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(in) :: displ_crust_mantle
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(inout) :: accel_crust_mantle
-#endif
 
   ! memory variables for attenuation
   ! memory variables R_ij are stored at the local rather than global level
@@ -817,6 +792,9 @@
   ! inner/outer element run flag
   integer,intent(in) :: iphase
 
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: pgrav_crust_mantle
+
   if (USE_DEVILLE_PRODUCTS_VAL) then
     ! uses Deville (2002) optimizations
     call compute_forces_crust_mantle_Dev(NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT, &
@@ -829,7 +807,8 @@
                                          epsilondev_xx,epsilondev_yy,epsilondev_xy,epsilondev_xz,epsilondev_yz, &
                                          epsilon_trace_over_3, &
                                          alphaval,betaval,gammaval, &
-                                         factor_common_crust_mantle,ATT4_VAL,sum_terms_crust_mantle)
+                                         factor_common_crust_mantle,ATT4_VAL,sum_terms_crust_mantle, &
+                                         pgrav_crust_mantle)
   else
     ! no Deville optimization
     call compute_forces_crust_mantle_noDev(NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT, &
@@ -842,7 +821,8 @@
                                            epsilondev_xx,epsilondev_yy,epsilondev_xy,epsilondev_xz,epsilondev_yz, &
                                            epsilon_trace_over_3, &
                                            alphaval,betaval,gammaval, &
-                                           factor_common_crust_mantle,ATT4_VAL)
+                                           factor_common_crust_mantle,ATT4_VAL, &
+                                           pgrav_crust_mantle)
   endif
 
   end subroutine compute_forces_crust_mantle
@@ -862,7 +842,8 @@
                                         epsilondev_xx,epsilondev_yy,epsilondev_xy, &
                                         epsilondev_xz,epsilondev_yz, &
                                         epsilon_trace_over_3, &
-                                        alphaval,betaval,gammaval)
+                                        alphaval,betaval,gammaval, &
+                                        pgrav_inner_core)
 
 ! wrapper function, decides about Deville optimization
 !
@@ -872,11 +853,7 @@
     ATT5_VAL,N_SLS,NSPEC_INNER_CORE_STRAIN_ONLY
 
   ! note: passes sum_terms array as subroutine argument which will help for performance (better than use-statement)
-  use specfem_par_innercore, only: sum_terms_inner_core,factor_common_inner_core
-
-#ifdef USE_MCM
-  use constants, only: SEM3D_NF ! BS BS MCM
-#endif
+  use specfem_par_innercore, only: sum_terms_inner_core,factor_common_inner_core,NSPEC_INNER_CORE
 
   implicit none
 
@@ -885,15 +862,9 @@
   ! time step
   real(kind=CUSTOM_REAL),intent(in) :: deltat
 
-#ifdef USE_MCM
-  ! displacement and acceleration
-  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB),intent(in) :: displ_inner_core
-  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB),intent(inout) :: accel_inner_core
-#else
   ! displacement and acceleration
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(in) :: displ_inner_core
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(inout) :: accel_inner_core
-#endif
 
   ! for attenuation
   ! memory variables R_ij are stored at the local rather than global level
@@ -914,6 +885,13 @@
   ! inner/outer element run flag
   integer,intent(in) :: iphase
 
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: pgrav_inner_core
+
+  ! checks if anything to
+  ! for regional mesh cut-offs, there are no inner core elements
+  if (NSPEC_INNER_CORE == 0) return
+
   if (USE_DEVILLE_PRODUCTS_VAL) then
     ! uses Deville (2002) optimizations
     call compute_forces_inner_core_Dev(NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT, &
@@ -926,7 +904,8 @@
                                        epsilondev_xx,epsilondev_yy,epsilondev_xy,epsilondev_xz,epsilondev_yz, &
                                        epsilon_trace_over_3, &
                                        alphaval,betaval,gammaval, &
-                                       factor_common_inner_core,ATT5_VAL,sum_terms_inner_core)
+                                       factor_common_inner_core,ATT5_VAL,sum_terms_inner_core, &
+                                       pgrav_inner_core)
   else
     ! no Deville optimization
     call compute_forces_inner_core_noDev(NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT, &
@@ -939,7 +918,8 @@
                                          epsilondev_xx,epsilondev_yy,epsilondev_xy,epsilondev_xz,epsilondev_yz, &
                                          epsilon_trace_over_3, &
                                          alphaval,betaval,gammaval, &
-                                         factor_common_inner_core,ATT5_VAL)
+                                         factor_common_inner_core,ATT5_VAL, &
+                                         pgrav_inner_core)
   endif
 
   end subroutine compute_forces_inner_core

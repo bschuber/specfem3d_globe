@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -40,17 +40,18 @@
                                             epsilondev_xz,epsilondev_yz, &
                                             epsilon_trace_over_3, &
                                             alphaval,betaval,gammaval, &
-                                            factor_common,vnspec,sum_terms)
+                                            factor_common,vnspec,sum_terms, &
+                                            pgrav_inner_core)
 
 ! this routine is optimized for NGLLX = NGLLY = NGLLZ = 5 using the Deville et al. (2002) inlined matrix-matrix products
 
   use constants_solver, only: &
     CUSTOM_REAL,NGLLX,NGLLY,NGLLZ,NGLLCUBE,NDIM,IFLAG_IN_FICTITIOUS_CUBE, &
-    N_SLS,NSPEC_INNER_CORE_STRAIN_ONLY,NSPeC_INNER_CORE, &
+    N_SLS,NSPEC_INNER_CORE_STRAIN_ONLY,NSPEC_INNER_CORE, &
     ATT1_VAL,ATT2_VAL,ATT3_VAL, &
     ANISOTROPIC_INNER_CORE_VAL,ATTENUATION_VAL,PARTIAL_PHYS_DISPERSION_ONLY_VAL,GRAVITY_VAL, &
+    FULL_GRAVITY_VAL,DISCARD_GCONTRIB, &
     m1,m2
-
 
   use specfem_par, only: &
     hprime_xx,hprime_xxT,hprimewgll_xx,hprimewgll_xxT, &
@@ -72,10 +73,6 @@
 
   use specfem_par, only: wgllwgll_xy_3D,wgllwgll_xz_3D,wgllwgll_yz_3D
 
-#ifdef USE_MCM
-  use constants, only: SEM3D_NF
-#endif
-
 #ifdef FORCE_VECTORIZATION
   use specfem_par_innercore, only: &
     ibool_inv_tbl => ibool_inv_tbl_inner_core, &
@@ -84,71 +81,63 @@
     phase_iglob => phase_iglob_inner_core
 #endif
 
+  ! full gravity
+  use specfem_par_full_gravity, only: &
+    gravity_rho => gravity_rho_inner_core
+
+  ! element compute routines
+  use mod_element, only: compute_element_iso_ic,compute_element_aniso_ic, &
+                         compute_element_add_full_gravity
+
+  use mod_element_att, only: compute_element_att_memory_ic,compute_element_att_memory_ic_lddrk
+
   implicit none
 
-  integer :: NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT
+  integer,intent(in) :: NSPEC_STR_OR_ATT,NGLOB,NSPEC_ATT
 
   ! time step
-  real(kind=CUSTOM_REAL) deltat
+  real(kind=CUSTOM_REAL),intent(in) :: deltat
 
   ! displacement and acceleration
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB) :: displ_inner_core
-  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLOB) :: accel_inner_core
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-#else
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB) :: displ_inner_core
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB) :: accel_inner_core
-#endif
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(in) :: displ_inner_core
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB),intent(inout) :: accel_inner_core
 
   ! for attenuation
   ! memory variables R_ij are stored at the local rather than global level
   ! to allow for optimization of cache access by compiler
   ! variable lengths for factor_common (and one_minus_sum_beta)
-  integer :: vnspec
-  real(kind=CUSTOM_REAL), dimension(ATT1_VAL,ATT2_VAL,ATT3_VAL,N_SLS,vnspec) :: factor_common
-  real(kind=CUSTOM_REAL), dimension(N_SLS) :: alphaval,betaval,gammaval
+  integer,intent(in) :: vnspec
+  real(kind=CUSTOM_REAL), dimension(ATT1_VAL,ATT2_VAL,ATT3_VAL,N_SLS,vnspec),intent(in) :: factor_common
+  real(kind=CUSTOM_REAL), dimension(N_SLS),intent(in) :: alphaval,betaval,gammaval
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,N_SLS,NSPEC_ATT) :: R_xx,R_yy,R_xy,R_xz,R_yz
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,N_SLS,NSPEC_ATT),intent(inout) :: R_xx,R_yy,R_xy,R_xz,R_yz
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,N_SLS,NSPEC_ATT) :: &
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,N_SLS,NSPEC_ATT),intent(inout) :: &
     R_xx_lddrk,R_yy_lddrk,R_xy_lddrk,R_xz_lddrk,R_yz_lddrk
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_STR_OR_ATT) :: &
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_STR_OR_ATT),intent(inout) :: &
     epsilondev_xx,epsilondev_yy,epsilondev_xy,epsilondev_xz,epsilondev_yz
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE_STRAIN_ONLY) :: epsilon_trace_over_3
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE_STRAIN_ONLY),intent(inout) :: epsilon_trace_over_3
 
   ! work array with contributions
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE),intent(out) :: sum_terms
-#else
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ,NSPEC_INNER_CORE),intent(out) :: sum_terms
-#endif
 
   ! inner/outer element run flag
   integer,intent(in) :: iphase
 
+  ! full gravity
+  real(kind=CUSTOM_REAL), dimension(NGLOB),intent(in) :: pgrav_inner_core
+
   ! local parameters
   ! Deville
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: &
-    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
-
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: &
-    newtempx1,newtempx2,newtempx3,newtempy1,newtempy2,newtempy3,newtempz1,newtempz2,newtempz3
-
-  real(kind=CUSTOM_REAL), dimension(SEM3D_NF,NGLLX,NGLLY,NGLLZ) :: dummyx_loc,dummyy_loc,dummyz_loc
-#else
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: &
-    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
-
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: &
-    newtempx1,newtempx2,newtempx3,newtempy1,newtempy2,newtempy3,newtempz1,newtempz2,newtempz3
-
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: dummyx_loc,dummyy_loc,dummyz_loc
-#endif
+
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: &
+    tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3
+
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: &
+    newtempx1,newtempx2,newtempx3,newtempy1,newtempy2,newtempy3,newtempz1,newtempz2,newtempz3
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,5) :: epsilondev_loc
   real(kind=CUSTOM_REAL) :: fac1,fac2,fac3
@@ -181,28 +170,25 @@
   endif
 
 ! openmp solver
-!$OMP PARALLEL DEFAULT( NONE ) &
+!$OMP PARALLEL DEFAULT(NONE) &
 !$OMP SHARED( deriv, &
 !$OMP num_elements,iphase,phase_ispec_inner, &
 !$OMP ibool,idoubling, &
 !$OMP displ_inner_core,accel_inner_core, &
-!$OMP wgll_cube,hprime_xx,hprime_xxT,hprimewgll_xx,hprimewgll_xxT, &
-!$OMP wgllwgll_yz_3D,wgllwgll_xz_3D, wgllwgll_xy_3D, &
 !$OMP c11store,c12store,c13store,c33store,c44store, &
 !$OMP muvstore, kappavstore, &
-!$OMP vnspec, &
 !$OMP factor_common, &
 !$OMP alphaval,betaval,gammaval, &
 !$OMP R_xx,R_yy,R_xy,R_xz,R_yz, &
 !$OMP epsilondev_xx,epsilondev_yy,epsilondev_xy,epsilondev_xz,epsilondev_yz,epsilon_trace_over_3, &
 !$OMP gravity_pre_store,gravity_H, &
-!$OMP USE_LDDRK, &
+!$OMP gravity_rho,pgrav_inner_core, &
 !$OMP R_xx_lddrk,R_yy_lddrk,R_xy_lddrk,R_xz_lddrk,R_yz_lddrk, &
 !$OMP sum_terms, &
 #ifdef FORCE_VECTORIZATION
 !$OMP ibool_inv_tbl, ibool_inv_st, num_globs, phase_iglob, &
 #endif
-!$OMP deltat,COMPUTE_AND_STORE_STRAIN ) &
+!$OMP deltat ) &
 !$OMP PRIVATE( ispec,ispec_p,i,j,k,iglob, &
 #ifdef FORCE_VECTORIZATION
 !$OMP ijk_spec,ip,iglob_p, &
@@ -212,7 +198,14 @@
 !$OMP tempx1,tempx2,tempx3,tempy1,tempy2,tempy3,tempz1,tempz2,tempz3, &
 !$OMP newtempx1,newtempx2,newtempx3,newtempy1,newtempy2,newtempy3,newtempz1,newtempz2,newtempz3, &
 !$OMP dummyx_loc,dummyy_loc,dummyz_loc, &
-!$OMP rho_s_H,epsilondev_loc)
+!$OMP rho_s_H,epsilondev_loc ) &
+!$OMP FIRSTPRIVATE( hprime_xx, hprime_xxT, hprimewgll_xxT, hprimewgll_xx, &
+!$OMP wgllwgll_yz_3D, wgllwgll_xz_3D, wgllwgll_xy_3D, wgll_cube, &
+!$OMP NSPEC_INNER_CORE,NGLOB, &
+!$OMP USE_LDDRK,ANISOTROPIC_INNER_CORE_VAL,GRAVITY_VAL,FULL_GRAVITY_VAL, &
+!$OMP ATTENUATION_VAL,PARTIAL_PHYS_DISPERSION_ONLY_VAL, &
+!$OMP att1_val,att2_val,att3_val,vnspec, &
+!$OMP COMPUTE_AND_STORE_STRAIN )
 
 !$OMP DO SCHEDULE(GUIDED)
   do ispec_p = 1,num_elements
@@ -230,18 +223,9 @@
       do j = 1,NGLLY
         do i = 1,NGLLX
           iglob = ibool(i,j,k,ispec)
-
-#ifdef USE_MCM
-          do iwf = 1,SEM3D_NF
-          dummyx_loc(iwf,i,j,k) = displ_inner_core(1,iwf,iglob)
-          dummyy_loc(iwf,i,j,k) = displ_inner_core(2,iwf,iglob)
-          dummyz_loc(iwf,i,j,k) = displ_inner_core(3,iwf,iglob)
-          enddo
-#else
           dummyx_loc(i,j,k) = displ_inner_core(1,iglob)
           dummyy_loc(i,j,k) = displ_inner_core(2,iglob)
           dummyz_loc(i,j,k) = displ_inner_core(3,iglob)
-#endif
         enddo
       enddo
     enddo
@@ -306,22 +290,19 @@
       fac1 = wgllwgll_yz_3D(INDEX_IJK)
       fac2 = wgllwgll_xz_3D(INDEX_IJK)
       fac3 = wgllwgll_xy_3D(INDEX_IJK)
-#ifdef USE_MCM
-     do iwf = 1,SEM3D_NF
-      sum_terms(1,iwf,INDEX_IJK,ispec) = - (fac1*newtempx1(iwf,INDEX_IJK) + fac2*newtempx2(iwf,INDEX_IJK) + fac3*newtempx3(iwf,INDEX_IJK))
-      sum_terms(2,iwf,INDEX_IJK,ispec) = - (fac1*newtempy1(iwf,INDEX_IJK) + fac2*newtempy2(iwf,INDEX_IJK) + fac3*newtempy3(iwf,INDEX_IJK))
-      sum_terms(3,iwf,INDEX_IJK,ispec) = - (fac1*newtempz1(iwf,INDEX_IJK) + fac2*newtempz2(iwf,INDEX_IJK) + fac3*newtempz3(iwf,INDEX_IJK))
-     enddo
-#else
       sum_terms(1,INDEX_IJK,ispec) = - (fac1*newtempx1(INDEX_IJK) + fac2*newtempx2(INDEX_IJK) + fac3*newtempx3(INDEX_IJK))
       sum_terms(2,INDEX_IJK,ispec) = - (fac1*newtempy1(INDEX_IJK) + fac2*newtempy2(INDEX_IJK) + fac3*newtempy3(INDEX_IJK))
       sum_terms(3,INDEX_IJK,ispec) = - (fac1*newtempz1(INDEX_IJK) + fac2*newtempz2(INDEX_IJK) + fac3*newtempz3(INDEX_IJK))
-#endif
     ENDDO_LOOP_IJK
 
-#ifndef USE_MCM
     ! adds gravity
     if (GRAVITY_VAL) then
+      ! full gravity
+      if (FULL_GRAVITY_VAL .and. .not. DISCARD_GCONTRIB) then
+        call compute_element_add_full_gravity(ispec,NSPEC_INNER_CORE,NGLOB,gravity_rho,deriv(1,1,1,1,ispec),ibool, &
+                                              pgrav_inner_core,rho_s_H)
+      endif
+
 #ifdef FORCE_VECTORIZATION
       do ijk = 1,NDIM*NGLLCUBE
         sum_terms(ijk,1,1,1,ispec) = sum_terms(ijk,1,1,1,ispec) + rho_s_H(ijk,1,1,1)
@@ -338,7 +319,6 @@
       enddo
 #endif
     endif
-#endif
 
     ! use Runge-Kutta scheme to march memory variables in time
     ! convention for attenuation
@@ -427,22 +407,6 @@
 !DIR$ IVDEP
     DO_LOOP_IJK
       iglob = ibool(INDEX_IJK,ispec)
-#ifdef USE_MCM
-     do iwf = 1,SEM3D_NF
-#ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
-!$OMP ATOMIC
-#endif
-      accel_inner_core(1,iwf,iglob) = accel_inner_core(1,iwf,iglob) + sum_terms(1,iwf,INDEX_IJK,ispec)
-#ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
-!$OMP ATOMIC
-#endif
-      accel_inner_core(2,iwf,iglob) = accel_inner_core(2,iwf,iglob) + sum_terms(2,iwf,INDEX_IJK,ispec)
-#ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
-!$OMP ATOMIC
-#endif
-      accel_inner_core(3,iwf,iglob) = accel_inner_core(3,iwf,iglob) + sum_terms(3,iwf,INDEX_IJK,ispec)
-     enddo
-#else
 #ifdef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
 !$OMP ATOMIC
 #endif
@@ -455,8 +419,6 @@
 !$OMP ATOMIC
 #endif
       accel_inner_core(3,iglob) = accel_inner_core(3,iglob) + sum_terms(3,INDEX_IJK,ispec)
-!USE_MCM 
-#endif
     ENDDO_LOOP_IJK
 #ifndef USE_OPENMP_ATOMIC_INSTEAD_OF_CRITICAL
 !$OMP END CRITICAL
@@ -484,14 +446,18 @@
 !
 ! please leave the routines here to help compilers inlining the code
 
-  subroutine mxm5_3comp_singleA(A,n1,B1,B2,B3,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_singleA(A,n1,B1,B2,B3,C1,C2,C3,n3)
 
 ! we can force inlining (Intel compiler)
 #if defined __INTEL_COMPILER
 !DIR$ ATTRIBUTES FORCEINLINE :: mxm5_3comp_singleA
 #else
 ! cray
-!DIR$ INLINEALWAYS mxm5_3comp_singleA
+! note: with Cray Fortran versions >= 14 on Frontier, inlining this routine together with optimization -O3 leads to problems.
+!       for now, will avoid inlining by this directive INLINENEVER to allow for default compilation,
+!       otherwise the compilation flag -hipa0 would need to be added to suppress all inlining as well.
+!!DIR$ INLINEALWAYS mxm5_3comp_singleA
+!DIR$ INLINENEVER mxm5_3comp_singleA
 #endif
 
 ! 3 different arrays for x/y/z-components, 2-dimensional arrays (25,5)/(5,25), same B matrix for all 3 component arrays
@@ -499,23 +465,16 @@
   use constants_solver, only: CUSTOM_REAL
 
 #ifdef USE_XSMM
-  use my_libxsmm, only: libxsmm_smm_5_25_5
+  !use my_libxsmm, only: libxsmm_smm_5_25_5
+  use my_libxsmm, only: xmm1,libxsmm_mmcall_abc => libxsmm_smmcall_abc
 #endif
 
   implicit none
 
   integer,intent(in) :: n1,n3
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,5,n3),intent(in) :: B1,B2,B3
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n3),intent(out) :: C1,C2,C3
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-#else
   real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
   real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B1,B2,B3
   real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C1,C2,C3
-#endif
 
   ! local parameters
   integer :: i,j
@@ -524,38 +483,23 @@
   ! matrix-matrix multiplication C = alpha A * B + beta C
   ! with A(n1,n2) 5x5-matrix, B(n2,n3) 5x25-matrix and C(n1,n3) 5x25-matrix
   ! static version using MNK="5 25, 5" ALPHA=1 BETA=0
-  call libxsmm_smm_5_25_5(a=A, b=B1, c=C1, pa=A, pb=B2, pc=C2)
-  call libxsmm_smm_5_25_5(a=A, b=B2, c=C2, pa=A, pb=B3, pc=C3)
-  call libxsmm_smm_5_25_5(a=A, b=B3, c=C3, pa=A, pb=B1, pc=C1) ! with dummy prefetch
+  !call libxsmm_smm_5_25_5(a=A, b=B1, c=C1, pa=A, pb=B2, pc=C2)
+  !call libxsmm_smm_5_25_5(a=A, b=B2, c=C2, pa=A, pb=B3, pc=C3)
+  !call libxsmm_smm_5_25_5(a=A, b=B3, c=C3, pa=A, pb=B1, pc=C1) ! with dummy prefetch
+  ! dispatch
+  call libxsmm_mmcall_abc(xmm1, A, B1, C1)
+  call libxsmm_mmcall_abc(xmm1, A, B2, C2)
+  call libxsmm_mmcall_abc(xmm1, A, B3, C3)
   return
 #endif
 
   ! matrix-matrix multiplication
   do j = 1,n3
-!dir$ ivdep
-!dir$ SIMD
+!DIR$ IVDEP
+#if defined __INTEL_COMPILER
+!DIR$ SIMD
+#endif
     do i = 1,n1
-#ifdef USE_MCM
-     do iwf = 1,SEM3D_NF
-      C1(iwf,i,j) =  A(i,1) * B1(iwf,1,j) &
-               + A(i,2) * B1(iwf,2,j) &
-               + A(i,3) * B1(iwf,3,j) &
-               + A(i,4) * B1(iwf,4,j) &
-               + A(i,5) * B1(iwf,5,j)
-
-      C2(iwf,i,j) =  A(i,1) * B2(iwf,1,j) &
-               + A(i,2) * B2(iwf,2,j) &
-               + A(i,3) * B2(iwf,3,j) &
-               + A(i,4) * B2(iwf,4,j) &
-               + A(i,5) * B2(iwf,5,j)
-
-      C3(iwf,i,j) =  A(i,1) * B3(iwf,1,j) &
-               + A(i,2) * B3(iwf,2,j) &
-               + A(i,3) * B3(iwf,3,j) &
-               + A(i,4) * B3(iwf,4,j) &
-               + A(i,5) * B3(iwf,5,j)
-     enddo
-#else
       C1(i,j) =  A(i,1) * B1(1,j) &
                + A(i,2) * B1(2,j) &
                + A(i,3) * B1(3,j) &
@@ -573,7 +517,6 @@
                + A(i,3) * B3(3,j) &
                + A(i,4) * B3(4,j) &
                + A(i,5) * B3(5,j)
-#endif
     enddo
   enddo
 
@@ -582,14 +525,18 @@
 
 !--------------------------------------------------------------------------------------------
 
-  subroutine mxm5_3comp_singleB(A1,A2,A3,n1,B,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_singleB(A1,A2,A3,n1,B,C1,C2,C3,n3)
 
 ! we can force inlining (Intel compiler)
 #if defined __INTEL_COMPILER
 !DIR$ ATTRIBUTES FORCEINLINE :: mxm5_3comp_singleB
 #else
 ! cray
-!DIR$ INLINEALWAYS mxm5_3comp_singleB
+! note: with Cray Fortran versions >= 14 on Frontier, inlining this routine together with optimization -O3 leads to problems.
+!       for now, will avoid inlining by this directive INLINENEVER to allow for default compilation,
+!       otherwise the compilation flag -hipa0 would need to be added to suppress all inlining as well.
+!!DIR$ INLINEALWAYS mxm5_3comp_singleB
+!DIR$ INLINENEVER mxm5_3comp_singleB
 #endif
 
 ! 3 different arrays for x/y/z-components, 2-dimensional arrays (25,5)/(5,25), same B matrix for all 3 component arrays
@@ -597,23 +544,16 @@
   use constants_solver, only: CUSTOM_REAL
 
 #ifdef USE_XSMM
-  use my_libxsmm, only: libxsmm_smm_25_5_5
+  !use my_libxsmm, only: libxsmm_smm_25_5_5
+  use my_libxsmm, only: xmm2,libxsmm_mmcall_abc => libxsmm_smmcall_abc
 #endif
 
   implicit none
 
   integer,intent(in) :: n1,n3
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,5),intent(in) :: A1,A2,A3
-  real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n3),intent(out) :: C1,C2,C3
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-#else
   real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A1,A2,A3
   real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
   real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C1,C2,C3
-#endif
 
   ! local parameters
   integer :: i,j
@@ -622,38 +562,23 @@
   ! matrix-matrix multiplication C = alpha A * B + beta C
   ! with A(n1,n2) 25x5-matrix, B(n2,n3) 5x5-matrix and C(n1,n3) 25x5-matrix
   ! static version
-  call libxsmm_smm_25_5_5(a=A1, b=B, c=C1, pa=A2, pb=B, pc=C2)
-  call libxsmm_smm_25_5_5(a=A2, b=B, c=C2, pa=A3, pb=B, pc=C3)
-  call libxsmm_smm_25_5_5(a=A3, b=B, c=C3, pa=A1, pb=B, pc=C1)
+  !call libxsmm_smm_25_5_5(a=A1, b=B, c=C1, pa=A2, pb=B, pc=C2)
+  !call libxsmm_smm_25_5_5(a=A2, b=B, c=C2, pa=A3, pb=B, pc=C3)
+  !call libxsmm_smm_25_5_5(a=A3, b=B, c=C3, pa=A1, pb=B, pc=C1)
+  ! dispatch
+  call libxsmm_mmcall_abc(xmm2, A1, B, C1)
+  call libxsmm_mmcall_abc(xmm2, A2, B, C2)
+  call libxsmm_mmcall_abc(xmm2, A3, B, C3)
   return
 #endif
 
   ! matrix-matrix multiplication
   do j = 1,n3
-!dir$ ivdep
-!dir$ SIMD
+!DIR$ IVDEP
+#if defined __INTEL_COMPILER
+!DIR$ SIMD
+#endif
     do i = 1,n1
-#ifdef USE_MCM
-     do iwf = 1,SEM3D_NF
-      C1(iwf,i,j) =  A1(iwf,i,1) * B(1,j) &
-               + A1(iwf,i,2) * B(2,j) &
-               + A1(iwf,i,3) * B(3,j) &
-               + A1(iwf,i,4) * B(4,j) &
-               + A1(iwf,i,5) * B(5,j)
-
-      C2(iwf,i,j) =  A2(iwf,i,1) * B(1,j) &
-               + A2(iwf,i,2) * B(2,j) &
-               + A2(iwf,i,3) * B(3,j) &
-               + A2(iwf,i,4) * B(4,j) &
-               + A2(iwf,i,5) * B(5,j)
-
-      C3(iwf,i,j) =  A3(iwf,i,1) * B(1,j) &
-               + A3(iwf,i,2) * B(2,j) &
-               + A3(iwf,i,3) * B(3,j) &
-               + A3(iwf,i,4) * B(4,j) &
-               + A3(iwf,i,5) * B(5,j)
-     enddo
-#else
       C1(i,j) =  A1(i,1) * B(1,j) &
                + A1(i,2) * B(2,j) &
                + A1(i,3) * B(3,j) &
@@ -671,7 +596,6 @@
                + A3(i,3) * B(3,j) &
                + A3(i,4) * B(4,j) &
                + A3(i,5) * B(5,j)
-#endif
     enddo
   enddo
 
@@ -680,14 +604,18 @@
 
 !--------------------------------------------------------------------------------------------
 
-  subroutine mxm5_3comp_3dmat_singleB(A1,A2,A3,n1,B,n2,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_3dmat_singleB(A1,A2,A3,n1,B,n2,C1,C2,C3,n3)
 
 ! we can force inlining (Intel compiler)
 #if defined __INTEL_COMPILER
 !DIR$ ATTRIBUTES FORCEINLINE :: mxm5_3comp_3dmat_singleB
 #else
 ! cray
-!DIR$ INLINEALWAYS mxm5_3comp_3dmat_singleB
+! note: with Cray Fortran versions >= 14 on Frontier, inlining this routine together with optimization -O3 leads to problems.
+!       for now, will avoid inlining by this directive INLINENEVER to allow for default compilation,
+!       otherwise the compilation flag -hipa0 would need to be added to suppress all inlining as well.
+!!DIR$ INLINEALWAYS mxm5_3comp_3dmat_singleB
+!DIR$ INLINENEVER mxm5_3comp_3dmat_singleB
 #endif
 
 ! 3 different arrays for x/y/z-components, 3-dimensional arrays (5,5,5), same B matrix for all 3 component arrays
@@ -697,23 +625,16 @@
 ! note: on CPUs like Haswell or Sandy Bridge, the following will slow down computations
 !       however, on Intel Phi (KNC) it is still helpful (speedup +3%)
 #if defined(XSMM_FORCE_EVEN_IF_SLOWER) || ( defined(XSMM) && defined(__MIC__) )
-  use my_libxsmm, only: libxsmm_smm_5_5_5
+  !use my_libxsmm, only: libxsmm_smm_5_5_5
+  use my_libxsmm, only: xmm3,libxsmm_mmcall_abc => libxsmm_smmcall_abc
 #endif
 
   implicit none
 
   integer,intent(in) :: n1,n2,n3
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,5,n3),intent(in) :: A1,A2,A3
-  real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
-  real(kind=CUSTOM_REAL),dimension(SEM3D_NF,n1,n2,n3),intent(out) :: C1,C2,C3
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-#else
   real(kind=CUSTOM_REAL),dimension(n1,5,n3),intent(in) :: A1,A2,A3
   real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
   real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C1,C2,C3
-#endif
 
   ! local parameters
   integer :: i,j,k
@@ -727,55 +648,41 @@
   !  call libxsmm_call(xmm3, A2(:,:,k), B, C2(:,:,k))
   !  call libxsmm_call(xmm3, A3(:,:,k), B, C3(:,:,k))
   !enddo
-
+  ! dispatch
+  do k = 1,5
+    call libxsmm_mmcall_abc(xmm3, A1(1,1,k), B, C1(1,1,k))
+    call libxsmm_mmcall_abc(xmm3, A2(1,1,k), B, C2(1,1,k))
+    call libxsmm_mmcall_abc(xmm3, A3(1,1,k), B, C3(1,1,k))
+  enddo
   ! unrolled
-  call libxsmm_smm_5_5_5(a=A1(1,1,1), b=B, c=C1(1,1,1),pa=A1(1,1,1+1), pb=B, pc=C1(1,1,1+1))
-  call libxsmm_smm_5_5_5(a=A1(1,1,2), b=B, c=C1(1,1,2),pa=A1(1,1,2+1), pb=B, pc=C1(1,1,2+1))
-  call libxsmm_smm_5_5_5(a=A1(1,1,3), b=B, c=C1(1,1,3),pa=A1(1,1,3+1), pb=B, pc=C1(1,1,3+1))
-  call libxsmm_smm_5_5_5(a=A1(1,1,4), b=B, c=C1(1,1,4),pa=A1(1,1,4+1), pb=B, pc=C1(1,1,4+1))
-  call libxsmm_smm_5_5_5(a=A1(1,1,5), b=B, c=C1(1,1,5),pa=A2(1,1,1), pb=B, pc=C2(1,1,1))
+  !call libxsmm_smm_5_5_5(a=A1(1,1,1), b=B, c=C1(1,1,1),pa=A1(1,1,1+1), pb=B, pc=C1(1,1,1+1))
+  !call libxsmm_smm_5_5_5(a=A1(1,1,2), b=B, c=C1(1,1,2),pa=A1(1,1,2+1), pb=B, pc=C1(1,1,2+1))
+  !call libxsmm_smm_5_5_5(a=A1(1,1,3), b=B, c=C1(1,1,3),pa=A1(1,1,3+1), pb=B, pc=C1(1,1,3+1))
+  !call libxsmm_smm_5_5_5(a=A1(1,1,4), b=B, c=C1(1,1,4),pa=A1(1,1,4+1), pb=B, pc=C1(1,1,4+1))
+  !call libxsmm_smm_5_5_5(a=A1(1,1,5), b=B, c=C1(1,1,5),pa=A2(1,1,1), pb=B, pc=C2(1,1,1))
 
-  call libxsmm_smm_5_5_5(a=A2(1,1,1), b=B, c=C2(1,1,1),pa=A2(1,1,1+1), pb=B, pc=C2(1,1,1+1))
-  call libxsmm_smm_5_5_5(a=A2(1,1,2), b=B, c=C2(1,1,2),pa=A2(1,1,2+1), pb=B, pc=C2(1,1,2+1))
-  call libxsmm_smm_5_5_5(a=A2(1,1,3), b=B, c=C2(1,1,3),pa=A2(1,1,3+1), pb=B, pc=C2(1,1,3+1))
-  call libxsmm_smm_5_5_5(a=A2(1,1,4), b=B, c=C2(1,1,4),pa=A2(1,1,4+1), pb=B, pc=C2(1,1,4+1))
-  call libxsmm_smm_5_5_5(a=A2(1,1,5), b=B, c=C2(1,1,5),pa=A3(1,1,1), pb=B, pc=C3(1,1,1))
+  !call libxsmm_smm_5_5_5(a=A2(1,1,1), b=B, c=C2(1,1,1),pa=A2(1,1,1+1), pb=B, pc=C2(1,1,1+1))
+  !call libxsmm_smm_5_5_5(a=A2(1,1,2), b=B, c=C2(1,1,2),pa=A2(1,1,2+1), pb=B, pc=C2(1,1,2+1))
+  !call libxsmm_smm_5_5_5(a=A2(1,1,3), b=B, c=C2(1,1,3),pa=A2(1,1,3+1), pb=B, pc=C2(1,1,3+1))
+  !call libxsmm_smm_5_5_5(a=A2(1,1,4), b=B, c=C2(1,1,4),pa=A2(1,1,4+1), pb=B, pc=C2(1,1,4+1))
+  !call libxsmm_smm_5_5_5(a=A2(1,1,5), b=B, c=C2(1,1,5),pa=A3(1,1,1), pb=B, pc=C3(1,1,1))
 
-  call libxsmm_smm_5_5_5(a=A3(1,1,1), b=B, c=C3(1,1,1),pa=A3(1,1,1+1), pb=B, pc=C3(1,1,1+1))
-  call libxsmm_smm_5_5_5(a=A3(1,1,2), b=B, c=C3(1,1,2),pa=A3(1,1,2+1), pb=B, pc=C3(1,1,2+1))
-  call libxsmm_smm_5_5_5(a=A3(1,1,3), b=B, c=C3(1,1,3),pa=A3(1,1,3+1), pb=B, pc=C3(1,1,3+1))
-  call libxsmm_smm_5_5_5(a=A3(1,1,4), b=B, c=C3(1,1,4),pa=A3(1,1,4+1), pb=B, pc=C3(1,1,4+1))
-  call libxsmm_smm_5_5_5(a=A3(1,1,5), b=B, c=C3(1,1,5),pa=A3(1,1,5), pb=B, pc=C3(1,1,5))
+  !call libxsmm_smm_5_5_5(a=A3(1,1,1), b=B, c=C3(1,1,1),pa=A3(1,1,1+1), pb=B, pc=C3(1,1,1+1))
+  !call libxsmm_smm_5_5_5(a=A3(1,1,2), b=B, c=C3(1,1,2),pa=A3(1,1,2+1), pb=B, pc=C3(1,1,2+1))
+  !call libxsmm_smm_5_5_5(a=A3(1,1,3), b=B, c=C3(1,1,3),pa=A3(1,1,3+1), pb=B, pc=C3(1,1,3+1))
+  !call libxsmm_smm_5_5_5(a=A3(1,1,4), b=B, c=C3(1,1,4),pa=A3(1,1,4+1), pb=B, pc=C3(1,1,4+1))
+  !call libxsmm_smm_5_5_5(a=A3(1,1,5), b=B, c=C3(1,1,5),pa=A3(1,1,5), pb=B, pc=C3(1,1,5))
   return
 #endif
 
   ! matrix-matrix multiplication
   do k = 1,n3
     do j = 1,n2
-!dir$ ivdep
-!dir$ SIMD
+!DIR$ IVDEP
+#if defined __INTEL_COMPILER
+!DIR$ SIMD
+#endif
       do i = 1,n1
-#ifdef USE_MCM
-       do iwf = 1,SEM3D_NF
-        C1(iwf,i,j,k) =  A1(iwf,i,1,k) * B(1,j) &
-                   + A1(iwf,i,2,k) * B(2,j) &
-                   + A1(iwf,i,3,k) * B(3,j) &
-                   + A1(iwf,i,4,k) * B(4,j) &
-                   + A1(iwf,i,5,k) * B(5,j)
-
-        C2(iwf,i,j,k) =  A2(iwf,i,1,k) * B(1,j) &
-                   + A2(iwf,i,2,k) * B(2,j) &
-                   + A2(iwf,i,3,k) * B(3,j) &
-                   + A2(iwf,i,4,k) * B(4,j) &
-                   + A2(iwf,i,5,k) * B(5,j)
-
-        C3(iwf,i,j,k) =  A3(iwf,i,1,k) * B(1,j) &
-                   + A3(iwf,i,2,k) * B(2,j) &
-                   + A3(iwf,i,3,k) * B(3,j) &
-                   + A3(iwf,i,4,k) * B(4,j) &
-                   + A3(iwf,i,5,k) * B(5,j)
-       enddo
-#else
         C1(i,j,k) =  A1(i,1,k) * B(1,j) &
                    + A1(i,2,k) * B(2,j) &
                    + A1(i,3,k) * B(3,j) &
@@ -793,7 +700,6 @@
                    + A3(i,3,k) * B(3,j) &
                    + A3(i,4,k) * B(4,j) &
                    + A3(i,5,k) * B(5,j)
-#endif
       enddo
     enddo
   enddo

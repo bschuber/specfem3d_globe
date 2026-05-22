@@ -1,0 +1,43 @@
+
+
+Documentation of the verification of model_MCM.f90 done in this directory:
+
+- for the verification, model_MCM.f90 was copied from $SEMCM_HOME/SEM3D/src to this directory
+
+- The Makefile of SEM3D has also been copied here and adapted slightly to work
+  with the version of model_MCM.f90 in this directory
+
+- all other source code was taken from SEM3D/src
+
+- The program for verification is named verify_model_MCM.f90, which resides in this directory
+  - This program reads in a data file (whose name is asked for at beginning of the program), which
+    gives the number n of xyzv data points in the first line, followed by n lines with the x, y and
+    z coordinate of points, for which we probe model_MCM.f90. The fourth column in each line gives
+    the "true" value. This true value could come from e.g. Paraview. However, comparing the output
+    of "Plot over Line" from Paraview with the data in g-files, it seems that Paraview gives not
+    the correct values.
+
+- For this verification, I took the values of temperature and vsabs from RICMO210/g-files/ for all
+  points along a profile located exactly at the north pole. Both tests gave good values from model_MCM.f90
+  within the limits of the sampling of the TERRA grid points with depth.
+
+- Slight deviations between output of model_MCM.f90 and true values for vsabs are probably related to the
+  sampling issue mentioned above. These deviations are anyway only visible in the transition zone, which
+  strengthens the notion that this is just related to different sampling.
+
+
+During the verification, I modified model_MCM.f90 in several ways:
+
+- the radii in rshl coming from TERRA, are now "stretched" in the mantle such, as to give the
+  correct values when multiplied with R_EARTH==6371 in SEM3D. This means, that we also now work
+  only with normalized radii in SEM3D.
+
+- the calculation of "depth", which is passed to the subroutine MP_conversion now makes use of
+  R_EARTH==6371 in both cases as well (i.e., depth = R_EARTH - radius_used*R_EARTH). This decision was taken to
+  be consistent with the definitions in MP_Stixrude and the fact that the radii are now stretched and
+  normalized. Furthermore, R_EARTH==6371 was used in TERRA_to_SH/src/TG2MCM.f etc. for the MP conversion.
+  However, there seem to be some inconsistencies in these files, as depth is calculated as "depth = R_EARTH - rshl/1000.",
+  wich will not give a depth of 0 km in case of rshl==6370. 
+
+
+

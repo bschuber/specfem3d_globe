@@ -1,0 +1,116 @@
+#!/bin/bash
+
+. /etc/profile 
+. /etc/profile.d/modules.sh
+
+#source ~/.bashrc
+
+export SEM_BINDIR=./bin/
+export SEM_MESHER=xmeshfem3D
+export SEM_SOLVER=xspecfem3D
+
+RUN_SOLVER=false # default
+
+# Make sure to unload any python modules
+module unload python
+
+
+NPROC=`$SEM_HOME/utils/SEMCM/get_SEM_nproc.sh`
+
+source $SEMCM_SETUP/set_MPIRUN_NPROC.sh $NPROC
+
+source $SEMCM_SETUP/setup_ASDF.sh
+
+
+if [ $SEM_TASK == mesher ]
+then
+	if test -z "`ldd $SEM_BINDIR/$SEM_MESHER | grep 'libmpi.so' | grep ibm`" ; 
+	then
+		COMPILER_USED=INTEL
+	else
+		COMPILER_USED=IBM
+	fi
+elif [ $SEM_TASK == both ] || [ $SEM_TASK == solver ]
+then
+	if test -z "`ldd $SEM_BINDIR/$SEM_SOLVER | grep 'libmpi.so' | grep ibm`" ; 
+	then
+		COMPILER_USED=INTEL
+	else
+		COMPILER_USED=IBM
+	fi
+fi
+
+if [ $MPI_VERSION != $COMPILER_USED ]
+then
+  echo $MPI_VERSION $COMPILER_USED $MPIRUN_NPROC #> /dev/stderr
+  module list
+  exit 70
+  #make clean
+  #make $SEM_MESHER $SEM_SOLVER
+#else
+#  echo "Compiler and MPI version used: $COMPILER_USED"
+fi
+
+if [ $SEM_TASK == both ] || [ $SEM_TASK == mesher ]
+then
+  $MPIRUN_NPROC $SEM_BINDIR/$SEM_MESHER &> log-files/SEM_${jobname}_mesher.log
+  MESHER_SUCCESS=$?
+
+  if [ $MESHER_SUCCESS -ne 0 ]
+  then
+    exit 71
+  fi
+
+fi
+
+if ([ $SEM_TASK == both ] && [ $MESHER_SUCCESS -eq 0 ]) || [ $SEM_TASK == solver ]
+then
+	RUN_SOLVER=true
+fi
+
+if [ $RUN_SOLVER == true ] 
+then
+	k=0
+    for i in `ls DATA/CMTSOLUTION_* | grep -v finished`
+	do
+		k=$(($k+1))
+		cd DATA
+		rm -f CMTSOLUTION
+		ln -s `basename $i` CMTSOLUTION
+		cd -
+
+        EV_NAME=`grep 'event name' $i | awk '{print $3}'`
+
+            if [ `$SEM_HOME/utils/SEMCM/check_SEM_generate_seismo_subdir.sh` == .true. ]
+            then
+		        rm -f OUTPUT_FILES/seismograms
+		        mkdir -p OUTPUT_FILES/seismograms_$EV_NAME
+		        ln -sv seismograms_$EV_NAME OUTPUT_FILES/seismograms
+
+		        for ((j=0;j<$NPROC;j++))
+		        do
+			        mkdir -p OUTPUT_FILES/seismograms_$EV_NAME/proc_`printf %06i $j`
+		        done
+            fi
+
+		$MPIRUN_NPROC $SEM_BINDIR/$SEM_SOLVER &> log-files/SEM_${jobname}_${EV_NAME}_solver.log
+
+		if [ $? -eq 0 ]
+		then
+			#mv $i DATA/finished_`basename $i`
+			ln -sf `basename $i` ${i}_finished_SEM3D
+			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_$EV_NAME
+            if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+            then
+                mv OUTPUT_FILES/synthetic.h5 OUTPUT_FILES/synthetic.h5_$EV_NAME
+            fi
+            rm OUTPUT_FILES/timestamp_forward*
+		else
+			mv OUTPUT_FILES/output_solver.txt OUTPUT_FILES/output_solver.txt_`printf %02i $k`_crashed
+            if [ `$SEM_HOME/utils/SEMCM/get_SEM_Par_file_value.sh OUTPUT_SEISMOS_ASDF` == .true. ]
+            then
+                mv OUTPUT_FILES/synthetic.h5 OUTPUT_FILES/synthetic.h5_${EV_NAME}_crashed
+            fi
+		fi
+	done
+fi

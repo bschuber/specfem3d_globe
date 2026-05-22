@@ -4,7 +4,8 @@ The code is usually run on large parallel machines, often PC clusters,
 most of which use schedulers, i.e., queuing or batch management systems
 to manage the running of jobs from a large number of users. The following
 considerations need to be taken into account when running on a system
-that uses a scheduler:
+that uses a scheduler:\newline
+
 
 \begin{itemize}
 \item The processors/nodes to be used for each run are assigned dynamically
@@ -106,7 +107,7 @@ directories on these nodes (\texttt{\small /scratch/}~\\
 for temporary storage of the database files. The scratch directories
 are created using \texttt{shmux}, a shell multiplexor that can execute
 the same commands on many hosts in parallel. \texttt{shmux} is available
-from Shmux \urlwithparentheses{http://web.taranis.org/shmux/}. Make sure that the \texttt{LOCAL\_PATH}
+from \href{http://web.taranis.org/shmux/}{Shmux}. Make sure that the \texttt{LOCAL\_PATH}
 parameter in \texttt{DATA/Par\_file} is also set properly.
 \item The next portion of the script launches the mesher and then the solver
 using \texttt{run\_lsf.bash}.

@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -31,7 +31,7 @@
 !-------------------------------------------------------------------------------------------------
 !
 
-  module meshfem3D_models_par
+  module meshfem_models_par
 
 !---
 !
@@ -47,16 +47,21 @@
 
   ! 1D reference models
   use constants, only: &
-    REFERENCE_MODEL_PREM,REFERENCE_MODEL_1066A,REFERENCE_MODEL_AK135F_NO_MUD, &
+    REFERENCE_MODEL_PREM,REFERENCE_MODEL_PREM2, &
+    REFERENCE_MODEL_1066A,REFERENCE_MODEL_AK135F_NO_MUD, &
     REFERENCE_MODEL_1DREF,REFERENCE_MODEL_SEA1D,REFERENCE_MODEL_IASP91,REFERENCE_MODEL_JP1D, &
-    REFERENCE_MODEL_SOHL,REFERENCE_MODEL_CASE65TAY, &
-    REFERENCE_MODEL_VPREMOON
+    REFERENCE_MODEL_CCREM, &
+    REFERENCE_MODEL_SOHL,REFERENCE_MODEL_CASE65TAY,REFERENCE_MODEL_MARS_1D, &
+    REFERENCE_MODEL_VPREMOON, &
+    REFERENCE_MODEL_SEMUCB
 
   ! crustal model
   use constants, only: &
     ICRUST_CRUST1,ICRUST_CRUST2, &
     ICRUST_CRUSTMAPS,ICRUST_EPCRUST,ICRUST_CRUST_SH, &
-    ICRUST_EUCRUST,ICRUST_SGLOBECRUST,ICRUST_BKMNS_GLAD
+    ICRUST_EUCRUST,ICRUST_SGLOBECRUST,ICRUST_BKMNS_GLAD, &
+    ICRUST_SPIRAL,ICRUST_SH_MARS, &
+    ICRUST_BERKELEY
 
   ! 3D models
   use constants, only: &
@@ -66,7 +71,10 @@
     THREE_D_MODEL_PPM,THREE_D_MODEL_GAPP2,THREE_D_MODEL_SGLOBE,THREE_D_MODEL_SGLOBE_ISO, &
     THREE_D_MODEL_ANISO_MANTLE,THREE_D_MODEL_GLL, &
     THREE_D_MODEL_BKMNS_GLAD, &
-    THREE_D_MODEL_INNER_CORE_ISHII
+    THREE_D_MODEL_SPIRAL,THREE_D_MODEL_HETEROGEN_PREM, &
+    THREE_D_MODEL_SH_MARS, &
+    THREE_D_MODEL_INNER_CORE_ISHII, &
+    THREE_D_MODEL_BERKELEY,THREE_D_MODEL_BERKELEY_AZIM
 
   ! BS BS MCM 
   use constants, only: &
@@ -74,7 +82,9 @@
     THREE_D_MODEL_MCM
 
   use shared_input_parameters, only: &
-    ELLIPTICITY,GRAVITY,ROTATION,TOPOGRAPHY,OCEANS, &
+    ELLIPTICITY, &
+    GRAVITY,FULL_GRAVITY, &
+    ROTATION,TOPOGRAPHY,OCEANS, &
     ATTENUATION,USE_FULL_TISO_MANTLE
 
   use shared_compute_parameters, only: &
@@ -83,10 +93,14 @@
     MODEL_GLL, &
     HONOR_1D_SPHERICAL_MOHO,CRUSTAL,ONE_CRUST,CASE_3D,TRANSVERSE_ISOTROPY, &
     MODEL_3D_MANTLE_PERTUBATIONS,HETEROGEN_3D_MANTLE,ANISOTROPIC_3D_MANTLE,ANISOTROPIC_INNER_CORE, &
-    ATTENUATION_3D, ATTENUATION_GLL, &
+    ATTENUATION_3D,ATTENUATION_3D_BERKELEY,ATTENUATION_GLL, &
     CEM_REQUEST, CEM_ACCEPT, &
+    EMC_MODEL,EMC_MODEL_QMU, &
     NX_BATHY,NY_BATHY, &
     R_PLANET,R_PLANET_KM,R_DEEPEST_CRUST,REGIONAL_MOHO_MESH
+
+  ! infinite elements
+  use constants, only: ADD_TRINF
 
   implicit none
 
@@ -94,10 +108,10 @@
   integer, dimension(:,:),allocatable :: ibathy_topo
 
   ! for ellipticity
-  double precision,dimension(NR_DENSITY) :: rspl,ellipicity_spline,ellipicity_spline2
-  integer :: nspl
+  double precision,dimension(NR_DENSITY) :: rspl_ellip,ellipicity_spline,ellipicity_spline2
+  integer :: nspl_ellip
 
-  end module meshfem3D_models_par
+  end module meshfem_models_par
 
 
 !
@@ -105,11 +119,24 @@
 !
 
 
-  module meshfem3D_par
+  module meshfem_par
 
 ! main parameter module for specfem simulations
 
-  use constants
+  use constants, only: myrank,CUSTOM_REAL,IMAIN,ISTANDARD_OUTPUT,IOUT,OUTPUT_FILES_BASE, &
+    ZERO,TINYVAL,GRAV,R_UNIT_SPHERE,SIZE_REAL, &
+    NDIM,NGLLX,NGLLY,NGLLZ, &
+    NX_OBSERVATION,NY_OBSERVATION,NCHUNKS_MAX, &
+    NUMFACES_SHARED,NUMCORNERS_SHARED, &
+    MAX_NUM_REGIONS,NB_SQUARE_CORNERS,NB_SQUARE_EDGES_ONEDIR, &
+    USE_MESH_COLORING_GPU,MAX_NUMBER_OF_COLORS, &
+    GRAVITY_INTEGRALS, &
+    SUPPRESS_CRUSTAL_MESH,SUPPRESS_MOHO_STRETCHING,SUPPRESS_INTERNAL_TOPOGRAPHY, &
+    IREGION_CRUST_MANTLE,IREGION_OUTER_CORE,IREGION_INNER_CORE, &
+    IREGION_TRINFINITE,IREGION_INFINITE, &
+    IFLAG_IN_FICTITIOUS_CUBE, &
+    THREE_D_MODEL_S362ANI,THREE_D_MODEL_S362WMANI,THREE_D_MODEL_S362ANI_PREM,THREE_D_MODEL_S29EA, &
+    THREE_D_MODEL_MANTLE_SH,THREE_D_MODEL_SPIRAL
 
   use shared_parameters
 
@@ -154,10 +181,6 @@
   double precision, dimension(NDIM,NDIM) :: rotation_matrix
   double precision :: ANGULAR_WIDTH_XI_RAD,ANGULAR_WIDTH_ETA_RAD
 
-  ! for some statistics for the mesh
-  integer :: numelem_crust_mantle,numelem_outer_core,numelem_inner_core
-  integer :: numelem_total
-
   ! timer MPI
   double precision :: time_start
 
@@ -180,6 +203,11 @@
              NGLOB_INNER_CORE_ADJOINT,NSPEC_OUTER_CORE_ROT_ADJOINT, &
              NSPEC_CRUST_MANTLE_STACEY,NSPEC_OUTER_CORE_STACEY, &
              NGLOB_CRUST_MANTLE_OCEANS,NSPEC_OUTER_CORE_ROTATION
+
+  integer :: NSPEC_TRINFINITE_ADJOINT,NSPEC_INFINITE_ADJOINT, &
+             NGLOB_TRINFINITE_ADJOINT,NGLOB_INFINITE_ADJOINT
+
+  integer :: NT_DUMP_ATTENUATION_optimal
 
   ! this for the different corners of the slice (which are different if the superbrick is cut)
   ! 1 : xi_min, eta_min
@@ -216,7 +244,7 @@
   ! number of global GLL points (in current region)
   integer :: nglob
 
-  end module meshfem3D_par
+  end module meshfem_par
 
 !
 !-------------------------------------------------------------------------------------------------
@@ -263,8 +291,6 @@
 
   implicit none
 
-  integer :: nspec_actually,nspec_att
-
   integer :: ifirst_region,ilast_region
   integer, dimension(:), allocatable :: perm_layer
 
@@ -272,10 +298,6 @@
   integer :: nspec_ani
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: rhostore, &
     kappavstore,kappahstore,muvstore,muhstore,eta_anisostore
-
-  ! BS BS MCM for SEM3D_1D_PLUS_3D
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: rho1Dstore, &
-    kappav1Dstore,muv1Dstore
 
   ! the 21 coefficients for an anisotropic medium in reduced notation
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
@@ -328,21 +350,30 @@
   integer :: nspec_stacey
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: rho_vp,rho_vs
 
+  ! absorbing boundary arrays
+  integer :: num_abs_boundary_faces
+  integer, dimension(:), allocatable :: abs_boundary_ispec
+  integer, dimension(:), allocatable :: abs_boundary_npoin
+  integer, dimension(:,:,:), allocatable :: abs_boundary_ijk
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: abs_boundary_normal
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: abs_boundary_jacobian2Dw
+
   ! attenuation
   real(kind=CUSTOM_REAL), dimension(:,:,:,:),   allocatable :: Qmu_store
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: tau_e_store
   double precision, dimension(N_SLS) :: tau_s_store
 
   ! element layers
-  integer :: NUMBER_OF_MESH_LAYERS,layer_shift, &
-    first_layer_aniso,last_layer_aniso
+  integer :: NUMBER_OF_MESH_LAYERS
+  integer :: first_layer_aniso,last_layer_aniso
   logical :: USE_ONE_LAYER_SB
 
   ! layer stretching
   double precision, dimension(:,:), allocatable :: stretch_tab
 
   ! Boundary kernel Mesh
-  integer :: NSPEC2D_MOHO,NSPEC2D_400,NSPEC2D_670,nex_eta_moho
+  integer :: NSPEC2D_MOHO,NSPEC2D_400,NSPEC2D_670,NSPEC2D_CMB,NSPEC2D_ICB
+  integer :: nex_eta_moho
   integer, dimension(:), allocatable :: ibelm_moho_top,ibelm_moho_bot,ibelm_400_top,ibelm_400_bot, &
     ibelm_670_top,ibelm_670_bot
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: normal_moho,normal_400,normal_670
@@ -369,6 +400,7 @@
   use constants, only: &
     CUSTOM_REAL,NDIM,IMAIN, &
     IREGION_CRUST_MANTLE,IREGION_OUTER_CORE,IREGION_INNER_CORE, &
+    IREGION_TRINFINITE,IREGION_INFINITE, &
     NUMFACES_SHARED,NB_SQUARE_EDGES_ONEDIR
 
   implicit none
@@ -423,7 +455,7 @@
   ! we use the same buffers to assemble scalars and vectors because vectors are
   ! always three times bigger and therefore scalars can use the first part
   ! of the vector buffer in memory even if it has an additional index here
-  integer :: npoin2D_max_all_CM_IC
+  integer :: npoin2D_max_all_buffer
 
   ! buffers for send and receive between corners of the chunks
   real(kind=CUSTOM_REAL), dimension(:),allocatable :: &
@@ -615,3 +647,115 @@
   integer,dimension(:),allocatable :: num_elem_colors_outer_core
 
   end module MPI_outer_core_par
+
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  module MPI_trinfinite_par
+
+  use constants, only: CUSTOM_REAL,NUMFACES_SHARED,NB_SQUARE_EDGES_ONEDIR
+
+  implicit none
+
+  !--------------------------------------
+  ! MPI infinite layer mesh
+  !--------------------------------------
+  integer :: num_interfaces_trinfinite
+  integer :: max_nibool_interfaces_trinfinite
+  integer, dimension(:), allocatable :: my_neighbors_trinfinite,nibool_interfaces_trinfinite
+  integer, dimension(:,:), allocatable :: ibool_interfaces_trinfinite
+
+  !--------------------------------------
+  ! infinite layer
+  !--------------------------------------
+  integer :: NSPEC_TRINFINITE
+  integer :: NGLOB_TRINFINITE
+
+  integer :: NGLOB1D_RADIAL_TRINF
+  integer :: NGLOB2DMAX_XMIN_XMAX_TRINF
+  integer :: NGLOB2DMAX_YMIN_YMAX_TRINF
+  integer :: NSPEC2DMAX_XMIN_XMAX_TRINF
+  integer :: NSPEC2DMAX_YMIN_YMAX_TRINF
+  integer :: NSPEC2D_BOTTOM_TRINF
+  integer :: NSPEC2D_TOP_TRINF
+
+  ! assembly
+  integer, dimension(NUMFACES_SHARED) :: npoin2D_faces_trinfinite
+  integer, dimension(NB_SQUARE_EDGES_ONEDIR) :: npoin2D_xi_trinfinite,npoin2D_eta_trinfinite
+
+  ! indirect addressing for each corner of the chunks
+  integer, dimension(:,:),allocatable :: iboolcorner_trinfinite
+
+  ! 2-D addressing and buffers for summation between slices
+  integer, dimension(:),allocatable :: iboolleft_xi_trinfinite,iboolright_xi_trinfinite
+  integer, dimension(:),allocatable :: iboolleft_eta_trinfinite,iboolright_eta_trinfinite
+
+  integer, dimension(:,:),allocatable :: iboolfaces_trinfinite
+
+  ! inner / outer elements outer core region
+  integer :: num_phase_ispec_trinfinite
+  integer :: nspec_inner_trinfinite,nspec_outer_trinfinite
+  integer, dimension(:,:), allocatable :: phase_ispec_inner_trinfinite
+
+  ! mesh coloring
+  integer :: num_colors_outer_trinfinite,num_colors_inner_trinfinite
+  integer,dimension(:),allocatable :: num_elem_colors_trinfinite
+
+  end module MPI_trinfinite_par
+
+!
+!-------------------------------------------------------------------------------------------------
+!
+
+  module MPI_infinite_par
+
+  use constants, only: CUSTOM_REAL,NUMFACES_SHARED,NB_SQUARE_EDGES_ONEDIR
+
+  implicit none
+
+  !--------------------------------------
+  ! MPI infinite layer mesh
+  !--------------------------------------
+  integer :: num_interfaces_infinite
+  integer :: max_nibool_interfaces_infinite
+  integer, dimension(:), allocatable :: my_neighbors_infinite,nibool_interfaces_infinite
+  integer, dimension(:,:), allocatable :: ibool_interfaces_infinite
+
+  !--------------------------------------
+  ! infinite layer
+  !--------------------------------------
+  integer :: NSPEC_INFINITE
+  integer :: NGLOB_INFINITE
+
+  integer :: NGLOB1D_RADIAL_INF
+  integer :: NGLOB2DMAX_XMIN_XMAX_INF
+  integer :: NGLOB2DMAX_YMIN_YMAX_INF
+  integer :: NSPEC2DMAX_XMIN_XMAX_INF
+  integer :: NSPEC2DMAX_YMIN_YMAX_INF
+  integer :: NSPEC2D_BOTTOM_INF
+  integer :: NSPEC2D_TOP_INF
+
+  ! assembly
+  integer, dimension(NUMFACES_SHARED) :: npoin2D_faces_infinite
+  integer, dimension(NB_SQUARE_EDGES_ONEDIR) :: npoin2D_xi_infinite,npoin2D_eta_infinite
+
+  ! indirect addressing for each corner of the chunks
+  integer, dimension(:,:),allocatable :: iboolcorner_infinite
+
+  ! 2-D addressing and buffers for summation between slices
+  integer, dimension(:),allocatable :: iboolleft_xi_infinite,iboolright_xi_infinite
+  integer, dimension(:),allocatable :: iboolleft_eta_infinite,iboolright_eta_infinite
+
+  integer, dimension(:,:),allocatable :: iboolfaces_infinite
+
+  ! inner / outer elements outer core region
+  integer :: num_phase_ispec_infinite
+  integer :: nspec_inner_infinite,nspec_outer_infinite
+  integer, dimension(:,:), allocatable :: phase_ispec_inner_infinite
+
+  ! mesh coloring
+  integer :: num_colors_outer_infinite,num_colors_inner_infinite
+  integer,dimension(:),allocatable :: num_elem_colors_infinite
+
+  end module MPI_infinite_par

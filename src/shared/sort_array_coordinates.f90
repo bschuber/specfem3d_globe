@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -207,7 +207,7 @@
   A(i) = A(j)
   A(j) = tmp
 
-  end subroutine
+  end subroutine dswap
 
 !
 !--------------------
@@ -229,7 +229,7 @@
   A(i) = A(j)
   A(j) = tmp
 
-  end subroutine
+  end subroutine iswap
 
 !
 !--------------------

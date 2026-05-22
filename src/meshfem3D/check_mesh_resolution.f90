@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -31,9 +31,9 @@
 
   use constants
 
-  use shared_parameters, only: T_min_period
+  use shared_parameters, only: T_min_period,ADIOS_ENABLED
 
-  use meshfem3D_par, only: &
+  use meshfem_par, only: &
     nspec,nglob, &
     DT,myrank,ibool,idoubling, &
     xstore_glob,ystore_glob,zstore_glob,SAVE_MESH_FILES, &
@@ -59,7 +59,7 @@
 
   real(kind=CUSTOM_REAL) :: vpmax,vsmin,vpmax_reg,vsmin_reg
   real(kind=CUSTOM_REAL) :: avg_distance,distance_min
-  double precision :: deltat
+  double precision :: deltat_suggested
   integer :: ispec,ier
 
   ! minimum distance between adjacent GLL points
@@ -73,15 +73,22 @@
   real(kind=CUSTOM_REAL) :: eig_ratio_min_reg,eig_ratio_max_reg
 
   ! for file output
-  logical, parameter :: USE_VTU_FORMAT = .true.
+  logical, parameter :: USE_VTU_FORMAT = .true.           ! using VTU binary file format as output
+  logical, parameter :: DEBUG_OUTPUT_FOR_ADIOS = .false.  ! outputs maximum/minimum DT/period files when ADIOS_ENABLED is .true.
 
+  logical :: do_output
   real(kind=CUSTOM_REAL),dimension(:),allocatable :: val_ispec_pmax,val_ispec_dt
   character(len=MAX_STRING_LEN) :: filename
-  character(len=32),parameter :: region(4) = (/character(len=32) :: 'crust/mantle', 'outer core', 'inner core', 'central cube'/)
+  character(len=32),parameter :: region(MAX_NUM_REGIONS) = &
+    (/character(len=32) :: 'crust/mantle', 'outer core', 'inner core', &
+                           'transition-to-infinite', 'infinite' /)
 
   !debug timing
   !double precision, external :: wtime
   !double precision :: tstart,tCPU
+
+  ! to avoid conversion warnings
+  real(kind=CUSTOM_REAL), parameter :: HUGEVAL_REAL = real(HUGEVAL,kind=CUSTOM_REAL)
 
   ! note: the mesh and time step check is only approximative
 
@@ -91,37 +98,58 @@
   ! safety check
   if (NGLLX < 1 .or. NGLLX > 15) stop 'Invalid NGLLX value in routine check_mesh_resolution'
 
+  ! check if we want to output files
+  if (SAVE_MESH_FILES) then
+    ! by default, lets the SAVE_MESH_FILES flag determine about the file output
+    do_output = .true.
+    ! ADIOS case
+    if (ADIOS_ENABLED) then
+      if (DEBUG_OUTPUT_FOR_ADIOS) then
+        ! we will output vtk/vtu files nevertheless
+        do_output = .true.
+      else
+        ! omit the file output
+        do_output = .false.
+      endif
+    endif
+  else
+    ! no output requested
+    do_output = .false.
+  endif
+
   ! temporary arrays for file output
-  allocate(val_ispec_pmax(nspec),val_ispec_dt(nspec),stat=ier)
-  if (ier /= 0) stop 'Error allocating val_ispec_pmax arrays'
-  val_ispec_pmax(:) = 0._CUSTOM_REAL
-  val_ispec_dt(:) = 0._CUSTOM_REAL
+  if (do_output) then
+    allocate(val_ispec_pmax(nspec),val_ispec_dt(nspec),stat=ier)
+    if (ier /= 0) stop 'Error allocating val_ispec_pmax arrays'
+    val_ispec_pmax(:) = 0._CUSTOM_REAL
+    val_ispec_dt(:) = 0._CUSTOM_REAL
+  endif
 
   ! initializes global min/max values only when first called
   if (iregion_code == 1) then
-    dt_max_glob = HUGEVAL
-    pmax_glob = - HUGEVAL
+    dt_max_glob = HUGEVAL_REAL
+    pmax_glob = - HUGEVAL_REAL
   endif
 
   ! statistics for this region
-  elemsize_min_reg = HUGEVAL
-  elemsize_max_reg = -HUGEVAL
+  elemsize_min_reg = HUGEVAL_REAL
+  elemsize_max_reg = - HUGEVAL_REAL
 
-  eig_ratio_min_reg = HUGEVAL
-  eig_ratio_max_reg = -HUGEVAL
+  eig_ratio_min_reg = HUGEVAL_REAL
+  eig_ratio_max_reg = - HUGEVAL_REAL
 
-  pmax_reg = - HUGEVAL
-  dt_max_reg = HUGEVAL
-  cmax_reg = - HUGEVAL
+  pmax_reg = - HUGEVAL_REAL
+  dt_max_reg = HUGEVAL_REAL
+  cmax_reg = - HUGEVAL_REAL
 
-  vsmin_reg = HUGEVAL
-  vpmax_reg = - HUGEVAL
+  vsmin_reg = HUGEVAL_REAL
+  vpmax_reg = - HUGEVAL_REAL
 
 ! openmp mesher
 !$OMP PARALLEL DEFAULT(SHARED) &
 !$OMP PRIVATE(ispec,vpmax,vsmin,elemsize_min,elemsize_max, &
 !$OMP eig_ratio_min,eig_ratio_max, &
-!$OMP avg_distance,pmax,distance_min,dx,deltat,dt_max,cmax)
+!$OMP avg_distance,pmax,distance_min,dx,deltat_suggested,dt_max,cmax)
 !$OMP DO
   do ispec = 1,nspec
 
@@ -182,7 +210,7 @@
     pmax_reg = max(pmax_reg,pmax)
 
     ! computes minimum and maximum distance of neighbor GLL points in this grid cell
-    distance_min = elemsize_min * percent_GLL(NGLLX)
+    distance_min = elemsize_min * real(percent_GLL(NGLLX),kind=CUSTOM_REAL)
 
     ! distance at skewed corner across
     ! if the angle at corner less than 60 degrees, then the distance between the second GLL points (B-C) becomes
@@ -198,14 +226,14 @@
     if (distance_min > dx) distance_min = dx
 
     ! suggested timestep
-    deltat = COURANT_SUGGESTED * distance_min / vpmax
+    deltat_suggested = COURANT_SUGGESTED * distance_min / vpmax
 
     ! cut at a significant number of digits (2 digits)
     ! example: 0.0734815 -> lpow = (2 - (-1) = 3 -> 0.0730
-    call get_timestep_limit_significant_digit(deltat)
+    call get_timestep_limit_significant_digit(deltat_suggested)
 
     ! maximum time step size
-    dt_max = deltat
+    dt_max = real(deltat_suggested,kind=CUSTOM_REAL)
 
     ! debug
     !if (dt_max_reg > dt_max) then
@@ -221,14 +249,16 @@
     ! Courant number
     ! based on minimum GLL point distance and maximum velocity
     ! i.e. on the maximum ratio of ( velocity / gridsize )
-    cmax = vpmax * DT / distance_min
+    cmax = vpmax * real(DT,kind=CUSTOM_REAL) / distance_min
 
     ! sets region stability number
     cmax_reg = max(cmax_reg,cmax)
 
     ! stores for file output
-    val_ispec_pmax(ispec) = pmax
-    val_ispec_dt(ispec) = dt_max
+    if (do_output) then
+      val_ispec_pmax(ispec) = pmax
+      val_ispec_dt(ispec) = dt_max
+    endif
 
   enddo ! ispec
 !$OMP ENDDO
@@ -268,7 +298,7 @@
   call max_all_cr(eig_ratio_max,eig_ratio_max_reg)
 
   ! empirical minimum period resolved by mesh
-  pmax_empirical = T_min_period
+  pmax_empirical = real(T_min_period,kind=CUSTOM_REAL)
 
   !debug timing
   !tCPU = wtime() - tstart
@@ -282,13 +312,15 @@
     write(IMAIN,*) '----------------------------------'
     write(IMAIN,*) '  Region is ',trim(region(iregion_code))
     write(IMAIN,*)
-    if (iregion_code == IREGION_OUTER_CORE) then
-      write(IMAIN,*) '  Min Vp = ',vsmin_reg,' (km/s)'
-    else
-      write(IMAIN,*) '  Min Vs = ',vsmin_reg,' (km/s)'
+    if (iregion_code /= IREGION_TRINFINITE .and. iregion_code /= IREGION_INFINITE) then
+      if (iregion_code == IREGION_OUTER_CORE) then
+        write(IMAIN,*) '  Min Vp = ',vsmin_reg,' (km/s)'
+      else
+        write(IMAIN,*) '  Min Vs = ',vsmin_reg,' (km/s)'
+      endif
+      write(IMAIN,*) '  Max Vp = ',vpmax_reg,' (km/s)'
+      write(IMAIN,*)
     endif
-    write(IMAIN,*) '  Max Vp = ',vpmax_reg,' (km/s)'
-    write(IMAIN,*)
     write(IMAIN,*) '  Max element edge size = ',elemsize_max_reg,' (km)'
     write(IMAIN,*) '  Min element edge size = ',elemsize_min_reg,' (km)'
     write(IMAIN,*) '  Max/min ratio = ',elemsize_max_reg/elemsize_min_reg
@@ -296,12 +328,14 @@
     write(IMAIN,*) '  Max Jacobian eigenvalue ratio = ',eig_ratio_max_reg
     write(IMAIN,*) '  Min Jacobian eigenvalue ratio = ',eig_ratio_min_reg
     write(IMAIN,*)
-    write(IMAIN,*) '  Minimum period resolved = ',pmax_reg,' (s)'
-    write(IMAIN,*) '  Minimum period resolved (empirical) = ',pmax_empirical,' (s)'
-    write(IMAIN,*) '  Maximum suggested time step = ',dt_max_reg,' (s)'
-    write(IMAIN,*)
-    write(IMAIN,*) '  for DT : ',sngl(DT),' (s)'
-    write(IMAIN,*) '  Max stability for wave velocities = ',cmax_reg
+    if (iregion_code /= IREGION_TRINFINITE .and. iregion_code /= IREGION_INFINITE) then
+      write(IMAIN,*) '  Minimum period resolved = ',pmax_reg,' (s)'
+      write(IMAIN,*) '  Minimum period resolved (empirical) = ',pmax_empirical,' (s)'
+      write(IMAIN,*) '  Maximum suggested time step = ',dt_max_reg,' (s)'
+      write(IMAIN,*)
+      write(IMAIN,*) '  for DT : ',sngl(DT),' (s)'
+      write(IMAIN,*) '  Max stability for wave velocities = ',cmax_reg
+    endif
     write(IMAIN,*) '----------------------------------'
     write(IMAIN,*)
     call flush_IMAIN()
@@ -314,7 +348,7 @@
   !endif
 
   ! debug: saves element flags
-  if (SAVE_MESH_FILES) then
+  if (do_output) then
     ! user output
     if (myrank == 0) then
       write(IMAIN,*) '  saving vtk mesh files for resolution res_minimum_period...'
@@ -348,10 +382,10 @@
                                   xstore_glob,ystore_glob,zstore_glob, &
                                   ibool,val_ispec_dt,filename)
     endif
-  endif
 
-  ! free memory
-  deallocate(val_ispec_pmax,val_ispec_dt)
+    ! free memory
+    deallocate(val_ispec_pmax,val_ispec_dt)
+  endif
 
   end subroutine check_mesh_resolution
 
@@ -365,15 +399,18 @@
 
   subroutine get_vpvs_minmax(vpmax,vsmin,ispec,nspec,iregion_code,kappavstore,kappahstore,muvstore,muhstore,rhostore)
 
-  use constants, only: CUSTOM_REAL,NGLLX,NGLLY,NGLLZ,IREGION_CRUST_MANTLE,IREGION_INNER_CORE, &
-    PI,GRAV,HUGEVAL,TINYVAL,FOUR_THIRDS
+  use constants, only: CUSTOM_REAL,NGLLX,NGLLY,NGLLZ, &
+                       PI,GRAV,HUGEVAL,TINYVAL,FOUR_THIRDS, &
+                       IREGION_TRINFINITE,IREGION_INFINITE
   use shared_parameters, only: RHOAV,R_PLANET
-  use meshfem3D_models_par, only: ANISOTROPIC_INNER_CORE,ANISOTROPIC_3D_MANTLE
 
-  use regions_mesh_par2, only: &
-    c11store,c12store,c13store,c14store,c15store,c16store,c22store, &
-    c23store,c24store,c25store,c26store,c33store,c34store,c35store, &
-    c36store,c44store,c45store,c46store,c55store,c56store,c66store
+  !for fully anisotropic models
+  !use constants, only: IREGION_CRUST_MANTLE,IREGION_INNER_CORE
+  !use meshfem_models_par, only: ANISOTROPIC_INNER_CORE,ANISOTROPIC_3D_MANTLE
+  !use regions_mesh_par2, only: &
+  !  c11store,c12store,c13store,c14store,c15store,c16store,c22store, &
+  !  c23store,c24store,c25store,c26store,c33store,c34store,c35store, &
+  !  c36store,c44store,c45store,c46store,c55store,c56store,c66store
 
   implicit none
 
@@ -388,23 +425,45 @@
   ! scaling factors to re-dimensionalize units
   real(kind=CUSTOM_REAL) :: scaleval
 
-  vpmax = - HUGEVAL
-  vsmin = HUGEVAL
+  ! to avoid conversion warnings
+  real(kind=CUSTOM_REAL), parameter :: HUGEVAL_REAL = real(HUGEVAL,kind=CUSTOM_REAL)
+
+  ! checks if anything to do for this region
+  if (iregion_code == IREGION_TRINFINITE .or. &
+      iregion_code == IREGION_INFINITE) then
+    ! no material parameters set, return artificial values
+    vpmax = 1.0_CUSTOM_REAL
+    vsmin = 1.0_CUSTOM_REAL
+    ! all done
+    return
+  endif
+
+  vpmax = - HUGEVAL_REAL
+  vsmin = HUGEVAL_REAL
 
   do k = 1, NGLLZ, NGLLZ-1
     do j = 1, NGLLY, NGLLY-1
       do i = 1, NGLLX, NGLLX-1
         ! vp squared
-        if (ANISOTROPIC_3D_MANTLE .and. iregion_code == IREGION_CRUST_MANTLE) then
+        ! special cases not required if the crust/mantle routines provide vpv,vph,vsv,vsh already...
+        !if (ANISOTROPIC_3D_MANTLE .and. iregion_code == IREGION_CRUST_MANTLE) then
           ! this likely needs to be improved, for now, it just takes the maximum entry of Cij
-          vpv = max(c11store(i,j,k,ispec),c12store(i,j,k,ispec),c13store(i,j,k,ispec),c14store(i,j,k,ispec), &
-                    c15store(i,j,k,ispec),c16store(i,j,k,ispec),c22store(i,j,k,ispec),c23store(i,j,k,ispec), &
-                    c24store(i,j,k,ispec),c25store(i,j,k,ispec),c26store(i,j,k,ispec),c33store(i,j,k,ispec), &
-                    c34store(i,j,k,ispec),c35store(i,j,k,ispec),c36store(i,j,k,ispec),c44store(i,j,k,ispec), &
-                    c45store(i,j,k,ispec),c46store(i,j,k,ispec),c55store(i,j,k,ispec),c56store(i,j,k,ispec), &
-                    c66store(i,j,k,ispec)) / rhostore(i,j,k,ispec)
-          vph = vpv
-        else if (ANISOTROPIC_INNER_CORE .and. iregion_code == IREGION_INNER_CORE) then
+          !vpv = max(c11store(i,j,k,ispec),c12store(i,j,k,ispec),c13store(i,j,k,ispec),c14store(i,j,k,ispec), &
+          !          c15store(i,j,k,ispec),c16store(i,j,k,ispec),c22store(i,j,k,ispec),c23store(i,j,k,ispec), &
+          !          c24store(i,j,k,ispec),c25store(i,j,k,ispec),c26store(i,j,k,ispec),c33store(i,j,k,ispec), &
+          !          c34store(i,j,k,ispec),c35store(i,j,k,ispec),c36store(i,j,k,ispec),c44store(i,j,k,ispec), &
+          !          c45store(i,j,k,ispec),c46store(i,j,k,ispec),c55store(i,j,k,ispec),c56store(i,j,k,ispec), &
+          !          c66store(i,j,k,ispec)) / rhostore(i,j,k,ispec)
+          ! vph = vpv
+          !
+          ! we would need to rotate the global cij to local dij by routine rotate_tensor_radial_to_global()
+          ! and then use the formula for TI velocities
+          ! vph = sqrt(d11/rho)
+          ! vpv = sqrt(d33/rho)
+          ! vsh = sqrt(d66/rho)
+          ! vsv = sqrt(d44/rho)
+          ! eta = d13/(d11 - 2.d0*d44)
+        !else if (ANISOTROPIC_INNER_CORE .and. iregion_code == IREGION_INNER_CORE) then
           ! this likely needs to be improved, for now, it just takes the maximum entry of Cij (for given symmetry)
           !vpv = max(c11store(i,j,k,ispec),c33store(i,j,k,ispec),c12store(i,j,k,ispec),c13store(i,j,k,ispec), &
           !          c44store(i,j,k,ispec)) / rhostore(i,j,k,ispec)
@@ -419,24 +478,38 @@
           ! C23 = C13 = F
           ! C55 = C44 = L
           ! C66 = N = rho * vsh**2 = (C11-C12)/2
-          vpv = c33store(i,j,k,ispec)/rhostore(i,j,k,ispec)  ! vpv squared
-          vph = c11store(i,j,k,ispec)/rhostore(i,j,k,ispec)
-        else
-          vpv = (kappavstore(i,j,k,ispec) + FOUR_THIRDS*muvstore(i,j,k,ispec)) / rhostore(i,j,k,ispec)
-          vph = (kappahstore(i,j,k,ispec) + FOUR_THIRDS*muhstore(i,j,k,ispec)) / rhostore(i,j,k,ispec)
-        endif
+          !vpv = c33store(i,j,k,ispec)/rhostore(i,j,k,ispec)  ! vpv squared
+          !vph = c11store(i,j,k,ispec)/rhostore(i,j,k,ispec)
+        !else
+          !vpv = (kappavstore(i,j,k,ispec) + FOUR_THIRDS*muvstore(i,j,k,ispec)) / rhostore(i,j,k,ispec)
+          !vph = (kappahstore(i,j,k,ispec) + FOUR_THIRDS*muhstore(i,j,k,ispec)) / rhostore(i,j,k,ispec)
+        !endif
+        ! here, we assume that the above will be provided by the anisotropic crust/mantle routines and that we have kappav,.. filled
+        vpv = (kappavstore(i,j,k,ispec) + FOUR_THIRDS*muvstore(i,j,k,ispec)) / rhostore(i,j,k,ispec)
+        vph = (kappahstore(i,j,k,ispec) + FOUR_THIRDS*muhstore(i,j,k,ispec)) / rhostore(i,j,k,ispec)
+
         ! max
         if (vpv < vph) then
           if (vpmax < vph) vpmax = vph
         else
           if (vpmax < vpv) vpmax = vpv
         endif
+
         ! vs squared
-        if (ANISOTROPIC_3D_MANTLE .and. iregion_code == IREGION_CRUST_MANTLE) then
+        ! special cases not required if the crust/mantle routines provide vpv,vph,vsv,vsh already...
+        !if (ANISOTROPIC_3D_MANTLE .and. iregion_code == IREGION_CRUST_MANTLE) then
           ! this likely needs to be improved: assumes that vs velocities are specified either by c44,c55 and c66
-          vsv = min(c44store(i,j,k,ispec),c55store(i,j,k,ispec),c66store(i,j,k,ispec)) / rhostore(i,j,k,ispec)
-          vsh = vsv
-        else if (ANISOTROPIC_INNER_CORE .and. iregion_code == IREGION_INNER_CORE) then
+          !vsv = min(c44store(i,j,k,ispec),c55store(i,j,k,ispec),c66store(i,j,k,ispec)) / rhostore(i,j,k,ispec)
+          !vsh = vsv
+          !
+          ! we would need to rotate the global cij to local dij by routine rotate_tensor_radial_to_global()
+          ! and then use the formula for TI velocities
+          ! vph = sqrt(d11/rho)
+          ! vpv = sqrt(d33/rho)
+          ! vsh = sqrt(d66/rho)
+          ! vsv = sqrt(d44/rho)
+          ! eta = d13/(d11 - 2.d0*d44)
+        !else if (ANISOTROPIC_INNER_CORE .and. iregion_code == IREGION_INNER_CORE) then
           ! this likely needs to be improved: assumes that vs velocities are specified by c44 and c66
           !vsv = min(c44store(i,j,k,ispec),c66store(i,j,k,ispec)) / rhostore(i,j,k,ispec)
           ! transversly isotropic
@@ -449,15 +522,20 @@
           ! C23 = C13 = F
           ! C55 = C44 = L
           ! C66 = N = rho * vsh**2 = (C11-C12)/2
-          vsv = c44store(i,j,k,ispec)/rhostore(i,j,k,ispec)  ! vsv squared
-          vsh = 0.5d0*(c11store(i,j,k,ispec)-c12store(i,j,k,ispec))/rhostore(i,j,k,ispec)
-        else
-          vsv = muvstore(i,j,k,ispec) / rhostore(i,j,k,ispec)
-          vsh = muhstore(i,j,k,ispec) / rhostore(i,j,k,ispec)
-        endif
+          !vsv = c44store(i,j,k,ispec)/rhostore(i,j,k,ispec)  ! vsv squared
+          !vsh = 0.5d0*(c11store(i,j,k,ispec)-c12store(i,j,k,ispec))/rhostore(i,j,k,ispec)
+        !else
+          !vsv = muvstore(i,j,k,ispec) / rhostore(i,j,k,ispec)
+          !vsh = muhstore(i,j,k,ispec) / rhostore(i,j,k,ispec)
+        !endif
+        ! here, we assume that the above will be provided by the anisotropic crust/mantle routines and that we have muv,.. filled
+        vsv = muvstore(i,j,k,ispec) / rhostore(i,j,k,ispec)
+        vsh = muhstore(i,j,k,ispec) / rhostore(i,j,k,ispec)
+
         ! ignore fluid regions with Vs = 0 (takes acoustic wave speeds vp)
         if (vsv < TINYVAL) vsv = vpv
         if (vsh < TINYVAL) vsh = vph
+
         ! min
         if (vsv < vsh) then
           if (vsmin > vsv) vsmin = vsv
@@ -467,6 +545,7 @@
       enddo
     enddo
   enddo
+
   ! maximum Vp (in km/s)
   scaleval = real(sqrt(PI*GRAV*RHOAV)*(R_PLANET/1000.0d0),kind=CUSTOM_REAL)
   vpmax = sqrt(vpmax) * scaleval
@@ -494,20 +573,23 @@
   integer :: i1,i2,j1,j2,k1,k2
   integer :: i,j,k
 
-  elemsize_min = HUGEVAL
-  elemsize_max = -HUGEVAL
+  ! to avoid conversion warnings
+  real(kind=CUSTOM_REAL), parameter :: HUGEVAL_REAL = real(HUGEVAL,kind=CUSTOM_REAL)
+
+  elemsize_min = HUGEVAL_REAL
+  elemsize_max = -HUGEVAL_REAL
   ! loops over the four edges that are along X
   i1 = 1
   i2 = NGLLX
   do k = 1, NGLLZ, NGLLZ-1
     do j = 1, NGLLY, NGLLY-1
-      x1 = xstore(i1,j,k,ispec)
-      y1 = ystore(i1,j,k,ispec)
-      z1 = zstore(i1,j,k,ispec)
+      x1 = real(xstore(i1,j,k,ispec),kind=CUSTOM_REAL)
+      y1 = real(ystore(i1,j,k,ispec),kind=CUSTOM_REAL)
+      z1 = real(zstore(i1,j,k,ispec),kind=CUSTOM_REAL)
 
-      x2 = xstore(i2,j,k,ispec)
-      y2 = ystore(i2,j,k,ispec)
-      z2 = zstore(i2,j,k,ispec)
+      x2 = real(xstore(i2,j,k,ispec),kind=CUSTOM_REAL)
+      y2 = real(ystore(i2,j,k,ispec),kind=CUSTOM_REAL)
+      z2 = real(zstore(i2,j,k,ispec),kind=CUSTOM_REAL)
 
       dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
       if (elemsize_min > dist) elemsize_min = dist
@@ -520,13 +602,13 @@
   j2 = NGLLY
   do k = 1, NGLLZ, NGLLZ-1
     do i = 1, NGLLX, NGLLX-1
-      x1 = xstore(i,j1,k,ispec)
-      y1 = ystore(i,j1,k,ispec)
-      z1 = zstore(i,j1,k,ispec)
+      x1 = real(xstore(i,j1,k,ispec),kind=CUSTOM_REAL)
+      y1 = real(ystore(i,j1,k,ispec),kind=CUSTOM_REAL)
+      z1 = real(zstore(i,j1,k,ispec),kind=CUSTOM_REAL)
 
-      x2 = xstore(i,j2,k,ispec)
-      y2 = ystore(i,j2,k,ispec)
-      z2 = zstore(i,j2,k,ispec)
+      x2 = real(xstore(i,j2,k,ispec),kind=CUSTOM_REAL)
+      y2 = real(ystore(i,j2,k,ispec),kind=CUSTOM_REAL)
+      z2 = real(zstore(i,j2,k,ispec),kind=CUSTOM_REAL)
 
       dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
       if (elemsize_min > dist) elemsize_min = dist
@@ -539,13 +621,13 @@
   k2 = NGLLZ
   do j = 1, NGLLY, NGLLY-1
     do i = 1, NGLLX, NGLLX-1
-      x1 = xstore(i,j,k1,ispec)
-      y1 = ystore(i,j,k1,ispec)
-      z1 = zstore(i,j,k1,ispec)
+      x1 = real(xstore(i,j,k1,ispec),kind=CUSTOM_REAL)
+      y1 = real(ystore(i,j,k1,ispec),kind=CUSTOM_REAL)
+      z1 = real(zstore(i,j,k1,ispec),kind=CUSTOM_REAL)
 
-      x2 = xstore(i,j,k2,ispec)
-      y2 = ystore(i,j,k2,ispec)
-      z2 = zstore(i,j,k2,ispec)
+      x2 = real(xstore(i,j,k2,ispec),kind=CUSTOM_REAL)
+      y2 = real(ystore(i,j,k2,ispec),kind=CUSTOM_REAL)
+      z2 = real(zstore(i,j,k2,ispec),kind=CUSTOM_REAL)
 
       dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
       if (elemsize_min > dist ) elemsize_min = dist
@@ -553,8 +635,8 @@
     enddo
   enddo
   ! size (in km)
-  elemsize_min = sqrt(elemsize_min) * R_PLANET_KM
-  elemsize_max = sqrt(elemsize_max) * R_PLANET_KM
+  elemsize_min = sqrt(elemsize_min) * real(R_PLANET_KM,kind=CUSTOM_REAL)
+  elemsize_max = sqrt(elemsize_max) * real(R_PLANET_KM,kind=CUSTOM_REAL)
 
   end subroutine get_elem_minmaxsize
 
@@ -578,53 +660,56 @@
   real(kind=CUSTOM_REAL) :: x1,y1,z1,x2,y2,z2,dist
   integer :: i,j,k
 
-  dx = HUGEVAL
+  ! to avoid conversion warnings
+  real(kind=CUSTOM_REAL), parameter :: HUGEVAL_REAL = real(HUGEVAL,kind=CUSTOM_REAL)
+
+  dx = HUGEVAL_REAL
   ! loops over the four edges that are along Z
   do k = 1, NGLLZ, NGLLZ-1
     ! front-left
-    x1 = xstore(1,2,k,ispec)
-    y1 = ystore(1,2,k,ispec)
-    z1 = zstore(1,2,k,ispec)
+    x1 = real(xstore(1,2,k,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(1,2,k,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(1,2,k,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(2,1,k,ispec)
-    y2 = ystore(2,1,k,ispec)
-    z2 = zstore(2,1,k,ispec)
+    x2 = real(xstore(2,1,k,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(2,1,k,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(2,1,k,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! rear-left
-    x1 = xstore(1,NGLLY-1,k,ispec)
-    y1 = ystore(1,NGLLY-1,k,ispec)
-    z1 = zstore(1,NGLLY-1,k,ispec)
+    x1 = real(xstore(1,NGLLY-1,k,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(1,NGLLY-1,k,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(1,NGLLY-1,k,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(2,NGLLY,k,ispec)
-    y2 = ystore(2,NGLLY,k,ispec)
-    z2 = zstore(2,NGLLY,k,ispec)
+    x2 = real(xstore(2,NGLLY,k,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(2,NGLLY,k,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(2,NGLLY,k,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! front-right
-    x1 = xstore(NGLLX,2,k,ispec)
-    y1 = ystore(NGLLX,2,k,ispec)
-    z1 = zstore(NGLLX,2,k,ispec)
+    x1 = real(xstore(NGLLX,2,k,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(NGLLX,2,k,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(NGLLX,2,k,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(NGLLX-1,1,k,ispec)
-    y2 = ystore(NGLLX-1,1,k,ispec)
-    z2 = zstore(NGLLX-1,1,k,ispec)
+    x2 = real(xstore(NGLLX-1,1,k,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(NGLLX-1,1,k,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(NGLLX-1,1,k,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! rear-right
-    x1 = xstore(NGLLX,NGLLY-1,k,ispec)
-    y1 = ystore(NGLLX,NGLLY-1,k,ispec)
-    z1 = zstore(NGLLX,NGLLY-1,k,ispec)
+    x1 = real(xstore(NGLLX,NGLLY-1,k,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(NGLLX,NGLLY-1,k,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(NGLLX,NGLLY-1,k,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(NGLLX-1,NGLLY,k,ispec)
-    y2 = ystore(NGLLX-1,NGLLY,k,ispec)
-    z2 = zstore(NGLLX-1,NGLLY,k,ispec)
+    x2 = real(xstore(NGLLX-1,NGLLY,k,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(NGLLX-1,NGLLY,k,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(NGLLX-1,NGLLY,k,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
@@ -633,49 +718,49 @@
   ! loops over the four edges that are along Y
   do j = 1, NGLLY, NGLLY-1
     ! front-left
-    x1 = xstore(1,j,2,ispec)
-    y1 = ystore(1,j,2,ispec)
-    z1 = zstore(1,j,2,ispec)
+    x1 = real(xstore(1,j,2,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(1,j,2,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(1,j,2,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(2,j,1,ispec)
-    y2 = ystore(2,j,1,ispec)
-    z2 = zstore(2,j,1,ispec)
+    x2 = real(xstore(2,j,1,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(2,j,1,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(2,j,1,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! rear-left
-    x1 = xstore(1,j,NGLLZ-1,ispec)
-    y1 = ystore(1,j,NGLLZ-1,ispec)
-    z1 = zstore(1,j,NGLLZ-1,ispec)
+    x1 = real(xstore(1,j,NGLLZ-1,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(1,j,NGLLZ-1,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(1,j,NGLLZ-1,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(2,j,NGLLZ,ispec)
-    y2 = ystore(2,j,NGLLZ,ispec)
-    z2 = zstore(2,j,NGLLZ,ispec)
+    x2 = real(xstore(2,j,NGLLZ,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(2,j,NGLLZ,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(2,j,NGLLZ,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! front-right
-    x1 = xstore(NGLLX,j,2,ispec)
-    y1 = ystore(NGLLX,j,2,ispec)
-    z1 = zstore(NGLLX,j,2,ispec)
+    x1 = real(xstore(NGLLX,j,2,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(NGLLX,j,2,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(NGLLX,j,2,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(NGLLX-1,j,1,ispec)
-    y2 = ystore(NGLLX-1,j,1,ispec)
-    z2 = zstore(NGLLX-1,j,1,ispec)
+    x2 = real(xstore(NGLLX-1,j,1,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(NGLLX-1,j,1,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(NGLLX-1,j,1,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! rear-right
-    x1 = xstore(NGLLX,j,NGLLZ-1,ispec)
-    y1 = ystore(NGLLX,j,NGLLZ-1,ispec)
-    z1 = zstore(NGLLX,j,NGLLZ-1,ispec)
+    x1 = real(xstore(NGLLX,j,NGLLZ-1,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(NGLLX,j,NGLLZ-1,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(NGLLX,j,NGLLZ-1,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(NGLLX-1,j,NGLLZ,ispec)
-    y2 = ystore(NGLLX-1,j,NGLLZ,ispec)
-    z2 = zstore(NGLLX-1,j,NGLLZ,ispec)
+    x2 = real(xstore(NGLLX-1,j,NGLLZ,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(NGLLX-1,j,NGLLZ,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(NGLLX-1,j,NGLLZ,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
@@ -684,55 +769,55 @@
   ! loops over the four edges that are along X
   do i = 1, NGLLX, NGLLX-1
     ! front-left
-    x1 = xstore(i,1,2,ispec)
-    y1 = ystore(i,1,2,ispec)
-    z1 = zstore(i,1,2,ispec)
+    x1 = real(xstore(i,1,2,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(i,1,2,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(i,1,2,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(i,2,1,ispec)
-    y2 = ystore(i,2,1,ispec)
-    z2 = zstore(i,2,1,ispec)
+    x2 = real(xstore(i,2,1,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(i,2,1,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(i,2,1,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! rear-left
-    x1 = xstore(i,1,NGLLZ-1,ispec)
-    y1 = ystore(i,1,NGLLZ-1,ispec)
-    z1 = zstore(i,1,NGLLZ-1,ispec)
+    x1 = real(xstore(i,1,NGLLZ-1,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(i,1,NGLLZ-1,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(i,1,NGLLZ-1,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(i,2,NGLLZ,ispec)
-    y2 = ystore(i,2,NGLLZ,ispec)
-    z2 = zstore(i,2,NGLLZ,ispec)
+    x2 = real(xstore(i,2,NGLLZ,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(i,2,NGLLZ,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(i,2,NGLLZ,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! front-right
-    x1 = xstore(i,NGLLY,2,ispec)
-    y1 = ystore(i,NGLLY,2,ispec)
-    z1 = zstore(i,NGLLY,2,ispec)
+    x1 = real(xstore(i,NGLLY,2,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(i,NGLLY,2,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(i,NGLLY,2,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(i,NGLLY-1,1,ispec)
-    y2 = ystore(i,NGLLY-1,1,ispec)
-    z2 = zstore(i,NGLLY-1,1,ispec)
+    x2 = real(xstore(i,NGLLY-1,1,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(i,NGLLY-1,1,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(i,NGLLY-1,1,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
 
     ! rear-right
-    x1 = xstore(i,NGLLY,NGLLZ-1,ispec)
-    y1 = ystore(i,NGLLY,NGLLZ-1,ispec)
-    z1 = zstore(i,NGLLY,NGLLZ-1,ispec)
+    x1 = real(xstore(i,NGLLY,NGLLZ-1,ispec),kind=CUSTOM_REAL)
+    y1 = real(ystore(i,NGLLY,NGLLZ-1,ispec),kind=CUSTOM_REAL)
+    z1 = real(zstore(i,NGLLY,NGLLZ-1,ispec),kind=CUSTOM_REAL)
 
-    x2 = xstore(i,NGLLY-1,NGLLZ,ispec)
-    y2 = ystore(i,NGLLY-1,NGLLZ,ispec)
-    z2 = zstore(i,NGLLY-1,NGLLZ,ispec)
+    x2 = real(xstore(i,NGLLY-1,NGLLZ,ispec),kind=CUSTOM_REAL)
+    y2 = real(ystore(i,NGLLY-1,NGLLZ,ispec),kind=CUSTOM_REAL)
+    z2 = real(zstore(i,NGLLY-1,NGLLZ,ispec),kind=CUSTOM_REAL)
 
     dist = (x1 - x2)*(x1 - x2) + (y1 - y2)*(y1 - y2) + (z1 - z2)*(z1 - z2)
     if (dx > dist ) dx = dist
   enddo
   ! size (in km)
-  dx = sqrt(dx) * R_PLANET_KM
+  dx = sqrt(dx) * real(R_PLANET_KM,kind=CUSTOM_REAL)
 
   end subroutine get_min_distance_from_second_GLL_points
 
@@ -761,8 +846,11 @@
   double precision :: e1,e2,e3
   double precision :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl,jacobianl
 
-  eig_ratio_min = HUGEVAL
-  eig_ratio_max = - HUGEVAL
+  ! to avoid conversion warnings
+  real(kind=CUSTOM_REAL), parameter :: HUGEVAL_REAL = real(HUGEVAL,kind=CUSTOM_REAL)
+
+  eig_ratio_min = HUGEVAL_REAL
+  eig_ratio_max = - HUGEVAL_REAL
 
   do k = 1,NGLLZ
     do j = 1,NGLLY
@@ -820,13 +908,13 @@
         call get_eigenvalues_sym(A,e1,e2,e3)
 
         ! smallest/largest eigenvalue of J ( eig(A) = eig(J) * eig(J^t) = eig(J)**2 )
-        if (e3 <= 0.d0) stop "Invalid negative smallest eigenvalue"
+        if (e3 <= 0.d0) stop "Invalid negative smallest eigenvalue in check_mesh_resolution"
         e1 = sqrt(e1)
         e3 = sqrt(e3)
 
         ! ratio of smallest vs. largest eigenvalue ( == 1 for no distortion)
-        if (eig_ratio_min > e3/e1) eig_ratio_min = e3/e1
-        if (eig_ratio_max < e3/e1) eig_ratio_max = e3/e1
+        if (eig_ratio_min > e3/e1) eig_ratio_min = real(e3/e1,kind=CUSTOM_REAL)
+        if (eig_ratio_max < e3/e1) eig_ratio_max = real(e3/e1,kind=CUSTOM_REAL)
 
       enddo
     enddo
@@ -869,12 +957,14 @@
   double precision,dimension(3,3), parameter :: Id = reshape((/1,0,0, 0,1,0, 0,0,1/),(/3,3/))
   double precision,parameter :: ONE_THIRD = 1.d0 / 3.d0
   double precision,parameter :: PI = 3.141592653589793d0
-  double precision,parameter :: TOL_ZERO = 1.d-30, TOL_EIG = 1.d-5
+  double precision,parameter :: TOL_ZERO = 1.d-30
+  ! eigenvalue tolerance (for ocean prem with R_PLANET_KM = 6368, tolerance is ~ 5.3e-5)
+  double precision,parameter :: TOL_EIG = 6.d-5
 
   ! check symmetry
   if (abs(A(1,2) - A(2,1)) > TOL_ZERO .or. abs(A(1,3) - A(3,1)) > TOL_ZERO .or. abs(A(2,3) - A(3,2)) > TOL_ZERO) then
     print *,"Error non-symmetric input matrix A: ",A(:,:)
-    stop 'invalid non-symmetric matrix A'
+    stop 'invalid non-symmetric matrix A in check_mesh_resolution'
   endif
 
   ! det(A)
@@ -885,7 +975,7 @@
   ! checks
   if (detA <= 0.d0) then
     print *,"Error negative determinant matrix A: ",detA,'matrix',A(:,:)
-    stop "invalid input matrix A has negative determinant"
+    stop "invalid input matrix A has negative determinant in check_mesh_resolution"
   endif
 
   ! power in off-diagonal entries
@@ -950,7 +1040,7 @@
   if (eig3 == 0.d0) stop 'Invalid zero eigenvalue'
   if (abs(detA - eig1 * eig2 * eig3)/detA > TOL_EIG) then
     print *,'invalid inaccurate eigenvalues:',eig1*eig2*eig3,'instead of ',detA
-    stop 'Invalid inaccurate eigenvalues'
+    stop 'Invalid inaccurate eigenvalues in check_mesh_resolution'
   endif
 
   end subroutine get_eigenvalues_sym

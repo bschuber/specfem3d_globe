@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -28,6 +28,9 @@
 
 ! note: only called for Comprehensive Earth Model (CEM) routines
 !       check with: #ifdef USE_CEM
+!       or
+!       IRIS EMC model routines
+!       check with: #ifdef USE_EMC
 
 
   subroutine write_coordinates_netcdf(fName)

@@ -1,8 +1,8 @@
 /*
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -72,7 +72,7 @@ void
 FC_FUNC_(force_ftz,FORCE_FTZ)()
 {
 
-// DK DK Nov 2018: uncomment this if you have any problem compiling this file
+// Nov 2018: uncomment this if you have any problem compiling this file
 //#undef FORCE_FTZ
 
 #ifdef __GNUC__

@@ -31,18 +31,10 @@ SEM3D_TARGETS = \
 	$E/xcheck_input \
 	$(EMPTY_MACRO)
 
-ifeq ($(MCM),yes)
 SEM3D_OBJECTS = \
   $O/model_MCM_SEM3D.SEM3D.o \
-  $O/assemble_MPI_SEM3D_1D3D.SEM3D.o \
   $O/check_input.SEM3D.o \
   $(EMPTY_MACRO)
-
-else 
-SEM3D_OBJECTS = \
-  $O/check_input.SEM3D.o \
-  $(EMPTY_MACRO)
-endif
 
 # These files come from the shared directory
 SEM3D_MESHFEM3D_OBJECTS = \
@@ -77,9 +69,7 @@ SEM3D_SHARED_OBJECTS = \
 	$O/make_ellipticity.shared.o \
 	$O/memory_eval.shared.o \
 	$O/model_prem.shared.o \
-	$O/model_Sohl.shared.o \
 	$O/model_topo_bathy.shared.o \
-	$O/model_vpremoon.shared.o \
 	$O/parallel.sharedmpi.o \
 	$O/param_reader.cc.o \
 	$O/read_compute_parameters.shared.o \
@@ -98,14 +88,14 @@ SEM3D_SHARED_OBJECTS = \
 SEM3D_MODULES = \
 	$(EMPTY_MACRO)
 
-#ifeq ($(MCM),yes)
+ifeq ($(MCM),yes)
 # For xcheck_input
 meshfem3D_SEM3D_CI_OBJECTS += \
 	$(SEM3D_SHARED_OBJECTS) \
 	$(SEM3D_MESHFEM3D_OBJECTS) \
 	$(SEM3D_OBJECTS) \
 	$(EMPTY_MACRO)
-#endif # BS BS MCM
+endif # BS BS MCM
 
 #######################################
 
@@ -113,12 +103,12 @@ meshfem3D_SEM3D_CI_OBJECTS += \
 #### rules for executables
 ####
 
-#ifeq ($(MCM),yes)
+ifeq ($(MCM),yes)
 # BS BS MCM
 ${E}/xcheck_input: $(meshfem3D_SEM3D_CI_OBJECTS)
 ## use MPI here
 	${MPIFCCOMPILE_CHECK} -o $@ $+ $(LDFLAGS) $(MPILIBS) $(LIBS)
-#endif # BS BS MCM
+endif # BS BS MCM
 
 #######################################
 

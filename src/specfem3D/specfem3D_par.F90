@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -33,9 +33,19 @@ module constants_solver
 
   implicit none
 
-! daniel debug: todo
-#ifdef DANIEL_DEBUG_FUTURE_VERSION
-  ! for future compilation
+
+#ifdef USE_STATIC_COMPILATION
+  ! static compilation
+
+  ! include values created by the mesher
+  ! done for performance only using static allocation to allow for loop unrolling
+  include "OUTPUT_FILES/values_from_mesher.h"
+
+#else
+  ! "dynamic" compilation
+  !
+  ! we will read in mesh parameters stored in file DATABASES_MPI/mesh_parameters.bin at runtime
+  !
   ! no static compilation, will use dynamic arrays:
   ! all these parameters must be stored in mesh files and read in by solver before allocating arrays...
 
@@ -46,10 +56,14 @@ module constants_solver
   integer :: NSPEC_CRUST_MANTLE
   integer :: NSPEC_OUTER_CORE
   integer :: NSPEC_INNER_CORE
+  integer :: NSPEC_TRINFINITE
+  integer :: NSPEC_INFINITE
 
   integer :: NGLOB_CRUST_MANTLE
   integer :: NGLOB_OUTER_CORE
   integer :: NGLOB_INNER_CORE
+  integer :: NGLOB_TRINFINITE
+  integer :: NGLOB_INFINITE
 
   ! element types
   integer :: NSPECMAX_ANISO_IC
@@ -74,9 +88,15 @@ module constants_solver
   integer :: NSPEC_CRUST_MANTLE_ADJOINT
   integer :: NSPEC_OUTER_CORE_ADJOINT
   integer :: NSPEC_INNER_CORE_ADJOINT
+  integer :: NSPEC_TRINFINITE_ADJOINT
+  integer :: NSPEC_INFINITE_ADJOINT
+
   integer :: NGLOB_CRUST_MANTLE_ADJOINT
   integer :: NGLOB_OUTER_CORE_ADJOINT
   integer :: NGLOB_INNER_CORE_ADJOINT
+  integer :: NGLOB_TRINFINITE_ADJOINT
+  integer :: NGLOB_INFINITE_ADJOINT
+
   integer :: NSPEC_OUTER_CORE_ROT_ADJOINT
 
   ! absorbing boundary
@@ -110,14 +130,27 @@ module constants_solver
   integer :: NSPEC2DMAX_YMIN_YMAX_CM
   integer :: NSPEC2D_BOTTOM_CM
   integer :: NSPEC2D_TOP_CM
+
   integer :: NSPEC2DMAX_XMIN_XMAX_IC
   integer :: NSPEC2DMAX_YMIN_YMAX_IC
   integer :: NSPEC2D_BOTTOM_IC
   integer :: NSPEC2D_TOP_IC
+
   integer :: NSPEC2DMAX_XMIN_XMAX_OC
   integer :: NSPEC2DMAX_YMIN_YMAX_OC
   integer :: NSPEC2D_BOTTOM_OC
   integer :: NSPEC2D_TOP_OC
+
+  integer :: NSPEC2DMAX_XMIN_XMAX_TRINF
+  integer :: NSPEC2DMAX_YMIN_YMAX_TRINF
+  integer :: NSPEC2D_BOTTOM_TRINF
+  integer :: NSPEC2D_TOP_TRINF
+
+  integer :: NSPEC2DMAX_XMIN_XMAX_INF
+  integer :: NSPEC2DMAX_YMIN_YMAX_INF
+  integer :: NSPEC2D_BOTTOM_INF
+  integer :: NSPEC2D_TOP_INF
+
   integer :: NSPEC2D_MOHO
   integer :: NSPEC2D_400
   integer :: NSPEC2D_670
@@ -143,13 +176,15 @@ module constants_solver
   logical :: GRAVITY_VAL
   logical :: OCEANS_VAL
 
+  ! full gravity support
+  logical :: FULL_GRAVITY_VAL
+
   logical :: ROTATION_VAL
   logical :: EXACT_MASS_MATRIX_FOR_ROTATION_VAL
   logical :: PARTIAL_PHYS_DISPERSION_ONLY_VAL
 
   logical :: USE_DEVILLE_PRODUCTS_VAL
   logical :: ATTENUATION_1D_WITH_3D_STORAGE_VAL
-  logical :: FORCE_VECTORIZATION_VAL
   logical :: UNDO_ATTENUATION_VAL
 
   ! 1-chunk
@@ -159,12 +194,12 @@ module constants_solver
   double precision :: CENTER_LONGITUDE_IN_DEGREES_VAL
   double precision :: GAMMA_ROTATION_AZIMUTH_VAL
 
+  ! we use this vectorization flag for solver routines in files **.f90
+#ifdef FORCE_VECTORIZATION
+  logical, parameter :: FORCE_VECTORIZATION_VAL = .true.
 #else
-  ! static compilation
-
-  ! include values created by the mesher
-  ! done for performance only using static allocation to allow for loop unrolling
-  include "OUTPUT_FILES/values_from_mesher.h"
+  logical, parameter :: FORCE_VECTORIZATION_VAL = .false.
+#endif
 
 #endif
 
@@ -239,8 +274,8 @@ module specfem_par
   !-----------------------------------------------------------------
 
   ! for ellipticity
-  integer :: nspl
-  double precision,dimension(NR_DENSITY) :: rspl,ellipicity_spline,ellipicity_spline2
+  integer :: nspl_ellip
+  double precision,dimension(NR_DENSITY) :: rspl_ellip,ellipicity_spline,ellipicity_spline2
 
   !-----------------------------------------------------------------
   ! rotation
@@ -278,15 +313,22 @@ module specfem_par
   double precision, dimension(:), allocatable :: Mxx,Myy,Mzz,Mxy,Mxz,Myz
   double precision, dimension(:), allocatable :: xi_source,eta_source,gamma_source
   double precision, dimension(:), allocatable :: tshift_src,hdur,hdur_Gaussian
-  double precision, dimension(:), allocatable :: theta_source,phi_source
 
   double precision :: Mrr,Mtt,Mpp,Mrt,Mrp,Mtp,Mw,M0
   double precision :: t0
   double precision :: min_tshift_src_original
   double precision :: source_final_distance_max
+  double precision :: source_theta_ref,source_phi_ref   ! reference (geocentric) theta/phi position for source
 
   ! External source time function.
-  double precision, dimension(:), allocatable :: stfArray_external
+  double precision, dimension(:), allocatable :: user_source_time_function
+
+  ! parameters for a force source located exactly at a grid point
+  integer, dimension(:), allocatable :: force_stf
+  double precision, dimension(:), allocatable :: factor_force_source
+  double precision, dimension(:), allocatable :: comp_dir_vect_source_E
+  double precision, dimension(:), allocatable :: comp_dir_vect_source_N
+  double precision, dimension(:), allocatable :: comp_dir_vect_source_Z_UP
 
   !-----------------------------------------------------------------
   ! receivers
@@ -302,7 +344,7 @@ module specfem_par
   double precision, allocatable, dimension(:) :: stlat,stlon,stele,stbur
   double precision :: receiver_final_distance_max
 
-  character(len=MAX_LENGTH_STATION_NAME), dimension(:), allocatable  :: station_name
+  character(len=MAX_LENGTH_STATION_NAME), dimension(:), allocatable :: station_name
   character(len=MAX_LENGTH_NETWORK_NAME), dimension(:), allocatable :: network_name
   character(len=MAX_STRING_LEN) :: STATIONS_FILE
 
@@ -335,19 +377,16 @@ module specfem_par
   !-----------------------------------------------------------------
 
   ! seismograms
-  integer :: it_begin,it_end
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: seismograms
-#else
   real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: seismograms
-#endif
+  ! acceleration seismograms
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: seismograms_a
+
+  integer :: nlength_seismogram
   integer :: seismo_offset, seismo_current
+  logical :: do_save_seismograms
 
   ! strain seismograms
   real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: seismograms_eps
-
-  ! adjoint seismograms
-  integer :: it_adj_written
 
   ! for SAC headers for seismograms
   integer :: yr_SAC,jda_SAC,mo_SAC,da_SAC,ho_SAC,mi_SAC
@@ -366,6 +405,9 @@ module specfem_par
   ! process/partition name
   character(len=MAX_STRING_LEN) :: prname
 
+  ! hdf5 file name
+  character(len=MAX_STRING_LEN) :: hdf5_seismo_fname
+
   !-----------------------------------------------------------------
   ! MPI partitions
   !-----------------------------------------------------------------
@@ -375,13 +417,6 @@ module specfem_par
 
   ! time loop timing
   double precision :: time_start
-
-  ! parameters for a force source located exactly at a grid point
-  integer, dimension(:), allocatable :: force_stf
-  double precision, dimension(:), allocatable :: factor_force_source
-  double precision, dimension(:), allocatable :: comp_dir_vect_source_E
-  double precision, dimension(:), allocatable :: comp_dir_vect_source_N
-  double precision, dimension(:), allocatable :: comp_dir_vect_source_Z_UP
 
   !-----------------------------------------------------------------
   ! assembly
@@ -394,13 +429,10 @@ module specfem_par
   integer, dimension(:), allocatable :: my_neighbors_crust_mantle,nibool_interfaces_crust_mantle
   integer, dimension(:,:), allocatable :: ibool_interfaces_crust_mantle
 
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_cm,b_buffer_recv_vector_cm
-#else
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_cm,b_buffer_recv_vector_cm
-#endif
+  ! note: MPI buffers are declared as pointers instead of allocatable arrays.
+  !       this will allow for CUDA-aware MPI handling, where buffers have to be allocated on the GPU device.
+  real(kind=CUSTOM_REAL), dimension(:,:,:), pointer :: buffer_send_vector_crust_mantle,buffer_recv_vector_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(:,:,:), pointer :: b_buffer_send_vector_cm,b_buffer_recv_vector_cm
 
   integer, dimension(:), allocatable :: request_send_vector_cm,request_recv_vector_cm
   integer, dimension(:), allocatable :: b_request_send_vector_cm,b_request_recv_vector_cm
@@ -411,13 +443,8 @@ module specfem_par
   integer, dimension(:), allocatable :: my_neighbors_inner_core,nibool_interfaces_inner_core
   integer, dimension(:,:), allocatable :: ibool_interfaces_inner_core
 
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: buffer_send_vector_inner_core,buffer_recv_vector_inner_core
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core
-#else
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: buffer_send_vector_inner_core,buffer_recv_vector_inner_core
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core
-#endif
+  real(kind=CUSTOM_REAL), dimension(:,:,:), pointer :: buffer_send_vector_inner_core,buffer_recv_vector_inner_core
+  real(kind=CUSTOM_REAL), dimension(:,:,:), pointer :: b_buffer_send_vector_inner_core,b_buffer_recv_vector_inner_core
 
   integer, dimension(:), allocatable :: request_send_vector_ic,request_recv_vector_ic
   integer, dimension(:), allocatable :: b_request_send_vector_ic,b_request_recv_vector_ic
@@ -428,13 +455,8 @@ module specfem_par
   integer, dimension(:), allocatable :: my_neighbors_outer_core,nibool_interfaces_outer_core
   integer, dimension(:,:), allocatable :: ibool_interfaces_outer_core
 
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: buffer_send_scalar_outer_core,buffer_recv_scalar_outer_core
-  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: b_buffer_send_scalar_outer_core,b_buffer_recv_scalar_outer_core
-#else
-  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: buffer_send_scalar_outer_core,buffer_recv_scalar_outer_core
-  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: b_buffer_send_scalar_outer_core,b_buffer_recv_scalar_outer_core
-#endif
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: buffer_send_scalar_outer_core,buffer_recv_scalar_outer_core
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: b_buffer_send_scalar_outer_core,b_buffer_recv_scalar_outer_core
 
   integer, dimension(:), allocatable :: request_send_scalar_oc,request_recv_scalar_oc
   integer, dimension(:), allocatable :: b_request_send_scalar_oc,b_request_recv_scalar_oc
@@ -445,6 +467,9 @@ module specfem_par
 
   ! CUDA mesh pointer to integer wrapper
   integer(kind=8) :: Mesh_pointer
+
+  ! flags for CUDA-aware MPI handling
+  logical :: USE_CUDA_AWARE_MPI = .false.
 
   !-----------------------------------------------------------------
   ! ADIOS
@@ -473,6 +498,7 @@ module specfem_par
   !-----------------------------------------------------------------
 
   integer :: it
+  integer :: it_begin,it_end
 
   ! non-dimensionalization
   double precision :: scale_t,scale_t_inv,scale_displ,scale_displ_inv,scale_veloc
@@ -568,11 +594,7 @@ module specfem_par_crustmantle
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
     deriv_mapping_crust_mantle
 
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:,:), allocatable :: sum_terms_crust_mantle
-#else
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: sum_terms_crust_mantle
-#endif
 
   real(kind=CUSTOM_REAL), dimension(:), allocatable :: &
     xstore_crust_mantle,ystore_crust_mantle,zstore_crust_mantle
@@ -580,13 +602,8 @@ module specfem_par_crustmantle
   real(kind=CUSTOM_REAL), dimension(:,:),allocatable :: rstore_crust_mantle
 
   ! arrays for isotropic elements stored only where needed to save space
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
-    rhostore_crust_mantle,kappavstore_crust_mantle,muvstore_crust_mantle
-#else
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
     rhostore_crust_mantle,kappavstore_crust_mantle,muvstore_crust_mantle
-#endif
 
   ! arrays for anisotropic elements stored only where needed to save space
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
@@ -613,18 +630,6 @@ module specfem_par_crustmantle
   ! on Stacey edges for the crust_mantle and outer_core regions but not for the inner_core region
   ! thus the mass matrix must be replaced by three mass matrices including the "C" damping matrix
   !
-#ifdef USE_MCM
-  ! if absorbing_conditions are not set or if NCHUNKS=6, only one mass matrix is needed
-  ! for the sake of performance, only "rmassz" array will be filled and "rmassx" & "rmassy" will be obsolete
-  real(kind=CUSTOM_REAL), dimension(:,:), allocatable, target :: rmassz_crust_mantle
-  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: b_rmassz_crust_mantle
-  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: rmassx_crust_mantle,rmassy_crust_mantle
-  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: b_rmassx_crust_mantle,b_rmassy_crust_mantle
-
-  ! displacement, velocity, acceleration
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: &
-     displ_crust_mantle,veloc_crust_mantle,accel_crust_mantle
-#else
   ! if absorbing_conditions are not set or if NCHUNKS=6, only one mass matrix is needed
   ! for the sake of performance, only "rmassz" array will be filled and "rmassx" & "rmassy" will be obsolete
   real(kind=CUSTOM_REAL), dimension(:), allocatable, target :: rmassz_crust_mantle
@@ -635,8 +640,6 @@ module specfem_par_crustmantle
   ! displacement, velocity, acceleration
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
      displ_crust_mantle,veloc_crust_mantle,accel_crust_mantle
-#endif
-
   ! ADJOINT
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
     b_displ_crust_mantle,b_veloc_crust_mantle,b_accel_crust_mantle
@@ -649,6 +652,9 @@ module specfem_par_crustmantle
 
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
     R_xx_crust_mantle,R_yy_crust_mantle,R_xy_crust_mantle,R_xz_crust_mantle,R_yz_crust_mantle
+  ! ADJOINT
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
+    b_R_xx_crust_mantle,b_R_yy_crust_mantle,b_R_xy_crust_mantle,b_R_xz_crust_mantle,b_R_yz_crust_mantle
 
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable, target :: &
     epsilondev_xx_crust_mantle,epsilondev_yy_crust_mantle,epsilondev_xy_crust_mantle, &
@@ -657,10 +663,6 @@ module specfem_par_crustmantle
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable, target :: &
     eps_trace_over_3_crust_mantle
 
-  ! ADJOINT
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
-    b_R_xx_crust_mantle,b_R_yy_crust_mantle,b_R_xy_crust_mantle,b_R_xz_crust_mantle,b_R_yz_crust_mantle
-
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), pointer :: &
     b_epsilondev_xx_crust_mantle,b_epsilondev_yy_crust_mantle,b_epsilondev_xy_crust_mantle, &
     b_epsilondev_xz_crust_mantle,b_epsilondev_yz_crust_mantle
@@ -668,7 +670,11 @@ module specfem_par_crustmantle
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), pointer :: &
     b_eps_trace_over_3_crust_mantle
 
-  ! for crust/oceans coupling
+  ! coupling/boundary surfaces
+  ! for coupling fluid-solid interfaces (at CMB and ICB)
+  integer :: nspec2D_xmin_crust_mantle,nspec2D_xmax_crust_mantle, &
+             nspec2D_ymin_crust_mantle,nspec2D_ymax_crust_mantle
+  ! for crust/oceans and CMB coupling
   integer, dimension(:), allocatable :: ibelm_xmin_crust_mantle,ibelm_xmax_crust_mantle
   integer, dimension(:), allocatable :: ibelm_ymin_crust_mantle,ibelm_ymax_crust_mantle
   integer, dimension(:), allocatable :: ibelm_bottom_crust_mantle
@@ -693,18 +699,28 @@ module specfem_par_crustmantle
     normal_top_crust_mantle
 
   ! Stacey
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
-    rho_vp_crust_mantle,rho_vs_crust_mantle
-  integer :: nspec2D_xmin_crust_mantle,nspec2D_xmax_crust_mantle, &
-             nspec2D_ymin_crust_mantle,nspec2D_ymax_crust_mantle
-  integer, dimension(:,:), allocatable :: nimin_crust_mantle,nimax_crust_mantle,nkmin_eta_crust_mantle
-  integer, dimension(:,:), allocatable :: njmin_crust_mantle,njmax_crust_mantle,nkmin_xi_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: rho_vp_crust_mantle,rho_vs_crust_mantle
 
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: absorb_xmin_crust_mantle, &
-    absorb_xmax_crust_mantle, absorb_ymin_crust_mantle, absorb_ymax_crust_mantle
+  ! old version
+  !integer, dimension(:,:), allocatable :: nimin_crust_mantle,nimax_crust_mantle,nkmin_eta_crust_mantle
+  !integer, dimension(:,:), allocatable :: njmin_crust_mantle,njmax_crust_mantle,nkmin_xi_crust_mantle
+  ! buffer arrays for file I/O
+  !real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: absorb_xmin_crust_mantle, &
+  !  absorb_xmax_crust_mantle, absorb_ymin_crust_mantle, absorb_ymax_crust_mantle, absorb_zmin_crust_mantle
+  !integer :: reclen_xmin_crust_mantle, reclen_xmax_crust_mantle, &
+  !           reclen_ymin_crust_mantle,reclen_ymax_crust_mantle, &
+  !           reclen_zmin_crust_mantle
 
-  integer :: reclen_xmin_crust_mantle, reclen_xmax_crust_mantle, &
-            reclen_ymin_crust_mantle,reclen_ymax_crust_mantle
+  ! absorbing boundary arrays
+  integer :: num_abs_boundary_faces_crust_mantle
+  integer, dimension(:), allocatable :: abs_boundary_ispec_crust_mantle
+  integer, dimension(:), allocatable :: abs_boundary_npoin_crust_mantle
+  integer, dimension(:,:,:), allocatable :: abs_boundary_ijk_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: abs_boundary_normal_crust_mantle
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: abs_boundary_jacobian2Dw_crust_mantle
+  ! buffer array for file I/O
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: absorb_buffer_crust_mantle
+  integer :: reclen_absorb_buffer_crust_mantle
 
   ! kernels
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
@@ -804,11 +820,7 @@ module specfem_par_innercore
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
     deriv_mapping_inner_core
 
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:,:), allocatable :: sum_terms_inner_core
-#else
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: sum_terms_inner_core
-#endif
 
   ! material parameters
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
@@ -834,13 +846,8 @@ module specfem_par_innercore
   real(kind=CUSTOM_REAL), dimension(:), pointer :: b_rmassx_inner_core,b_rmassy_inner_core
 
   ! displacement, velocity, acceleration
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: &
-    displ_inner_core,veloc_inner_core,accel_inner_core
-#else
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
     displ_inner_core,veloc_inner_core,accel_inner_core
-#endif
   ! ADJOINT
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
     b_displ_inner_core,b_veloc_inner_core,b_accel_inner_core
@@ -853,6 +860,9 @@ module specfem_par_innercore
 
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
     R_xx_inner_core,R_yy_inner_core,R_xy_inner_core,R_xz_inner_core,R_yz_inner_core
+  ! ADJOINT
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
+    b_R_xx_inner_core,b_R_yy_inner_core,b_R_xy_inner_core,b_R_xz_inner_core,b_R_yz_inner_core
 
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable, target :: &
     epsilondev_xx_inner_core,epsilondev_yy_inner_core,epsilondev_xy_inner_core, &
@@ -860,10 +870,6 @@ module specfem_par_innercore
 
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable, target :: &
     eps_trace_over_3_inner_core
-
-  ! ADJOINT
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
-    b_R_xx_inner_core,b_R_yy_inner_core,b_R_xy_inner_core,b_R_xz_inner_core,b_R_yz_inner_core
 
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), pointer :: &
     b_epsilondev_xx_inner_core,b_epsilondev_yy_inner_core,b_epsilondev_xy_inner_core, &
@@ -874,7 +880,7 @@ module specfem_par_innercore
 
   ! coupling/boundary surfaces
   integer :: nspec2D_xmin_inner_core,nspec2D_xmax_inner_core, &
-            nspec2D_ymin_inner_core,nspec2D_ymax_inner_core
+             nspec2D_ymin_inner_core,nspec2D_ymax_inner_core
   integer, dimension(:), allocatable :: ibelm_xmin_inner_core,ibelm_xmax_inner_core
   integer, dimension(:), allocatable :: ibelm_ymin_inner_core,ibelm_ymax_inner_core
   integer, dimension(:), allocatable :: ibelm_bottom_inner_core
@@ -883,6 +889,8 @@ module specfem_par_innercore
   ! adjoint kernels
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: &
     rho_kl_inner_core,beta_kl_inner_core, alpha_kl_inner_core
+  ! For anisotropic kernels
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: cijkl_kl_inner_core
 
   ! Boundary Mesh and Kernels
   real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: icb_kl, icb_kl_top, icb_kl_bot
@@ -937,11 +945,7 @@ module specfem_par_outercore
   real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: &
     deriv_mapping_outer_core
 
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: sum_terms_outer_core
-#else
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: sum_terms_outer_core
-#endif
 
   real(kind=CUSTOM_REAL), dimension(:), allocatable :: &
     xstore_outer_core,ystore_outer_core,zstore_outer_core
@@ -954,15 +958,9 @@ module specfem_par_outercore
   real(kind=CUSTOM_REAL), dimension(:), allocatable, target :: rmass_outer_core
   real(kind=CUSTOM_REAL), dimension(:), pointer :: b_rmass_outer_core
 
-  ! velocity potential
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
-    displ_outer_core,veloc_outer_core,accel_outer_core
-#else
+  ! potentials
   real(kind=CUSTOM_REAL), dimension(:), allocatable :: &
     displ_outer_core,veloc_outer_core,accel_outer_core
-#endif
-
   ! ADJOINT
   real(kind=CUSTOM_REAL), dimension(:), allocatable :: &
     b_displ_outer_core,b_veloc_outer_core,b_accel_outer_core
@@ -976,23 +974,33 @@ module specfem_par_outercore
 
   ! Stacey
   real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable :: vp_outer_core
-  integer :: nspec2D_xmin_outer_core,nspec2D_xmax_outer_core, &
-             nspec2D_ymin_outer_core,nspec2D_ymax_outer_core, &
-             nspec2D_zmin_outer_core
-  integer, dimension(:,:), allocatable :: nimin_outer_core,nimax_outer_core,nkmin_eta_outer_core
-  integer, dimension(:,:), allocatable :: njmin_outer_core,njmax_outer_core,nkmin_xi_outer_core
 
-  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: absorb_xmin_outer_core, &
-     absorb_xmax_outer_core, absorb_ymin_outer_core, absorb_ymax_outer_core, &
-     absorb_zmin_outer_core
+  ! old version...
+  !integer, dimension(:,:), allocatable :: nimin_outer_core,nimax_outer_core,nkmin_eta_outer_core
+  !integer, dimension(:,:), allocatable :: njmin_outer_core,njmax_outer_core,nkmin_xi_outer_core
+  ! buffer arrays for file I/O
+  !real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: absorb_xmin_outer_core, &
+  !  absorb_xmax_outer_core, absorb_ymin_outer_core, absorb_ymax_outer_core, absorb_zmin_outer_core
+  !integer :: reclen_xmin_outer_core, reclen_xmax_outer_core, &
+  !           reclen_ymin_outer_core, reclen_ymax_outer_core, &
+  !           reclen_zmin_outer_core
 
-  integer :: reclen_xmin_outer_core, reclen_xmax_outer_core, &
-             reclen_ymin_outer_core, reclen_ymax_outer_core
-  integer :: reclen_zmin
+  ! absorbing boundary arrays
+  integer :: num_abs_boundary_faces_outer_core
+  integer, dimension(:), allocatable :: abs_boundary_ispec_outer_core
+  integer, dimension(:), allocatable :: abs_boundary_npoin_outer_core
+  integer, dimension(:,:,:), allocatable :: abs_boundary_ijk_outer_core
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: abs_boundary_jacobian2Dw_outer_core
+  ! buffer array for file I/O
+  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: absorb_buffer_outer_core
+  integer :: reclen_absorb_buffer_outer_core
 
   real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: &
     vector_accel_outer_core,vector_displ_outer_core,b_vector_displ_outer_core
 
+  ! coupling/boundary surfaces
+  integer :: nspec2D_xmin_outer_core,nspec2D_xmax_outer_core, &
+             nspec2D_ymin_outer_core,nspec2D_ymax_outer_core
   ! arrays to couple with the fluid regions by pointwise matching
   integer, dimension(:), allocatable :: ibelm_xmin_outer_core,ibelm_xmax_outer_core
   integer, dimension(:), allocatable :: ibelm_ymin_outer_core,ibelm_ymax_outer_core
@@ -1125,6 +1133,377 @@ end module specfem_par_movie
 
 !=====================================================================
 
+module specfem_par_full_gravity
+
+  use constants_solver
+
+  implicit none
+
+  ! non-dimensionalization
+  double precision :: scale_accel, scale_pgrav, scale_phi, scale_hgrav
+
+  ! seismograms
+  ! perturbed gravitational potential
+  real(kind=CUSTOM_REAL),allocatable :: seismograms_phi(:,:,:)
+  ! perturbed gravity
+  real(kind=CUSTOM_REAL),allocatable :: seismograms_pgrav(:,:,:)
+  ! perturbed gravity gradient
+  real(kind=CUSTOM_REAL),allocatable :: seismograms_Hgrav(:,:,:,:)
+  ! Due to background gravity. Free-air change in the gravity (vertical) or tilt of the ground surface(horizontal)
+  real(kind=CUSTOM_REAL),allocatable :: seismograms_grav(:,:,:)
+  ! Coriolis acceleration
+  real(kind=CUSTOM_REAL),allocatable :: seismograms_corio(:,:,:)
+
+  ! gradient of the background gravity at receiver location: \nabla g, where g = ||g||
+  real(kind=CUSTOM_REAL),allocatable :: g_spec_rec(:,:,:),gradg_rec(:,:)
+
+  ! Lagrange interpolators at receivers
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storederiv_rec
+
+  ! full gravity solver
+  real(kind=CUSTOM_REAL), dimension(:),allocatable :: gravity_rho_crust_mantle,gravity_rho_inner_core
+  real(kind=CUSTOM_REAL), dimension(:),allocatable :: gravity_rho_g_over_kappa_outer_core
+
+  ! MPI infinite mesh
+  ! transition infinite
+  integer :: num_interfaces_trinfinite
+  integer :: max_nibool_interfaces_trinfinite
+  integer, dimension(:), allocatable :: my_neighbors_trinfinite,nibool_interfaces_trinfinite
+  integer, dimension(:,:), allocatable :: ibool_interfaces_trinfinite
+
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: buffer_send_scalar_trinfinite,buffer_recv_scalar_trinfinite
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: b_buffer_send_scalar_trinfinite,b_buffer_recv_scalar_trinfinite
+
+  integer, dimension(:), allocatable :: request_send_scalar_trinfinite,request_recv_scalar_trinfinite
+  integer, dimension(:), allocatable :: b_request_send_scalar_trinfinite,b_request_recv_scalar_trinfinite
+
+  ! infinite
+  integer :: num_interfaces_infinite
+  integer :: max_nibool_interfaces_infinite
+  integer, dimension(:), allocatable :: my_neighbors_infinite,nibool_interfaces_infinite
+  integer, dimension(:,:), allocatable :: ibool_interfaces_infinite
+
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: buffer_send_scalar_infinite,buffer_recv_scalar_infinite
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: b_buffer_send_scalar_infinite,b_buffer_recv_scalar_infinite
+
+  integer, dimension(:), allocatable :: request_send_scalar_infinite,request_recv_scalar_infinite
+  integer, dimension(:), allocatable :: b_request_send_scalar_infinite,b_request_recv_scalar_infinite
+
+  ! Level-1 solver
+  ! MPI crust/mantle mesh
+  integer :: num_interfaces_crust_mantle1
+  integer :: max_nibool_interfaces_crust_mantle1
+  integer, dimension(:), allocatable :: my_neighbors_crust_mantle1,nibool_interfaces_crust_mantle1
+  integer, dimension(:,:), allocatable :: ibool_interfaces_crust_mantle1
+
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: buffer_send_vector_crust_mantle1,buffer_recv_vector_crust_mantle1
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_crust_mantle1,b_buffer_recv_vector_crust_mantle1
+
+  integer, dimension(:), allocatable :: request_send_vector_crust_mantle1,request_recv_vector_crust_mantle1
+  integer, dimension(:), allocatable :: b_request_send_vector_crust_mantle1,b_request_recv_vector_crust_mantle1
+
+  ! MPI inner core mesh
+  integer :: num_interfaces_inner_core1
+  integer :: max_nibool_interfaces_inner_core1
+  integer, dimension(:), allocatable :: my_neighbors_inner_core1,nibool_interfaces_inner_core1
+  integer, dimension(:,:), allocatable :: ibool_interfaces_inner_core1
+
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: buffer_send_vector_inner_core1,buffer_recv_vector_inner_core1
+  real(kind=CUSTOM_REAL), dimension(:,:,:), allocatable :: b_buffer_send_vector_inner_core1,b_buffer_recv_vector_inner_core1
+
+  integer, dimension(:), allocatable :: request_send_vector_inner_core1,request_recv_vector_inner_core1
+  integer, dimension(:), allocatable :: b_request_send_vector_inner_core1,b_request_recv_vector_inner_core1
+
+  ! MPI outer core mesh
+  integer :: num_interfaces_outer_core1
+  integer :: max_nibool_interfaces_outer_core1
+  integer, dimension(:), allocatable :: my_neighbors_outer_core1,nibool_interfaces_outer_core1
+  integer, dimension(:,:), allocatable :: ibool_interfaces_outer_core1
+
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: buffer_send_scalar_outer_core1,buffer_recv_scalar_outer_core1
+  real(kind=CUSTOM_REAL), dimension(:,:), pointer :: b_buffer_send_scalar_outer_core1,b_buffer_recv_scalar_outer_core1
+
+  integer, dimension(:), allocatable :: request_send_scalar_outer_core1,request_recv_scalar_outer_core1
+  integer, dimension(:), allocatable :: b_request_send_scalar_outer_core1,b_request_recv_scalar_outer_core1
+
+  ! MPI infinite mesh
+  ! transition infinite
+  integer :: num_interfaces_trinfinite1
+  integer :: max_nibool_interfaces_trinfinite1
+  integer, dimension(:), allocatable :: my_neighbors_trinfinite1,nibool_interfaces_trinfinite1
+  integer, dimension(:,:), allocatable :: ibool_interfaces_trinfinite1
+  ! infinite
+  integer :: num_interfaces_infinite1
+  integer :: max_nibool_interfaces_infinite1
+  integer, dimension(:), allocatable :: my_neighbors_infinite1,nibool_interfaces_infinite1
+  integer, dimension(:,:), allocatable :: ibool_interfaces_infinite1
+
+  ! parameters for Poisson's equation
+  integer :: neq, nnode
+  integer :: neq1, nnode1
+  double precision,dimension(:,:),allocatable :: lagrange_gll
+  double precision,dimension(:,:),allocatable :: lagrange_gll1
+
+  ! Level-1 solver arrays
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: pgrav_ic1, pgrav_oc1, pgrav_cm1, pgrav_trinf1, pgrav_inf1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: pgrav1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon1, gravload1
+  ! Level-2 solver arrays
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: pgrav_ic, pgrav_oc, pgrav_cm, pgrav_trinf, pgrav_inf
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: pgrav
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon, gravload
+
+  ! Adjoint arrays for Poisson Equation
+  ! Level-1 solver arrays
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: b_pgrav_ic1, b_pgrav_oc1, b_pgrav_cm1, b_pgrav_trinf1, b_pgrav_inf1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: b_pgrav1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: b_gravload1
+  ! Level-2 solver arrays
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: b_pgrav_ic, b_pgrav_oc, b_pgrav_cm, b_pgrav_trinf, b_pgrav_inf
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: b_pgrav
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: b_gravload
+
+  ! Level-2 solver
+  ! number of global degrees of freedom
+  integer :: ngdof,nsparse
+  integer,dimension(:),allocatable :: l2gdof
+  integer,dimension(:),allocatable :: krow_sparse, kcol_sparse, kgrow_sparse, kgcol_sparse
+
+  ! Level-1 solver
+  ! number of global degrees of freedom
+  integer :: ngdof1,nsparse1
+  integer,dimension(:),allocatable :: l2gdof1
+  integer,dimension(:),allocatable :: krow_sparse1, kcol_sparse1, kgrow_sparse1, kgcol_sparse1
+
+  integer :: nnode_ic1,nnode_oc1,nnode_cm1,nnode_trinf1,nnode_inf1
+
+  ! mirror nodes
+  integer,dimension(:),allocatable :: nmir_ic, nmir_oc, nmir_cm, nmir_trinf, nmir_inf
+
+  ! mapping
+  integer,dimension(:,:),allocatable :: inode_map_ic,inode_map_oc,inode_map_cm,inode_map_trinf,inode_map_inf
+
+  integer,dimension(:,:),allocatable :: inode_elmt_ic,inode_elmt_oc,inode_elmt_cm,inode_elmt_trinf,inode_elmt_inf
+  integer,dimension(:,:),allocatable :: inode_elmt_ic1,inode_elmt_oc1,inode_elmt_cm1,inode_elmt_trinf1,inode_elmt_inf1
+
+  ! active GLL points
+  integer,dimension(NGLLCUBE_INF) :: igll_active_on
+  logical,dimension(NGLLCUBE) :: is_active_gll
+
+  ! parameters for ENSIGHT GOLD files
+  !integer :: nnode4_ic,nnode4_oc,nnode4_cm
+  !integer,allocatable :: inode4_ic(:),inode4_oc(:),inode4_cm(:)
+
+  ! CG solver scaling
+  logical, parameter :: CG_SCALING = .true.
+  ! CG solver non-dim scaling
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: ndscale1, ndscale
+
+  ! full gravity arrays for kernels
+  ! crust/mantle
+  real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: g_cm
+  real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: gradg_cm
+  ! inner core - kernels not implemented yet
+  !real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: g_ic
+  !real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: gradg_ic
+  ! outer core - kernels not implemented yet
+  !real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: g_oc
+
+  ! parameters for Poisson's solver
+  ! crust/mantle
+  integer,dimension(:),allocatable :: gdof_cm, gdof_cm1
+  integer,dimension(:,:),allocatable :: ggdof_cm, ggdof_cm1
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_crust_mantle
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_crust_mantle
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_crust_mantle1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_crust_mantle1
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: storederiv_cm
+  real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: storerhojw_cm
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: storederiv_cm1
+  real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: storerhojw_cm1,storejw_cm1
+
+  ! outer core
+  integer,dimension(:),allocatable :: gdof_oc, gdof_oc1
+  integer,dimension(:,:),allocatable :: ggdof_oc, ggdof_oc1
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_outer_core
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_outer_core
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_outer_core1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_outer_core1
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: storederiv_oc
+  real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: storerhojw_oc
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: storederiv_oc1
+  real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: storerhojw_oc1
+
+  ! inner core
+  integer,dimension(:),allocatable :: gdof_ic, gdof_ic1
+  integer,dimension(:,:),allocatable :: ggdof_ic, ggdof_ic1
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_inner_core
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_inner_core
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable ::  storekmat_inner_core1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_inner_core1
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: storederiv_ic
+  real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: storerhojw_ic
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: storederiv_ic1
+  real(kind=CUSTOM_REAL),dimension(:,:),allocatable :: storerhojw_ic1
+
+  ! transition-to-infinite
+  integer,dimension(:),allocatable :: gdof_trinf, gdof_trinf1
+  integer,dimension(:,:),allocatable :: ggdof_trinf, ggdof_trinf1
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_trinfinite
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_trinfinite
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_trinfinite1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_trinfinite1
+
+  ! infinite
+  integer,dimension(:),allocatable :: gdof_inf, gdof_inf1
+  integer,dimension(:,:),allocatable :: ggdof_inf, ggdof_inf1
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_infinite
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_infinite
+  real(kind=CUSTOM_REAL),dimension(:,:,:),allocatable :: storekmat_infinite1
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: dprecon_infinite1
+
+  ! Full gravity kernels
+  ! density kernel 1 (related to gravity matrix \Pi)
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: rho1siem_kl_crust_mantle
+  ! density kernel 2
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:,:), allocatable :: rho2siem_kl_crust_mantle
+  ! 1. and 2. gravity kernel
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:), allocatable ::  gknl1, gknl2
+
+  ! for debugging only: delete at some point
+  real(kind=CUSTOM_REAL), dimension(:,:,:,:,:), allocatable :: debug_rho_kl_cm
+
+  ! for the Euler scheme for rotation in linear indexing
+  real(kind=CUSTOM_REAL),dimension(:,:), allocatable :: A_array_rotationL, B_array_rotationL
+
+  ! for the Euler scheme for rotation in linear indexing for 3-GLLX points
+  real(kind=CUSTOM_REAL),dimension(:,:), allocatable :: A_array_rotationL3, B_array_rotationL3
+
+  ! for the adjoint Euler scheme for rotation in linear indexing for 3-GLLX points
+  real(kind=CUSTOM_REAL),dimension(:,:), allocatable :: b_A_array_rotationL3, b_B_array_rotationL3
+
+
+  ! testing
+  logical :: output_background_grav_siem_for_testing = .false.
+
+end module specfem_par_full_gravity
+
+!=====================================================================
+
+module specfem_par_trinfinite
+
+! parameter module for acoustic solver in transition infinite region
+
+  use constants_solver
+
+  implicit none
+
+  ! ----------------- trinfinite ---------------------
+  ! mesh parameters
+  integer,dimension(:,:,:,:),allocatable :: ibool_trinfinite
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: &
+    xix_trinfinite, xiy_trinfinite, xiz_trinfinite, &
+    etax_trinfinite, etay_trinfinite, etaz_trinfinite, &
+    gammax_trinfinite, gammay_trinfinite, gammaz_trinfinite
+
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: xstore_trinfinite, ystore_trinfinite, zstore_trinfinite
+
+  integer :: nspec2D_xmin_trinfinite,nspec2D_xmax_trinfinite, &
+             nspec2D_ymin_trinfinite,nspec2D_ymax_trinfinite
+
+  ! arrays to couple with the fluid regions by pointwise matching
+  integer,dimension(:),allocatable :: ibelm_xmin_trinfinite,ibelm_xmax_trinfinite
+  integer,dimension(:),allocatable :: ibelm_ymin_trinfinite,ibelm_ymax_trinfinite
+  integer,dimension(:),allocatable :: ibelm_bottom_trinfinite
+  integer,dimension(:),allocatable :: ibelm_top_trinfinite
+
+  ! inner / outer elements outer core region
+  integer :: num_phase_ispec_trinfinite
+  integer :: nspec_inner_trinfinite,nspec_outer_trinfinite
+  integer,dimension(:,:),allocatable :: phase_ispec_inner_trinfinite
+
+  ! mesh coloring
+  integer :: num_colors_outer_trinfinite,num_colors_inner_trinfinite
+  integer,dimension(:),allocatable :: num_elem_colors_trinfinite
+
+end module specfem_par_trinfinite
+
+!=====================================================================
+
+module specfem_par_infinite
+
+! parameter module for acoustic solver in infinite region
+
+  use constants_solver
+
+  implicit none
+
+  ! ----------------- infinite ---------------------
+  ! mesh parameters
+  integer,dimension(:,:,:,:),allocatable :: ibool_infinite
+
+  real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: &
+    xix_infinite, xiy_infinite, xiz_infinite, &
+    etax_infinite, etay_infinite, etaz_infinite, &
+    gammax_infinite, gammay_infinite, gammaz_infinite
+
+  real(kind=CUSTOM_REAL),dimension(:),allocatable :: xstore_infinite, ystore_infinite, zstore_infinite
+
+  integer :: nspec2D_xmin_infinite,nspec2D_xmax_infinite, &
+             nspec2D_ymin_infinite,nspec2D_ymax_infinite
+
+  ! arrays to couple with the fluid regions by pointwise matching
+  integer, dimension(:),allocatable :: ibelm_xmin_infinite,ibelm_xmax_infinite
+  integer, dimension(:),allocatable :: ibelm_ymin_infinite,ibelm_ymax_infinite
+  integer, dimension(:),allocatable :: ibelm_bottom_infinite
+  integer, dimension(:),allocatable :: ibelm_top_infinite
+
+  ! inner / outer elements outer core region
+  integer :: num_phase_ispec_infinite
+  integer :: nspec_inner_infinite,nspec_outer_infinite
+  integer, dimension(:,:), allocatable :: phase_ispec_inner_infinite
+
+  ! mesh coloring
+  integer :: num_colors_outer_infinite,num_colors_inner_infinite
+  integer,dimension(:),allocatable :: num_elem_colors_infinite
+
+end module specfem_par_infinite
+
+!=====================================================================
+
+! not used yet...
+
+!module specfem_par_freesurface
+!
+!  use constants_solver, only: CUSTOM_REAL,NGLLX,NGLLY
+!
+!  implicit none
+!
+!  integer :: nspec_fs,nnode_fs
+!
+!  integer,dimension(NGLLX,NGLLY) :: igll1d
+!
+!  integer,allocatable :: gnode_fs(:)
+!  integer,allocatable :: nvalency_fs(:)
+!
+!  ! Connectivity renumberd to the free surface nodes.
+!  integer,allocatable :: rgnum_fs(:,:)
+!  real, dimension(:), allocatable :: div_fs,pgrav_fs
+!  real(kind=CUSTOM_REAL), dimension(:,:), allocatable :: curl_fs
+!
+!end module specfem_par_freesurface
+
+!=====================================================================
+
 #ifdef USE_XSMM
 
 module my_libxsmm
@@ -1137,13 +1516,105 @@ module my_libxsmm
   !use libxsmm, only: C_LOC,LIBXSMM_SMMfunction,libxsmm_dispatch,libxsmm_call
 
   ! function calls
-  use libxsmm, only: libxsmm_init,libxsmm_finalize, &
-                     libxsmm_smm_25_5_5,libxsmm_smm_5_25_5,libxsmm_smm_5_5_5
+  use libxsmm, only: libxsmm_init,libxsmm_finalize
+  use libxsmm, only: libxsmm_dispatch,libxsmm_available,LIBXSMM_SMMfunction
+  use libxsmm, only: libxsmm_smmcall_abc
+  !use libxsmm, only: libxsmm_smm_25_5_5,libxsmm_smm_5_25_5,libxsmm_smm_5_5_5
 
   implicit none
+
+  ! function pointers
+  ! (note: defined for single precision, thus needs CUSTOM_REAL to be SIZE_REAL)
+  type(LIBXSMM_SMMfunction) :: xmm1, xmm2, xmm3
+
 
 end module my_libxsmm
 
 #endif
 
+!=====================================================================
 
+#ifdef USE_HDF5
+
+  module specfem_par_movie_hdf5
+
+  use constants_solver, only: NPROCTOT_VAL,MAX_STRING_LEN,CUSTOM_REAL
+  use manager_hdf5
+
+  implicit none
+
+  integer :: info, comm
+  character(len=MAX_STRING_LEN) :: file_name, group_name
+
+  ! surface movie
+  integer :: npoints_surf_mov_all_proc
+  integer, dimension(:), allocatable :: offset_poin
+
+  ! volume movie
+  ! output parameters
+  logical, parameter :: MOVIE_OUTPUT_DIV      = .true.     ! divergence
+  logical, parameter :: MOVIE_OUTPUT_CURL     = .true.     ! curl
+  logical, parameter :: MOVIE_OUTPUT_CURLNORM = .true.     ! Frobenius norm of curl
+  logical, parameter :: OUTPUT_CRUST_MANTLE   = .true.
+  logical, parameter :: OUTPUT_OUTER_CORE     = .true.
+  logical, parameter :: OUTPUT_INNER_CORE     = .true.
+
+  ! flags for check which region is output for movie
+  logical :: output_sv = .false. ! strain or vector output
+  logical :: output_cm = .false.
+  logical :: output_oc = .false.
+  logical :: output_ic = .false.
+
+  integer :: npoints_vol_mov_all_proc
+  integer :: npoints_vol_mov_all_proc_cm
+  integer :: npoints_vol_mov_all_proc_oc
+  integer :: npoints_vol_mov_all_proc_ic
+
+  integer :: nspec_vol_mov_all_proc
+  integer :: nspec_vol_mov_all_proc_cm
+  integer :: nspec_vol_mov_all_proc_oc
+  integer :: nspec_vol_mov_all_proc_ic
+
+  ! number of elements for visualization (nspec * (NGLLX-1) * (NGLLY-1) * (NGLLZ-1))
+  integer :: nspec_vol_mov_all_proc_cm_conn, nspec_vol_mov_all_proc_oc_conn, nspec_vol_mov_all_proc_ic_conn
+
+  integer, dimension(:), allocatable :: offset_poin_vol,         offset_nspec_vol
+  integer, dimension(:), allocatable :: offset_poin_vol_oc,      offset_nspec_vol_oc
+  integer, dimension(:), allocatable :: offset_poin_vol_ic,      offset_nspec_vol_ic
+  integer, dimension(:), allocatable :: offset_poin_vol_cm,     offset_nspec_vol_cm
+
+  ! xdmf
+  integer :: xdmf_surf = 30000
+  integer :: xdmf_vol  = 30001
+  integer :: surf_xdmf_pos = 0
+  integer :: vol_xdmf_pos = 0
+
+contains
+
+  !-------------------------------------------
+
+  function r2c(k) result(str)
+
+  ! "Convert an real to string."
+
+  implicit none
+  real(kind=CUSTOM_REAL), intent(in) :: k
+  character(len=20) str
+  write (str, *) k
+  str = adjustl(str)
+  end function r2c
+
+  !function i2c(k) result(str)
+  !! "Convert an integer to string."
+  !  implicit none
+  !  integer, intent(in) :: k
+  !  character(len=20) str
+  !  write (str, "(i20)") k
+  !  str = adjustl(str)
+  !end function i2c
+
+!
+
+  end module specfem_par_movie_hdf5
+
+#endif

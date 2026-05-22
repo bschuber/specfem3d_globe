@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -57,17 +57,18 @@
 
   program interpolate_model
 
-  use constants, only: SIZE_INTEGER, &
+  use constants, only: myrank
+
+  use constants, only: CUSTOM_REAL,NGLLX,NGLLY,NGLLZ, &
+    GAUSSALPHA,GAUSSBETA, &
+    SIZE_INTEGER,IIN,IOUT,MAX_STRING_LEN, &
     TWO_PI,R_UNIT_SPHERE,HUGEVAL_SNGL, &
     NGNOD,MIDX,MIDY,MIDZ, &
     IFLAG_CRUST,IFLAG_80_MOHO,IFLAG_220_80,IFLAG_670_220,IFLAG_MANTLE_NORMAL
 
-  use shared_parameters, only: R_PLANET_KM
+  use shared_parameters, only: R_PLANET_KM,LOCAL_PATH
 
   use postprocess_par, only: &
-    CUSTOM_REAL,NGLLX,NGLLY,NGLLZ, &
-    GAUSSALPHA,GAUSSBETA, &
-    IIN,IOUT,MAX_STRING_LEN, &
     NCHUNKS_VAL,NPROC_XI_VAL,NPROC_ETA_VAL,NPROCTOT_VAL,NEX_XI_VAL,NEX_ETA_VAL, &
     NSPEC_CRUST_MANTLE,NGLOB_CRUST_MANTLE
 
@@ -87,8 +88,11 @@
   ! model type
   ! isotropic model parameters (vp,vs,rho) or
   ! transversely isotropic model parameters (vpv,vph,vsv,vsh,eta,rho)
+  ! transversely isotropic model parameters (vpv,vph,vsv,vsh,eta,rho)
+  ! azimuthally anisotropic model parameters (vpv,vph,vsv,vsh,eta,rho,mu0,Gc_prime,Gs_prime)
   ! defaults: TI models
   logical :: USE_TRANSVERSE_ISOTROPY = .true.
+  logical :: USE_AZIMUTHAL_ANISOTROPY = .false.
 
   ! shear attenuation
   logical :: USE_ATTENUATION_Q = .false.
@@ -176,7 +180,7 @@
 
   ! model
   integer :: nparams
-  character(len=16),dimension(7) :: fname
+  character(len=16),dimension(10) :: fname
   character(len=MAX_STRING_LEN) :: m_file
   character(len=MAX_STRING_LEN) :: solver_file
 
@@ -188,8 +192,8 @@
   integer(kind=8) :: group_size_inc
 #endif
 
-  ! MPI parameters
-  integer :: sizeprocs,myrank
+  ! MPI processes
+  integer :: sizeprocs
 
   ! nodes search
   integer :: inodes
@@ -203,6 +207,7 @@
   real(kind=CUSTOM_REAL),dimension(:,:,:,:),allocatable :: point_distance
   integer,dimension(4) :: loc_max
   logical :: is_updated,is_updated_all
+  logical :: target_is_local_mesh
 
   ! timing
   double precision, external :: wtime
@@ -212,19 +217,6 @@
   call init_mpi()
   call world_size(sizeprocs)
   call world_rank(myrank)
-
-  ! checks number of processes
-  ! note: must run with same number of process as new mesh was created
-  if (sizeprocs /= NPROCTOT_VAL) then
-    ! usage info
-    if (myrank == 0) then
-      print *, "this program must be executed in parallel with NPROCTOT_VAL = ",NPROCTOT_VAL,"processes"
-      print *, "Invalid number of processes used: ", sizeprocs, " procs"
-      print *
-      print *, "Please run: mpirun -np ",NPROCTOT_VAL," ./bin/xinterpolate_model .."
-    endif
-    call abort_mpi()
-  endif
 
   ! checks program arguments
   if (myrank == 0) then
@@ -251,7 +243,9 @@
         print *,'                              = 1  - uses midpoints for search of closest element (default)'
         print *,'   (optional) nchunks - NCHUNKS (1,2,6) of old-model'
         print *,'   (optional) model_p - "iso" takes isotropic (vp,vs,rho) instead of transversely isotropic (vpv,vph,..) model,'
-        print *,'                        "att" adds Q model (qmu) parameter, "iso_att" takes isotropic + Q model'
+        print *,'                        "tiso_att" adds Q model (qmu) parameter, "iso_att" takes isotropic + Q model'
+        print *,'                        "azi" takes azimuthally anisotropic (vpv, vph, ..., mu0, Gc_prime, Gs_prime) model,'
+        print *,'                        "azi_att" adds Q model (qmu) parameter to azimuthally anisotropic model'
         print *,' '
         stop ' Reenter command line options'
       endif
@@ -259,30 +253,9 @@
   endif
   call synchronize_all()
 
-  ! initializes chunks
-  ! new (target) mesh
-  nchunks_new = NCHUNKS_VAL  ! from compilation
-  nproctot_new = NPROCTOT_VAL
-  nproc_xi_new = NPROC_XI_VAL
-  nproc_eta_new = NPROC_ETA_VAL
-  nex_xi_new = NEX_XI_VAL
-  nspec_new = NSPEC_CRUST_MANTLE
-  nglob_new = NGLOB_CRUST_MANTLE
-
-  ! safety check, assumes to have NEX_XI == NEX_ETA for now
-  if (NEX_XI_VAL /= NEX_ETA_VAL) then
-    print *,'Error: NEX_XI must be equal to NEX_ETA'
-    stop 'Invalid NEX_XI/NEX_ETA values'
-  endif
-
-  ! old (source) mesh
-  nchunks_old = nchunks_new  ! by default assumes same nchunks (e.g., global to global interpolation)
-  nproctot_old = 0
-  nproc_eta_old = 0
-  nproc_xi_old = 0
-  nex_xi_old = 0
-  nspec_old = 0
-  nglob_old = 0
+  ! initializes
+  nchunks_old = 0
+  nchunks_new = 0
 
   ! reads input arguments
   want_midpoint = 1
@@ -314,10 +287,23 @@
     if (i == 7 .and. len_trim(arg) > 0) then
       if (trim(arg) == 'iso') then
         USE_TRANSVERSE_ISOTROPY = .false.
+        USE_AZIMUTHAL_ANISOTROPY = .false.
+        USE_ATTENUATION_Q = .false.
       else if (trim(arg) == 'iso_att') then
         USE_TRANSVERSE_ISOTROPY = .false.
+        USE_AZIMUTHAL_ANISOTROPY = .false.
         USE_ATTENUATION_Q = .true.
-      else if (trim(arg) == 'att') then
+      else if (trim(arg) == 'tiso_att') then
+        USE_TRANSVERSE_ISOTROPY = .true.
+        USE_AZIMUTHAL_ANISOTROPY = .false.
+        USE_ATTENUATION_Q = .true.
+      else if (trim(arg) == 'azi') then
+        USE_TRANSVERSE_ISOTROPY = .false.
+        USE_AZIMUTHAL_ANISOTROPY = .true.
+        USE_ATTENUATION_Q = .false.
+      else if (trim(arg) == 'azi_att') then
+        USE_TRANSVERSE_ISOTROPY = .false.
+        USE_AZIMUTHAL_ANISOTROPY = .true.
         USE_ATTENUATION_Q = .true.
       endif
     endif
@@ -348,10 +334,68 @@
     else
       print *,'  using brute force search'
     endif
-    print *,'  old topo NCHUNKS: ',nchunks_old
-    print *,'  new topo NCHUNKS: ',nchunks_new
+    if (nchunks_old /= 0) then
+      print *,'  old topo NCHUNKS: ',nchunks_old
+    endif
     print *
   endif
+
+  ! reads mesh parameters
+  if (myrank == 0) then
+    ! reads mesh_parameters.bin file from input1dir/
+    LOCAL_PATH = dir_topo2
+    call read_mesh_parameters()
+  endif
+  ! broadcast parameters to all processes
+  call bcast_mesh_parameters()
+
+  ! user output
+  if (myrank == 0) then
+    print *,'mesh parameters (from new topo directory):'
+    print *,'  NSPEC_CRUST_MANTLE = ',NSPEC_CRUST_MANTLE
+    print *,'  NPROCTOT           = ',NPROCTOT_VAL
+    print *
+  endif
+
+  ! checks number of processes
+  ! note: must run with same number of process as new mesh was created
+  if (sizeprocs /= NPROCTOT_VAL) then
+    ! usage info
+    if (myrank == 0) then
+      print *, "this program must be executed in parallel with NPROCTOT_VAL = ",NPROCTOT_VAL,"processes"
+      print *, "Invalid number of processes used: ", sizeprocs, " procs"
+      print *
+      print *, "Please run: mpirun -np ",NPROCTOT_VAL," ./bin/xinterpolate_model .."
+    endif
+    call abort_mpi()
+  endif
+
+  ! safety check, assumes to have NEX_XI == NEX_ETA for now
+  if (NEX_XI_VAL /= NEX_ETA_VAL) then
+    print *,'Error: NEX_XI must be equal to NEX_ETA'
+    stop 'Invalid NEX_XI/NEX_ETA values'
+  endif
+
+  ! initializes chunks
+  ! new (target) mesh
+  nchunks_new = NCHUNKS_VAL  ! from compilation
+  nproctot_new = NPROCTOT_VAL
+  nproc_xi_new = NPROC_XI_VAL
+  nproc_eta_new = NPROC_ETA_VAL
+  nex_xi_new = NEX_XI_VAL
+  nspec_new = NSPEC_CRUST_MANTLE
+  nglob_new = NGLOB_CRUST_MANTLE
+
+  ! old (source) mesh
+  if (nchunks_old == 0) then
+    nchunks_old = nchunks_new  ! by default assumes same nchunks (e.g., global to global interpolation)
+  endif
+  nproctot_old = 0
+  nproc_eta_old = 0
+  nproc_xi_old = 0
+  nex_xi_old = 0
+  nspec_old = 0
+  nglob_old = 0
 
 #ifdef USE_ADIOS_INSTEAD_OF_MESH
   ! ADIOS
@@ -538,6 +582,17 @@
     fname(1:6) = (/character(len=16) :: "vpv","vph","vsv","vsh","eta","rho"/)
 #endif
 
+  else if (USE_AZIMUTHAL_ANISOTROPY) then
+     nparams = 9
+
+#ifdef USE_ADIOS_INSTEAD_OF_MESH
+     fname(1:9) = (/character(len=16) :: "reg1/vpv","reg1/vph","reg1/vsv","reg1/vsh","reg1/eta","reg1/rho", &
+                                         "reg1/mu0","reg1/Gc_prime","reg1/Gs_prime" /)
+#else
+     fname(1:9) = (/character(len=16) :: "vpv","vph","vsv","vsh","eta","rho", &
+                                         "mu0","Gc_prime","Gs_prime" /)
+#endif
+
   else
     ! isotropic model
     nparams = 3
@@ -554,8 +609,8 @@
 
 #ifdef USE_ADIOS_INSTEAD_OF_MESH
   ! adios only for model_gll.bp implemented which uses vpv,vph,..,rho
-  if (nparams /= 6) &
-    stop 'ADIOS version only works for purely transversely isotropic model file model_gll so far...'
+  if (nparams /= 6 .and. nparams /= 9) &
+    stop 'ADIOS version only works for purely transversely isotropic and azimuthally anisotropic model file model_gll so far...'
 #endif
 
   ! console output
@@ -577,6 +632,8 @@
     print *
     if (USE_TRANSVERSE_ISOTROPY) then
       print *,'model parameters:',nparams,' - transversely isotropic model'
+    else if (USE_AZIMUTHAL_ANISOTROPY) then
+      print *,'model parameters:',nparams,' - azimuthally anisotropic model'
     else
       print *,'model parameters:',nparams,' - isotropic model'
     endif
@@ -824,6 +881,7 @@
 
   ! closes file
   call close_file_adios_read_and_finalize_method(myadios_file)
+  call delete_adios_group(myadios_group,"InterpolatorNew")
 
 #else
   ! opens binary file
@@ -990,6 +1048,7 @@
 #ifdef USE_ADIOS_INSTEAD_OF_MESH
     ! closes file
     call close_file_adios_read_and_finalize_method(myadios_file)
+    call delete_adios_group(myadios_group,"InterpolatorOld")
 #endif
 
     ! user output
@@ -1075,11 +1134,39 @@
     endif
     call synchronize_all()
 
+    ! determines if target mesh is a cut-off mesh with USE_LOCAL_MESH flag turned on
+    ! note: For local meshes, all mesh elements belong to idoubling == IFLAG_CRUST == 1.
+    !       Thus, interpolating from a "normal chunk mesh" with idoubling layers min/max
+    !       from 1 to 5 (IFLAG_CRUST to IFLAG_MANTLE_NORMAL), and staying within the layer for the element search
+    !       would only interpolate crustal values from the source mesh to deeper elements in the target mesh.
+    !       We therefore need a flag to decide if we consider elements from all layers in the source mesh for these target meshes.
+    !
+    !       For cut-off meshes with only REGIONAL_MESH_CUTOFF set to .true., the idoubling flags min/max can go from 1 to 4
+    !       (IFLAG_CRUST to IFLAG_670_220) depending on the REGIONAL_MESH_CUTOFF_DEPTH value.
+    !       In these cut-off meshes, staying within layers for element search is still okay to properly account for discontinuities.
+    if (minval(idoubling2) == 1 .and. maxval(idoubling2) == 1) then
+      target_is_local_mesh = .true.
+    else
+      target_is_local_mesh = .false.
+    endif
+
     ! checks that layers match
-    if (minval(idoubling1) /= minval(idoubling2) .or. maxval(idoubling1) /= maxval(idoubling2)) then
+    if (myrank == 0) then
+      print *,'mesh doubling layers:'
+      print *,'  source mesh: min/max = ',minval(idoubling1),maxval(idoubling1)
+      print *,'  target mesh: min/max = ',minval(idoubling2),maxval(idoubling2)
+      print *
+      if (target_is_local_mesh) then
+        print *,'  target mesh: uses cut-off local mesh'
+        print *
+      endif
+    endif
+
+    ! source mesh must have at least all layers that the target mesh has (in case of cut-off meshes REGIONAL_MESH_CUTOFF)
+    if (minval(idoubling1) > minval(idoubling2) .or. maxval(idoubling1) < maxval(idoubling2)) then
       print *,'Error idoubling range:'
-      print *,'idoubling 1:',minval(idoubling1),maxval(idoubling1)
-      print *,'idoubling 2:',minval(idoubling2),maxval(idoubling2)
+      print *,'  idoubling 1:',minval(idoubling1),maxval(idoubling1)
+      print *,'  idoubling 2:',minval(idoubling2),maxval(idoubling2)
       stop 'Error invalid idoubling range'
     endif
 
@@ -1123,17 +1210,20 @@
           do iproc_xi = istart_xi, iend_xi
             ! counter
             iprocnum = iprocnum + 1
-            ! all elements
+            ! search elements
             do ispec = 1, nspec_old
-              if (idoubling1(ispec,iprocnum-1) == ilayer) then
-                if (TREE_INTERNAL_GLL_POINTS) then
-                  ! all internal GLL points ( 2 to NGLLX-1 )
-                  inodes = inodes + (NGLLX-2)*(NGLLY-2)*(NGLLZ-2)
-                endif
-                if (TREE_MID_POINTS) then
-                  ! only element mid-points
-                  inodes = inodes + 1
-                endif
+              ! search elements
+              if (.not. target_is_local_mesh) then
+                ! skips elements outside of this layer
+                if (idoubling1(ispec,iprocnum-1) /= ilayer ) cycle
+              endif
+              if (TREE_INTERNAL_GLL_POINTS) then
+                ! all internal GLL points ( 2 to NGLLX-1 )
+                inodes = inodes + (NGLLX-2)*(NGLLY-2)*(NGLLZ-2)
+              endif
+              if (TREE_MID_POINTS) then
+                ! only element mid-points
+                inodes = inodes + 1
               endif
             enddo
           enddo
@@ -1177,8 +1267,11 @@
             ! adds tree nodes
             do ispec = 1,nspec_old
 
-              ! skips elements outside of this layer
-              if (idoubling1(ispec,iprocnum-1) /= ilayer ) cycle
+              ! search elements
+              if (.not. target_is_local_mesh) then
+                ! skips elements outside of this layer
+                if (idoubling1(ispec,iprocnum-1) /= ilayer ) cycle
+              endif
 
               ! sets up tree nodes
               ! all internal GLL points
@@ -2581,7 +2674,7 @@
     endif
 
     ! decreases step length if step is large
-    if ((dxi**2 + deta**2 + dgamma**2) > 1.0d0) then
+    if ((dxi*dxi + deta*deta + dgamma*dgamma) > 1.0d0) then
       dxi = dxi * 0.33333333333d0
       deta = deta * 0.33333333333d0
       dgamma = dgamma * 0.33333333333d0

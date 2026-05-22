@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -42,6 +42,7 @@ subroutine get_gradient_cg_tiso()
 
   use tomography_kernels_tiso
   use tomography_kernels_tiso_cg
+
   implicit none
   ! local parameters
   real(kind=CUSTOM_REAL) :: alpha_bulk,alpha_betav,alpha_betah,alpha_eta,alpha_all
@@ -63,9 +64,9 @@ subroutine get_gradient_cg_tiso()
 
   ! normalized radii
   ! top at 50km depth
-  KERNEL_R_TOP = (R_PLANET_KM - 50.0 ) / R_PLANET_KM ! shallow depth
+  KERNEL_R_TOP = real((R_PLANET_KM - 50.0 ) / R_PLANET_KM,kind=CUSTOM_REAL) ! shallow depth
   ! bottom at 100km depth
-  KERNEL_R_BOTTOM = (R_PLANET_KM - 100.0 ) / R_PLANET_KM ! deep depth
+  KERNEL_R_BOTTOM = real((R_PLANET_KM - 100.0 ) / R_PLANET_KM,kind=CUSTOM_REAL) ! deep depth
 
   ! allocate arrays for storing gradient
   ! transversely isotropic arrays
@@ -191,17 +192,17 @@ subroutine get_gradient_cg_tiso()
 
       ! only if contribution is positive it will be considered, otherwise
       ! we set it to zero so that it becomes a steepest descent update
-      if (alpha_bulk < 0.0) then
-        alpha_bulk = 0.0
+      if (alpha_bulk < 0.0_CUSTOM_REAL) then
+        alpha_bulk = 0.0_CUSTOM_REAL
       endif
-      if (alpha_betav < 0.0) then
-        alpha_betav = 0.0
+      if (alpha_betav < 0.0_CUSTOM_REAL) then
+        alpha_betav = 0.0_CUSTOM_REAL
       endif
-      if (alpha_betah < 0.0) then
-        alpha_betah = 0.0
+      if (alpha_betah < 0.0_CUSTOM_REAL) then
+        alpha_betah = 0.0_CUSTOM_REAL
       endif
-      if (alpha_eta < 0.0) then
-        alpha_eta = 0.0
+      if (alpha_eta < 0.0_CUSTOM_REAL) then
+        alpha_eta = 0.0_CUSTOM_REAL
       endif
 
     else
@@ -211,8 +212,8 @@ subroutine get_gradient_cg_tiso()
 
       ! only if contribution is positive it will be considered, otherwise
       ! we set it to zero so that it becomes a steepest descent update
-      if (alpha_all < 0.0) then
-        alpha_all = 0.0
+      if (alpha_all < 0.0_CUSTOM_REAL) then
+        alpha_all = 0.0_CUSTOM_REAL
       endif
 
       ! sets each steplength to same single one
@@ -396,7 +397,7 @@ subroutine get_gradient_cg_tiso()
       max = maxval(depthmax)
       maxindex = maxloc(depthmax)
       depthmax_depth = depthmax_radius(maxindex(1))
-      depthmax_depth = R_PLANET_KM *( 1.0 - depthmax_depth )
+      depthmax_depth = real(R_PLANET_KM *( 1.d0 - depthmax_depth ),kind=CUSTOM_REAL)
       ! maximum in given depth range
       print *,'  using depth maximum: '
       print *,'  between depths (top/bottom)   : ',KERNEL_R_top,KERNEL_R_bottom

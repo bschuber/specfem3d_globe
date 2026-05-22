@@ -1,7 +1,7 @@
 #=====================================================================
 #
-#          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-#          --------------------------------------------------
+#                       S p e c f e m 3 D  G l o b e
+#                       ----------------------------
 #
 #     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 #                        Princeton University, USA
@@ -56,10 +56,12 @@ specfem3D_SOLVER_OBJECTS = \
 	$O/netlib_specfun_erf.solver.o \
 	$(EMPTY_MACRO)
 
-# solver objects with statically allocated arrays; dependent upon
-# values_from_mesher.h
+# solver objects with either statically or dynamic allocated arrays;
+# in case of STATIC_COMPILATION, dependent upon OUTPUT_FILES/values_from_mesher.h file
+
 specfem3D_SOLVER_OBJECTS += \
 	$O/asdf_data.solverstatic_module.o \
+	$O/bcast_mesh_databases.solverstatic.o \
 	$O/check_stability.solverstatic.o \
 	$O/comp_source_time_function.solverstatic.o \
 	$O/compute_add_sources.solverstatic.o \
@@ -108,35 +110,65 @@ specfem3D_SOLVER_OBJECTS += \
 	$O/print_stf_file.solverstatic.o \
 	$O/read_adjoint_sources.solverstatic.o \
 	$O/read_arrays_solver.solverstatic.o \
+	$O/read_arrays_solver_hdf5.solverstatic.o \
 	$O/read_forward_arrays.solverstatic.o \
+	$O/read_forward_arrays_hdf5.solverstatic.o \
+	$O/read_mesh_parameters.solverstatic.o \
 	$O/read_mesh_databases.solverstatic.o \
 	$O/read_topography_bathymetry.solverstatic.o \
+	$O/SIEM_compute_kernels.solverstatic.o \
+	$O/SIEM_compute_seismograms.solverstatic.o \
+	$O/SIEM_index_region.solverstatic.o \
+	$O/SIEM_infinite_element.solverstatic.o \
+	$O/SIEM_poisson.solverstatic.o \
+	$O/SIEM_prepare_iteration.solverstatic.o \
+	$O/SIEM_prepare_solver.solverstatic.o \
+	$O/SIEM_solve.solverstatic.o \
+	$O/SIEM_solver_mpi.solverstatic.o \
+	$O/SIEM_solver_petsc.solverstatic.o \
 	$O/save_forward_arrays.solverstatic.o \
+	$O/save_forward_arrays_hdf5.solverstatic.o \
 	$O/save_kernels.solverstatic.o \
+	$O/save_kernels_hdf5.solverstatic.o \
 	$O/save_regular_kernels.solverstatic.o \
 	$O/setup_GLL_points.solverstatic.o \
 	$O/setup_sources_receivers.solverstatic.o \
 	$O/specfem3D_par.solverstatic_module.o \
+	$O/ucb_heaviside.solverstatic.o \
 	$O/update_displacement_LDDRK.solverstatic.o \
 	$O/update_displacement_Newmark.solverstatic.o \
 	$O/write_movie_output.solverstatic.o \
 	$O/write_movie_volume.solverstatic.o \
+	$O/write_movie_volume_hdf5.solverstatic.o \
 	$O/write_movie_surface.solverstatic.o \
+	$O/write_movie_surface_hdf5.solverstatic.o \
 	$O/write_output_ASCII.solverstatic.o \
 	$O/write_output_SAC.solverstatic.o \
+	$O/write_output_HDF5.solverstatic.o \
 	$O/write_seismograms.solverstatic.o \
 	$(EMPTY_MACRO)
 
 specfem3D_MODULES = \
 	$(FC_MODDIR)/asdf_data.$(FC_MODEXT) \
 	$(FC_MODDIR)/constants_solver.$(FC_MODEXT) \
-	$(FC_MODDIR)/manager_adios_par.$(FC_MODEXT) \
+	$(FC_MODDIR)/manager_adios.$(FC_MODEXT) \
+	$(FC_MODDIR)/mod_element.$(FC_MODEXT) \
+	$(FC_MODDIR)/mod_element_att.$(FC_MODEXT) \
+	$(FC_MODDIR)/mod_element_strain.$(FC_MODEXT) \
 	$(FC_MODDIR)/specfem_par.$(FC_MODEXT) \
 	$(FC_MODDIR)/specfem_par_crustmantle.$(FC_MODEXT) \
 	$(FC_MODDIR)/specfem_par_innercore.$(FC_MODEXT) \
 	$(FC_MODDIR)/specfem_par_outercore.$(FC_MODEXT) \
+	$(FC_MODDIR)/specfem_par_trinfinite.$(FC_MODEXT) \
+	$(FC_MODDIR)/specfem_par_infinite.$(FC_MODEXT) \
 	$(FC_MODDIR)/specfem_par_noise.$(FC_MODEXT) \
 	$(FC_MODDIR)/specfem_par_movie.$(FC_MODEXT) \
+	$(FC_MODDIR)/specfem_par_full_gravity.$(FC_MODEXT) \
+	$(FC_MODDIR)/siem_infinite_element.$(FC_MODEXT) \
+	$(FC_MODDIR)/siem_poisson.$(FC_MODEXT) \
+	$(FC_MODDIR)/siem_solver_mpi.$(FC_MODEXT) \
+	$(FC_MODDIR)/siem_solver_petsc.$(FC_MODEXT) \
+	$(FC_MODDIR)/ucb_heaviside.$(FC_MODEXT) \
 	$(EMPTY_MACRO)
 
 # These files come from the shared directory
@@ -161,10 +193,12 @@ specfem3D_SHARED_OBJECTS = \
 	$O/gll_library.shared.o \
 	$O/heap_sort.shared.o \
 	$O/hex_nodes.shared.o \
+	$O/hdf5_manager.shared_hdf5_module.o \
 	$O/init_openmp.shared.o \
 	$O/intgrl.shared.o \
 	$O/lagrange_poly.shared.o \
 	$O/make_ellipticity.shared.o \
+	$O/model_mars_1D.shared.o \
 	$O/model_prem.shared.o \
 	$O/model_Sohl.shared.o \
 	$O/model_topo_bathy.shared.o \
@@ -180,6 +214,7 @@ specfem3D_SHARED_OBJECTS = \
 	$O/rthetaphi_xyz.shared.o \
 	$O/search_kdtree.shared.o \
 	$O/shared_par.shared_module.o \
+	$O/SIEM_math_library.shared.o \
 	$O/spline_routines.shared.o \
 	$O/write_VTK_file.shared.o \
 	$(EMPTY_MACRO)
@@ -189,8 +224,7 @@ ifeq ($(MCM),yes)
 # BS BS MCM These files come from the SEM3D directory
 specfem3D_SHARED_OBJECTS += \
 	$O/meshfem3D_par.check_module.o \
-	$O/model_MCM_SEM3D.SEM3D.o \
-    $O/assemble_MPI_SEM3D_1D3D.SEM3D.o
+	$O/model_MCM_SEM3D.SEM3D.o
 endif # BS BS MCM
 
 
@@ -227,13 +261,13 @@ adios_specfem3D_SHARED_STUBS = \
 
 # conditional adios linking
 ifeq ($(ADIOS),yes)
-specfem3D_SOLVER_OBJECTS += $(adios_specfem3D_OBJECTS)
-specfem3D_SHARED_OBJECTS += $(adios_specfem3D_SHARED_OBJECTS)
+	specfem3D_SOLVER_OBJECTS += $(adios_specfem3D_OBJECTS)
+	specfem3D_SHARED_OBJECTS += $(adios_specfem3D_SHARED_OBJECTS)
 else ifeq ($(ADIOS2),yes)
-specfem3D_SOLVER_OBJECTS += $(adios_specfem3D_OBJECTS)
-specfem3D_SHARED_OBJECTS += $(adios_specfem3D_SHARED_OBJECTS)
+	specfem3D_SOLVER_OBJECTS += $(adios_specfem3D_OBJECTS)
+	specfem3D_SHARED_OBJECTS += $(adios_specfem3D_SHARED_OBJECTS)
 else
-specfem3D_SHARED_OBJECTS += $(adios_specfem3D_SHARED_STUBS)
+	specfem3D_SHARED_OBJECTS += $(adios_specfem3D_SHARED_STUBS)
 endif
 
 ###
@@ -273,27 +307,26 @@ asdf_specfem3D_OBJECTS = \
 	$O/read_adjoint_sources_ASDF.solverstatic.o \
 	$(EMPTY_MACRO)
 
-asdf_specfem3D_SHARED_OBJECTS = \
-	$O/asdf_manager.shared_asdf.o \
-	$(EMPTY_MACRO)
-
-asdf_specfem3D_SHARED_STUBS = \
-	$O/asdf_method_stubs.cc.o \
-	$(EMPTY_MACRO)
+asdf_specfem3D_SHARED_OBJECTS = $(asdf_shared_OBJECTS)
+asdf_specfem3D_SHARED_STUBS = $(asdf_shared_STUBS)
 
 # conditional asdf linking
 ifeq ($(ASDF),yes)
-specfem3D_SOLVER_OBJECTS += $(asdf_specfem3D_OBJECTS)
-specfem3D_SHARED_OBJECTS += $(asdf_specfem3D_SHARED_OBJECTS)
+	specfem3D_SOLVER_OBJECTS += $(asdf_specfem3D_OBJECTS)
+	specfem3D_SHARED_OBJECTS += $(asdf_specfem3D_SHARED_OBJECTS)
 else
-specfem3D_SHARED_OBJECTS += ${asdf_specfem3D_SHARED_STUBS}
+	specfem3D_SHARED_OBJECTS += ${asdf_specfem3D_SHARED_STUBS}
 endif
 
-#
-# conditional CEM model
+# conditional CEM or EMC model
 ifeq ($(CEM),yes)
-specfem3D_SOLVER_OBJECTS += $O/read_write_netcdf.checknetcdf.o
+	specfem3D_SOLVER_OBJECTS += $O/read_write_netcdf.checknetcdf.o
+else ifeq ($(EMC),yes)
+	specfem3D_SOLVER_OBJECTS += $O/read_write_netcdf.checknetcdf.o
+else ifeq ($(NETCDF),yes)
+	specfem3D_SOLVER_OBJECTS += $O/read_write_netcdf.checknetcdf.o
 endif
+
 
 ###
 ### VTK
@@ -309,9 +342,9 @@ vtk_specfem3D_STUBS = \
 
 # conditional vtk linking
 ifeq ($(VTK),yes)
-specfem3D_SOLVER_OBJECTS += $(vtk_specfem3D_OBJECTS)
+	specfem3D_SOLVER_OBJECTS += $(vtk_specfem3D_OBJECTS)
 else
-specfem3D_SOLVER_OBJECTS += $(vtk_specfem3D_STUBS)
+	specfem3D_SOLVER_OBJECTS += $(vtk_specfem3D_STUBS)
 endif
 
 ###
@@ -319,7 +352,33 @@ endif
 ###
 # conditional module
 ifeq ($(XSMM),yes)
-specfem3D_MODULES += $(FC_MODDIR)/my_libxsmm.$(FC_MODEXT)
+	specfem3D_MODULES += $(FC_MODDIR)/my_libxsmm.$(FC_MODEXT)
+endif
+
+## static compilation
+# constants_solver module requires the file OUTPUT_FILES/values_from_mesher.h
+ifeq ($(STATIC_COMPILATION), yes)
+	reqstatic_header = ${OUTPUT}/values_from_mesher.h
+else
+	reqstatic_header =
+endif
+
+##
+## PETSC support
+##
+ifeq ($(PETSC),yes)
+	specfem3D_MODULES += $(FC_MODDIR)/siem_solver_petsc.$(FC_MODEXT)
+endif
+
+
+##
+## HDF5
+##
+
+ifeq ($(HDF5),yes)
+specfem3D_MODULES += \
+	$(FC_MODDIR)/specfem_par_movie_hdf5.$(FC_MODEXT) \
+	$(EMPTY_MACRO)
 endif
 
 #######################################
@@ -328,20 +387,10 @@ endif
 #### rules for executables
 ####
 
-SPECFEM_LINK_FLAGS = $(LDFLAGS) $(MPILIBS) $(LIBS)
+SPECFEM_LINK_FLAGS = $(MPILIBS)
 
-# cuda
-ifeq ($(CUDA),yes)
-SPECFEM_LINK_FLAGS += $(CUDA_LINK)
-endif
-# opencl
-ifeq ($(OCL), yes)
-SPECFEM_LINK_FLAGS += $(OCL_LINK)
-endif
-# hip
-ifeq ($(HIP),yes)
-SPECFEM_LINK_FLAGS += $(HIP_LINK)
-endif
+# cuda/opencl/hip
+SPECFEM_LINK_FLAGS += $(GPU_LINK)
 
 # non-gpu or opencl
 ifeq ($(ASDF),yes)
@@ -355,7 +404,7 @@ ${E}/xspecfem3D: $(specfem3D_OBJECTS) $(specfem3D_SHARED_OBJECTS)
 	@echo ""
 
 ## use MPI here
-## DK DK add OpenMP compiler flag here if needed
+# add OpenMP compiler flag here if needed
 #	${MPIFCCOMPILE_CHECK} -qsmp=omp -o ${E}/xspecfem3D $(specfem3D_OBJECTS) $(specfem3D_SHARED_OBJECTS) $(LDFLAGS) $(MPILIBS) $(LIBS)
 
 	${FCLINK} -o $@ $+ $(SPECFEM_LINK_FLAGS)
@@ -385,35 +434,62 @@ $O/locate_point.solverstatic.o: $O/search_kdtree.shared.o
 
 $O/make_gravity.solver.o: $O/model_prem.shared.o $O/model_Sohl.shared.o $O/model_vpremoon.shared.o
 
+# for Berkeley ucb stf
+$O/comp_source_time_function.solverstatic.o: $O/ucb_heaviside.solverstatic.o
+$O/setup_sources_receivers.solverstatic.o: $O/ucb_heaviside.solverstatic.o
+
+$O/compute_forces_crust_mantle_Dev.solverstatic.o: $O/compute_element.solverstatic.o $O/compute_element_att_memory.solverstatic.o
+$O/compute_forces_crust_mantle_noDev.solverstatic.o: $O/compute_element.solverstatic.o $O/compute_element_att_memory.solverstatic.o
+$O/compute_forces_inner_core_Dev.solverstatic.o: $O/compute_element.solverstatic.o $O/compute_element_att_memory.solverstatic.o
+$O/compute_forces_inner_core_noDev.solverstatic.o: $O/compute_element.solverstatic.o $O/compute_element_att_memory.solverstatic.o
+
+$O/compute_kernels.solverstatic.o: $O/compute_element_strain.solverstatic.o
+$O/compute_seismograms.solverstatic.o: $O/compute_element_strain.solverstatic.o
+$O/compute_strain_att.solverstatic.o: $O/compute_element_strain.solverstatic.o
+
 # Version file
 $O/initialize_simulation.solverstatic.o: ${SETUP}/version.fh
 
+# SIEM
+$O/SIEM_compute_kernels.solverstatic.o: $O/SIEM_math_library.shared.o $O/SIEM_poisson.solverstatic.o \
+																				$O/SIEM_solver_petsc.solverstatic.o $O/SIEM_solver_mpi.solverstatic.o
+$O/SIEM_infinite_element.solverstatic.o: $O/SIEM_math_library.shared.o
+$O/SIEM_poisson.solverstatic.o: $O/SIEM_math_library.shared.o $O/SIEM_infinite_element.solverstatic.o
+$O/SIEM_prepare_iteration.solverstatic.o: $O/SIEM_math_library.shared.o $O/SIEM_poisson.solverstatic.o \
+																$O/SIEM_solver_petsc.solverstatic.o $O/SIEM_solver_mpi.solverstatic.o
+$O/SIEM_prepare_solver.solverstatic.o: $O/SIEM_math_library.shared.o $O/SIEM_poisson.solverstatic.o
+$O/SIEM_solve.solverstatic.o: $O/SIEM_math_library.shared.o $O/SIEM_poisson.solverstatic.o \
+															$O/SIEM_solver_petsc.solverstatic.o $O/SIEM_solver_mpi.solverstatic.o
+$O/SIEM_solver_mpi.solverstatic.o: $O/SIEM_math_library.shared.o
+$O/SIEM_solver_petsc.solverstatic.o: $O/SIEM_math_library.shared.o
+$O/SIEM_compute_seismograms.solverstatic.o: $O/SIEM_math_library.shared.o
+$O/prepare_gravity.solverstatic.o: $O/SIEM_math_library.shared.o
 
 
 ###
 ### specfem3D - optimized flags and dependence on values from mesher here
 ###
-$O/%.solverstatic_module.o: $S/%.F90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o
+$O/%.solverstatic_module.o: $S/%.F90 $O/shared_par.shared_module.o $(reqstatic_header)
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-$O/%.solverstatic_module.o: $S/%.f90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o
+$O/%.solverstatic_module.o: $S/%.f90 $O/shared_par.shared_module.o $(reqstatic_header)
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-$O/%.solverstatic.o: $S/%.f90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o
+$O/%.solverstatic.o: $S/%.f90 $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-$O/%.solverstatic.o: $S/%.F90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o
+$O/%.solverstatic.o: $S/%.F90 $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-$O/%.solverstatic_openmp.o: $S/%.f90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o
-## DK DK add OpenMP compiler flag here if needed
+$O/%.solverstatic_openmp.o: $S/%.f90 $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o
+# add OpenMP compiler flag here if needed
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -qsmp=omp -o $@ $<
 
 
-$O/%.solverstatic_adios.o: $S/%.f90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o $O/adios_helpers.shared_adios.o
+$O/%.solverstatic_adios.o: $S/%.f90 $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o $O/adios_helpers.shared_adios.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
-$O/%.solverstatic_adios.o: $S/%.F90 ${OUTPUT}/values_from_mesher.h $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o $O/adios_helpers.shared_adios.o
+$O/%.solverstatic_adios.o: $S/%.F90 $O/shared_par.shared_module.o $O/specfem3D_par.solverstatic_module.o $O/adios_helpers.shared_adios.o
 	${FCCOMPILE_CHECK} ${FCFLAGS_f90} -c -o $@ $<
 
 

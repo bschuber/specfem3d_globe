@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -26,53 +26,35 @@
 !=====================================================================
 
 
-  subroutine compute_seismograms(nglob,displ,seismo_current,seismograms)
+  subroutine compute_seismograms(nglob,displ,seismo_current,seismograms, scale)
 
   use constants_solver
 
   use specfem_par, only: &
-    NTSTEP_BETWEEN_OUTPUT_SEISMOS, &
+    nlength_seismogram, &
     nrec_local,nu_rec,ispec_selected_rec,number_receiver_global, &
-    scale_displ,hxir_store,hetar_store,hgammar_store
+    hxir_store,hetar_store,hgammar_store
 
   use specfem_par_crustmantle, only: ibool_crust_mantle
 
   implicit none
 
   integer,intent(in) :: nglob
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NDIM,SEM3D_NF,nglob),intent(in) :: displ
-  ! helper variable for iterating on the number of wavefields in case of SEM3D_1D_PLUS_3D
-  integer iwf
-#else
   real(kind=CUSTOM_REAL), dimension(NDIM,nglob),intent(in) :: displ
-#endif
-
+  double precision, intent(in) :: scale
   integer,intent(in) :: seismo_current
 
-#ifdef USE_MCM
-  real(kind=CUSTOM_REAL), dimension(NCMP,SEM3D_NF,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(out) :: &
-    seismograms
-
-  ! local parameters
-  double precision :: uxd(SEM3D_NF),uyd(SEM3D_NF),uzd(SEM3D_NF),hlagrange
-
-  double precision :: uxr(SEM3D_NF),uyr(SEM3D_NF),uzr(SEM3D_NF)
-
-#else
-  real(kind=CUSTOM_REAL), dimension(NCMP,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(out) :: &
+  real(kind=CUSTOM_REAL), dimension(NCMP,nrec_local,nlength_seismogram),intent(out) :: &
     seismograms
 
   ! local parameters
   double precision :: uxd,uyd,uzd,hlagrange
-  double precision :: uxr,uyr,uzr
-
-#endif
-
-  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ) :: rotations_elem ! BS BS ROT
-
   integer :: ispec,iglob,irec_local,irec
   integer :: i,j,k
+
+  double precision :: uxr,uyr,uzr
+
+  real(kind=CUSTOM_REAL), dimension(NDIM,NGLLX,NGLLY,NGLLZ) :: rotations_elem ! BS BS ROT
 
   do irec_local = 1,nrec_local
 
@@ -93,17 +75,9 @@
 
           hlagrange = hxir_store(i,irec_local) * hetar_store(j,irec_local) * hgammar_store(k,irec_local)
 
-#ifdef USE_MCM
-         do iwf = 1,SEM3D_NF
-          uxd(iwf) = uxd(iwf) + dble(displ(1,iwf,iglob))*hlagrange
-          uyd(iwf) = uyd(iwf) + dble(displ(2,iwf,iglob))*hlagrange
-          uzd(iwf) = uzd(iwf) + dble(displ(3,iwf,iglob))*hlagrange
-         enddo
-#else
           uxd = uxd + dble(displ(1,iglob))*hlagrange
           uyd = uyd + dble(displ(2,iglob))*hlagrange
           uzd = uzd + dble(displ(3,iglob))*hlagrange
-#endif
 
         enddo
       enddo
@@ -111,54 +85,13 @@
 
     ! store North, East and Vertical components
     ! distinguish between single and double precision for reals
-#ifdef USE_MCM
-   do iwf = 1,SEM3D_NF
-    seismograms(1:NDIM,iwf,irec_local,seismo_current) = real(scale_displ*(nu_rec(1:NDIM,1,irec)*uxd(iwf) + & ! BS BS ROT
-                                                                      nu_rec(1:NDIM,2,irec)*uyd(iwf) + &
-                                                                      nu_rec(1:NDIM,3,irec)*uzd(iwf)), &
+    seismograms(1:NDIM,irec_local,seismo_current) = real(scale*(nu_rec(1:NDIM,1,irec)*uxd + & ! BS BS ROT
+                                                                nu_rec(1:NDIM,2,irec)*uyd + &
+                                                                nu_rec(1:NDIM,3,irec)*uzd), &
                                                     kind=CUSTOM_REAL)
-   enddo
-#else
-    seismograms(1:NDIM,irec_local,seismo_current) = real(scale_displ*(nu_rec(1:NDIM,1,irec)*uxd + & ! BS BS ROT
-                                                                      nu_rec(1:NDIM,2,irec)*uyd + &
-                                                                      nu_rec(1:NDIM,3,irec)*uzd), &
-                                                    kind=CUSTOM_REAL)
-#endif
 ! BS BS begin rotational seismograms
     if (NCMP==NDIM*2) then
 
-#ifdef USE_MCM
-   do iwf = 1,SEM3D_NF
-       rotations_elem=ZERO
-       call compute_curl(rotations_elem,ispec,reshape(displ(:,iwf,:),(/NDIM,nglob/)),ibool_crust_mantle)
-
-      ! perform the general interpolation using Lagrange polynomials
-      uxr = ZERO
-      uyr = ZERO
-      uzr = ZERO
-
-      do k = 1,NGLLZ
-        do j = 1,NGLLY
-          do i = 1,NGLLX
-
-            hlagrange = hxir_store(irec_local,i)*hetar_store(irec_local,j)*hgammar_store(irec_local,k)
-
-            uxr(iwf) = uxr(iwf) + dble(rotations_elem(1,i,j,k))*hlagrange
-            uyr(iwf) = uyr(iwf) + dble(rotations_elem(2,i,j,k))*hlagrange
-            uzr(iwf) = uzr(iwf) + dble(rotations_elem(3,i,j,k))*hlagrange
-
-          enddo
-        enddo
-      enddo
-
-    ! store North, East and Vertical components
-    ! distinguish between single and double precision for reals
-      seismograms(NDIM+1:NDIM*2,iwf,irec_local,seismo_current) = real((nu_rec(1:NDIM,1,irec)*uxr(iwf) + &
-                                                                   nu_rec(1:NDIM,2,irec)*uyr(iwf) + &
-                                                                   nu_rec(1:NDIM,3,irec)*uzr(iwf)), &
-                                                             kind=CUSTOM_REAL)
-   enddo
-#else
        rotations_elem=ZERO
        call compute_curl(rotations_elem,ispec,displ,ibool_crust_mantle)
 
@@ -187,7 +120,6 @@
                                                                    nu_rec(1:NDIM,2,irec)*uyr + &
                                                                    nu_rec(1:NDIM,3,irec)*uzr), &
                                                              kind=CUSTOM_REAL)
-#endif
     endif ! NCMP==NDIM*2
 
   enddo
@@ -202,7 +134,6 @@
                                          eps_trace_over_3_crust_mantle, &
                                          epsilondev_xx_crust_mantle,epsilondev_yy_crust_mantle,epsilondev_xy_crust_mantle, &
                                          epsilondev_xz_crust_mantle,epsilondev_yz_crust_mantle, &
-                                         it_adj_written, &
                                          moment_der,sloc_der,stshift_der,shdur_der, &
                                          seismograms)
 
@@ -212,7 +143,9 @@
     NSPEC_CRUST_MANTLE_STRAIN_ONLY,NSPEC_CRUST_MANTLE_STR_OR_ATT
 
   use specfem_par, only: &
-    NSTEP,NTSTEP_BETWEEN_OUTPUT_SEISMOS,UNDO_ATTENUATION, &
+    NSTEP,NTSTEP_BETWEEN_OUTPUT_SAMPLE, &
+    nlength_seismogram,seismo_current, &
+    UNDO_ATTENUATION, &
     nrec_local, &
     nu_source,Mxx,Myy,Mzz,Mxy,Mxz,Myz, &
     hxir_store,hpxir_store,hetar_store,hpetar_store,hgammar_store,hpgammar_store, &
@@ -227,6 +160,9 @@
     etax_crust_mantle,etay_crust_mantle,etaz_crust_mantle, &
     gammax_crust_mantle,gammay_crust_mantle,gammaz_crust_mantle
 
+  ! element compute routines
+  use mod_element_strain, only: compute_element_strain_undoatt_noDev
+
   implicit none
 
   real(kind=CUSTOM_REAL), dimension(NDIM,NGLOB_CRUST_MANTLE),intent(in) :: &
@@ -238,13 +174,11 @@
     epsilondev_xx_crust_mantle,epsilondev_yy_crust_mantle,epsilondev_xy_crust_mantle, &
     epsilondev_xz_crust_mantle,epsilondev_yz_crust_mantle
 
-  integer,intent(in) :: it_adj_written
-
   real(kind=CUSTOM_REAL), dimension(NDIM,NDIM,nrec_local),intent(inout) :: moment_der
   real(kind=CUSTOM_REAL), dimension(NDIM,nrec_local),intent(inout) :: sloc_der
   real(kind=CUSTOM_REAL), dimension(nrec_local),intent(inout) :: stshift_der, shdur_der
 
-  real(kind=CUSTOM_REAL), dimension(NDIM*NDIM,nrec_local,NTSTEP_BETWEEN_OUTPUT_SEISMOS),intent(out) :: &
+  real(kind=CUSTOM_REAL), dimension(NDIM*NDIM,nrec_local,nlength_seismogram),intent(out) :: &
     seismograms
 
   ! local parameters
@@ -258,7 +192,7 @@
         eps_m_l_s(NDIM), stf_deltat, Kp_deltat, Hp_deltat
   integer :: iglob,irec_local,irec,ispec
 
-  double precision, external :: comp_source_time_function
+  double precision, external :: get_stf_viscoelastic
 
   ! element strain
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: eps_trace_over_3_loc
@@ -350,14 +284,14 @@
     eps_loc_new(:,:) = matmul(matmul(nu_source(:,:,irec),eps_loc(:,:)), transpose(nu_source(:,:,irec)))
 
     ! distinguish between single and double precision for reals
-    seismograms(1,irec_local,it-it_adj_written) = real(eps_loc_new(1,1), kind=CUSTOM_REAL)
-    seismograms(2,irec_local,it-it_adj_written) = real(eps_loc_new(2,2), kind=CUSTOM_REAL)
-    seismograms(3,irec_local,it-it_adj_written) = real(eps_loc_new(3,3), kind=CUSTOM_REAL)
-    seismograms(4,irec_local,it-it_adj_written) = real(eps_loc_new(1,2), kind=CUSTOM_REAL)
-    seismograms(5,irec_local,it-it_adj_written) = real(eps_loc_new(1,3), kind=CUSTOM_REAL)
-    seismograms(6,irec_local,it-it_adj_written) = real(eps_loc_new(2,3), kind=CUSTOM_REAL)
+    seismograms(1,irec_local,seismo_current) = real(eps_loc_new(1,1), kind=CUSTOM_REAL)
+    seismograms(2,irec_local,seismo_current) = real(eps_loc_new(2,2), kind=CUSTOM_REAL)
+    seismograms(3,irec_local,seismo_current) = real(eps_loc_new(3,3), kind=CUSTOM_REAL)
+    seismograms(4,irec_local,seismo_current) = real(eps_loc_new(1,2), kind=CUSTOM_REAL)
+    seismograms(5,irec_local,seismo_current) = real(eps_loc_new(1,3), kind=CUSTOM_REAL)
+    seismograms(6,irec_local,seismo_current) = real(eps_loc_new(2,3), kind=CUSTOM_REAL)
 
-    seismograms(7:9,irec_local,it-it_adj_written) = real(scale_displ*(nu_source(:,1,irec)*uxd + &
+    seismograms(7:9,irec_local,seismo_current) = real(scale_displ*(nu_source(:,1,irec)*uxd + &
                                                                       nu_source(:,2,irec)*uyd + &
                                                                       nu_source(:,3,irec)*uzd), &
                                                                       kind=CUSTOM_REAL)
@@ -384,11 +318,16 @@
                             etax_crust_mantle(1,1,1,ispec),etay_crust_mantle(1,1,1,ispec),etaz_crust_mantle(1,1,1,ispec), &
                             gammax_crust_mantle(1,1,1,ispec),gammay_crust_mantle(1,1,1,ispec),gammaz_crust_mantle(1,1,1,ispec))
 
-    timeval = dble(NSTEP-it)*DT-t0-tshift_src(irec)
+    ! reverse time
+    timeval = dble(NSTEP-it) * DT - t0 - tshift_src(irec)
 
-    stf = comp_source_time_function(timeval,hdur_Gaussian(irec))
+    ! gets source-time function value
+    !#TODO: double-check if time at it or NSTEP-it+1
+    !       since adjoint simulation uses reversed adjoint sources, source time seems to correspond to NSTEP-(it-1)==NSTEP-it+1
+    !       therefore, when reading in an external STF, the index would be `NSTEP-it+1` rather than `it`
+    stf = get_stf_viscoelastic(timeval,irec,NSTEP-it+1)
 
-    stf_deltat = stf * deltat
+    stf_deltat = real(stf * deltat * NTSTEP_BETWEEN_OUTPUT_SAMPLE,kind=CUSTOM_REAL)
 
     ! moment derivatives
     moment_der(:,:,irec_local) = moment_der(:,:,irec_local) + eps_s(:,:) * stf_deltat
@@ -397,8 +336,9 @@
     sloc_der(:,irec_local) = sloc_der(:,irec_local) + eps_m_l_s(:) * stf_deltat
 
     ! derivatives for time shift and hduration
-    Kp_deltat= -1.0d0/sqrt(PI)/hdur_Gaussian(irec) * exp(-(timeval/hdur_Gaussian(irec))**2) * deltat * scale_t
-    Hp_deltat= timeval/hdur_Gaussian(irec) * Kp_deltat
+    Kp_deltat = real(-1.0d0/sqrt(PI)/hdur_Gaussian(irec) &
+                     * exp(-(timeval/hdur_Gaussian(irec))**2) * deltat * scale_t,kind=CUSTOM_REAL)
+    Hp_deltat = real(timeval/hdur_Gaussian(irec) * Kp_deltat,kind=CUSTOM_REAL)
 
     stshift_der(irec_local) = stshift_der(irec_local) + eps_m_s * Kp_deltat
     shdur_der(irec_local) = shdur_der(irec_local) + eps_m_s * Hp_deltat
@@ -505,6 +445,8 @@
   real(kind=CUSTOM_REAL) :: hlagrange
 
   real(kind=CUSTOM_REAL),dimension(NDIM,NDIM) :: eps_loc,eps_loc_new
+  real(kind=CUSTOM_REAL),dimension(NDIM,NDIM) :: eps_loc_rot
+
   real(kind=CUSTOM_REAL),dimension(NDIM,NDIM,NGLLX,NGLLY,NGLLZ) :: eps_array
   real(kind=CUSTOM_REAL),dimension(NDIM,NGLLX,NGLLY,NGLLZ) :: displ_elem
 
@@ -617,7 +559,7 @@
     do k = 1,NGLLZ
       do j = 1,NGLLY
         do i = 1,NGLLX
-          hlagrange = hxir(i)*hetar(j)*hgammar(k)
+          hlagrange = real(hxir(i)*hetar(j)*hgammar(k),kind=CUSTOM_REAL)
           eps_loc(1,1) = eps_loc(1,1) + eps_array(1,1,i,j,k)*hlagrange
           eps_loc(1,2) = eps_loc(1,2) + eps_array(1,2,i,j,k)*hlagrange
           eps_loc(1,3) = eps_loc(1,3) + eps_array(1,3,i,j,k)*hlagrange
@@ -650,7 +592,8 @@
     ! eps_xy -> eps_ne
     ! eps_xz -> eps_nz
     ! eps_yz -> eps_ez
-    eps_loc_new(:,:) = matmul(matmul(nu_rec(:,:,irec),eps_loc(:,:)), transpose(nu_rec(:,:,irec)))
+    eps_loc_rot(:,:) = real(matmul(nu_rec(:,:,irec),eps_loc(:,:)),kind=CUSTOM_REAL)
+    eps_loc_new(:,:) = real(matmul(eps_loc_rot(:,:), transpose(nu_rec(:,:,irec))),kind=CUSTOM_REAL)
 
     ! distinguish between single and double precision for reals
     !

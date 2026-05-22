@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -29,9 +29,21 @@
 ! and macros INDEX_IJK, DO_LOOP_IJK, ENDDO_LOOP_IJK defined in config.fh
 #include "config.fh"
 
+module mod_element_strain
 
+  implicit none
 
-  subroutine compute_element_strain_undoatt_Dev(ispec,nglob,nspec, &
+  private
+
+  public :: compute_element_strain_att_Dev
+  public :: compute_element_strain_att_noDev
+
+  public :: compute_element_strain_undoatt_Dev
+  public :: compute_element_strain_undoatt_noDev
+
+contains
+
+  pure subroutine compute_element_strain_undoatt_Dev(ispec,nglob,nspec, &
                                                 displ,ibool, &
                                                 hprime_xx,hprime_xxT, &
                                                 deriv, &
@@ -50,7 +62,7 @@
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLX),intent(in) :: hprime_xx,hprime_xxT
 
-  real(kind=CUSTOM_REAL), dimension(9,NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: deriv
+  real(kind=CUSTOM_REAL), dimension(10,NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: deriv
 
   real(kind=CUSTOM_REAL), dimension(5,NGLLX,NGLLY,NGLLZ),intent(out) :: epsilondev_loc
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ),intent(out) :: eps_trace_over_3_loc
@@ -66,8 +78,8 @@
 
   real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
   real(kind=CUSTOM_REAL) :: duxdxl,duydyl,duzdzl,duxdyl,duydxl,duzdxl,duxdzl,duzdyl,duydzl, &
-                            duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl, &
                             duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+                            ! duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
 
 #ifdef FORCE_VECTORIZATION
   integer :: ijk
@@ -118,9 +130,9 @@
     duzdzl = xizl*tempz1(INDEX_IJK) + etazl*tempz2(INDEX_IJK) + gammazl*tempz3(INDEX_IJK)
 
     ! precompute some sums to save CPU time
-    duxdxl_plus_duydyl = duxdxl + duydyl
-    duxdxl_plus_duzdzl = duxdxl + duzdzl
-    duydyl_plus_duzdzl = duydyl + duzdzl
+    !duxdxl_plus_duydyl = duxdxl + duydyl
+    !duxdxl_plus_duzdzl = duxdxl + duzdzl
+    !duydyl_plus_duzdzl = duydyl + duzdzl
     duxdyl_plus_duydxl = duxdyl + duydxl
     duzdxl_plus_duxdzl = duzdxl + duxdzl
     duzdyl_plus_duydzl = duzdyl + duydzl
@@ -153,7 +165,7 @@
 !
 ! please leave the routines here to help compilers inlining the code
 
-  subroutine mxm5_3comp_singleA(A,n1,B1,B2,B3,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_singleA(A,n1,B1,B2,B3,C1,C2,C3,n3)
 
 ! 3 different arrays for x/y/z-components, 2-dimensional arrays (25,5)/(5,25), same B matrix for all 3 component arrays
 
@@ -162,9 +174,9 @@
   implicit none
 
   integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(n1,5) :: A
-  real(kind=CUSTOM_REAL),dimension(5,n3) :: B1,B2,B3
-  real(kind=CUSTOM_REAL),dimension(n1,n3) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
+  real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B1,B2,B3
+  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C1,C2,C3
 
   ! local parameters
   integer :: i,j
@@ -197,7 +209,7 @@
 
 !--------------------------------------------------------------------------------------------
 
-  subroutine mxm5_3comp_singleB(A1,A2,A3,n1,B,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_singleB(A1,A2,A3,n1,B,C1,C2,C3,n3)
 
 ! 3 different arrays for x/y/z-components, 2-dimensional arrays (25,5)/(5,25), same B matrix for all 3 component arrays
 
@@ -206,9 +218,9 @@
   implicit none
 
   integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(n1,5) :: A1,A2,A3
-  real(kind=CUSTOM_REAL),dimension(5,n3) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n3) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A1,A2,A3
+  real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
+  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C1,C2,C3
 
   ! local parameters
   integer :: i,j
@@ -241,7 +253,7 @@
 
 !--------------------------------------------------------------------------------------------
 
-  subroutine mxm5_3comp_3dmat_singleB(A1,A2,A3,n1,B,n2,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_3dmat_singleB(A1,A2,A3,n1,B,n2,C1,C2,C3,n3)
 
 ! 3 different arrays for x/y/z-components, 3-dimensional arrays (5,5,5), same B matrix for all 3 component arrays
 
@@ -250,9 +262,9 @@
   implicit none
 
   integer,intent(in) :: n1,n2,n3
-  real(kind=CUSTOM_REAL),dimension(n1,5,n3) :: A1,A2,A3
-  real(kind=CUSTOM_REAL),dimension(5,n2) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n2,n3) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(n1,5,n3),intent(in) :: A1,A2,A3
+  real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
+  real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C1,C2,C3
 
   ! local parameters
   integer :: i,j,k
@@ -293,7 +305,7 @@
 !--------------------------------------------------------------------------------------------
 !
 
-  subroutine compute_element_strain_undoatt_noDev(ispec,nglob,nspec, &
+  pure subroutine compute_element_strain_undoatt_noDev(ispec,nglob,nspec, &
                                                   displ, &
                                                   hprime_xx,hprime_yy,hprime_zz, &
                                                   ibool, &
@@ -330,15 +342,15 @@
   integer :: iglob
   integer :: i,j,k,l
 
-  real(kind=CUSTOM_REAL) tempx1l,tempx2l,tempx3l
-  real(kind=CUSTOM_REAL) tempy1l,tempy2l,tempy3l
-  real(kind=CUSTOM_REAL) tempz1l,tempz2l,tempz3l
+  real(kind=CUSTOM_REAL) :: tempx1l,tempx2l,tempx3l
+  real(kind=CUSTOM_REAL) :: tempy1l,tempy2l,tempy3l
+  real(kind=CUSTOM_REAL) :: tempz1l,tempz2l,tempz3l
 
-  real(kind=CUSTOM_REAL) hp1,hp2,hp3
-  real(kind=CUSTOM_REAL) xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
-  real(kind=CUSTOM_REAL) duxdxl,duxdyl,duxdzl,duydxl,duydyl,duydzl,duzdxl,duzdyl,duzdzl
-  real(kind=CUSTOM_REAL) duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
-  real(kind=CUSTOM_REAL) duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+  real(kind=CUSTOM_REAL) :: hp1,hp2,hp3
+  real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
+  real(kind=CUSTOM_REAL) :: duxdxl,duxdyl,duxdzl,duydxl,duydyl,duydzl,duzdxl,duzdyl,duzdzl
+  !real(kind=CUSTOM_REAL) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
 
   do k = 1,NGLLZ
     do j = 1,NGLLY
@@ -409,9 +421,9 @@
         duzdzl = xizl*tempz1l + etazl*tempz2l + gammazl*tempz3l
 
         ! precompute some sums to save CPU time
-        duxdxl_plus_duydyl = duxdxl + duydyl
-        duxdxl_plus_duzdzl = duxdxl + duzdzl
-        duydyl_plus_duzdzl = duydyl + duzdzl
+        !duxdxl_plus_duydyl = duxdxl + duydyl
+        !duxdxl_plus_duzdzl = duxdxl + duzdzl
+        !duydyl_plus_duzdzl = duydyl + duzdzl
         duxdyl_plus_duydxl = duxdyl + duydxl
         duzdxl_plus_duxdzl = duzdxl + duxdzl
         duzdyl_plus_duydzl = duzdyl + duydzl
@@ -438,17 +450,17 @@
 !--------------------------------------------------------------------------------------------
 
 
-  subroutine compute_element_strain_att_Dev(ispec,nglob,nspec, &
-                                           displ,veloc,deltat, &
-                                           ibool, &
-                                           hprime_xx,hprime_xxT, &
-                                           deriv, &
-                                           epsilondev_xx_loc_nplus1, &
-                                           epsilondev_yy_loc_nplus1, &
-                                           epsilondev_xy_loc_nplus1, &
-                                           epsilondev_xz_loc_nplus1, &
-                                           epsilondev_yz_loc_nplus1, &
-                                           nspec_strain_only,eps_trace_over_3_loc_nplus1)
+  pure subroutine compute_element_strain_att_Dev(ispec,nglob,nspec, &
+                                            displ,veloc,deltat, &
+                                            ibool, &
+                                            hprime_xx,hprime_xxT, &
+                                            deriv, &
+                                            epsilondev_xx_loc_nplus1, &
+                                            epsilondev_yy_loc_nplus1, &
+                                            epsilondev_xy_loc_nplus1, &
+                                            epsilondev_xz_loc_nplus1, &
+                                            epsilondev_yz_loc_nplus1, &
+                                            NSPEC_STRAIN_ONLY,eps_trace_over_3_loc_nplus1)
 
   use constants
 
@@ -461,7 +473,7 @@
 
   integer, dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: ibool
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLX),intent(in) :: hprime_xx,hprime_xxT
-  real(kind=CUSTOM_REAL), dimension(9,NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: deriv
+  real(kind=CUSTOM_REAL), dimension(10,NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: deriv
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(out) :: epsilondev_xx_loc_nplus1
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(out) :: epsilondev_yy_loc_nplus1
@@ -469,8 +481,8 @@
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(out) :: epsilondev_xz_loc_nplus1
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(out) :: epsilondev_yz_loc_nplus1
 
-  integer,intent(in) :: nspec_strain_only
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec_strain_only),intent(out) :: eps_trace_over_3_loc_nplus1
+  integer,intent(in) :: NSPEC_STRAIN_ONLY
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_STRAIN_ONLY),intent(out) :: eps_trace_over_3_loc_nplus1
 
   ! local variable
   integer :: iglob
@@ -483,8 +495,8 @@
 
   real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
   real(kind=CUSTOM_REAL) :: duxdxl,duydyl,duzdzl,duxdyl,duydxl,duzdxl,duxdzl,duzdyl,duydzl, &
-                            duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl, &
                             duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+                            ! duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
 
 #ifdef FORCE_VECTORIZATION
   integer :: ijk
@@ -535,21 +547,16 @@
     duzdzl = xizl*tempz1(INDEX_IJK) + etazl*tempz2(INDEX_IJK) + gammazl*tempz3(INDEX_IJK)
 
     ! precompute some sums to save CPU time
-    duxdxl_plus_duydyl = duxdxl + duydyl
-    duxdxl_plus_duzdzl = duxdxl + duzdzl
-    duydyl_plus_duzdzl = duydyl + duzdzl
+    !duxdxl_plus_duydyl = duxdxl + duydyl
+    !duxdxl_plus_duzdzl = duxdxl + duzdzl
+    !duydyl_plus_duzdzl = duydyl + duzdzl
     duxdyl_plus_duydxl = duxdyl + duydxl
     duzdxl_plus_duxdzl = duzdxl + duxdzl
     duzdyl_plus_duydzl = duzdyl + duydzl
 
     templ = ONE_THIRD * (duxdxl + duydyl + duzdzl)
-    if (nspec_strain_only == 1) then
-      if (ispec == 1) then
-        eps_trace_over_3_loc_nplus1(INDEX_IJK,1) = templ
-      endif
-    else
-      eps_trace_over_3_loc_nplus1(INDEX_IJK,ispec) = templ
-    endif
+    if (NSPEC_STRAIN_ONLY > 1) eps_trace_over_3_loc_nplus1(INDEX_IJK,ispec) = templ
+
     epsilondev_xx_loc_nplus1(INDEX_IJK,ispec) = duxdxl - templ
     epsilondev_yy_loc_nplus1(INDEX_IJK,ispec) = duydyl - templ
     epsilondev_xy_loc_nplus1(INDEX_IJK,ispec) = 0.5_CUSTOM_REAL * duxdyl_plus_duydxl
@@ -575,7 +582,7 @@
 !
 ! please leave the routines here to help compilers inlining the code
 
-  subroutine mxm5_3comp_singleA(A,n1,B1,B2,B3,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_singleA(A,n1,B1,B2,B3,C1,C2,C3,n3)
 
 ! 3 different arrays for x/y/z-components, 2-dimensional arrays (25,5)/(5,25), same B matrix for all 3 component arrays
 
@@ -584,9 +591,9 @@
   implicit none
 
   integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(n1,5) :: A
-  real(kind=CUSTOM_REAL),dimension(5,n3) :: B1,B2,B3
-  real(kind=CUSTOM_REAL),dimension(n1,n3) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A
+  real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B1,B2,B3
+  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C1,C2,C3
 
   ! local parameters
   integer :: i,j
@@ -619,7 +626,7 @@
 
 !--------------------------------------------------------------------------------------------
 
-  subroutine mxm5_3comp_singleB(A1,A2,A3,n1,B,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_singleB(A1,A2,A3,n1,B,C1,C2,C3,n3)
 
 ! 3 different arrays for x/y/z-components, 2-dimensional arrays (25,5)/(5,25), same B matrix for all 3 component arrays
 
@@ -628,9 +635,9 @@
   implicit none
 
   integer,intent(in) :: n1,n3
-  real(kind=CUSTOM_REAL),dimension(n1,5) :: A1,A2,A3
-  real(kind=CUSTOM_REAL),dimension(5,n3) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n3) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(n1,5),intent(in) :: A1,A2,A3
+  real(kind=CUSTOM_REAL),dimension(5,n3),intent(in) :: B
+  real(kind=CUSTOM_REAL),dimension(n1,n3),intent(out) :: C1,C2,C3
 
   ! local parameters
   integer :: i,j
@@ -663,7 +670,7 @@
 
 !--------------------------------------------------------------------------------------------
 
-  subroutine mxm5_3comp_3dmat_singleB(A1,A2,A3,n1,B,n2,C1,C2,C3,n3)
+  pure subroutine mxm5_3comp_3dmat_singleB(A1,A2,A3,n1,B,n2,C1,C2,C3,n3)
 
 ! 3 different arrays for x/y/z-components, 3-dimensional arrays (5,5,5), same B matrix for all 3 component arrays
 
@@ -672,9 +679,9 @@
   implicit none
 
   integer,intent(in) :: n1,n2,n3
-  real(kind=CUSTOM_REAL),dimension(n1,5,n3) :: A1,A2,A3
-  real(kind=CUSTOM_REAL),dimension(5,n2) :: B
-  real(kind=CUSTOM_REAL),dimension(n1,n2,n3) :: C1,C2,C3
+  real(kind=CUSTOM_REAL),dimension(n1,5,n3),intent(in) :: A1,A2,A3
+  real(kind=CUSTOM_REAL),dimension(5,n2),intent(in) :: B
+  real(kind=CUSTOM_REAL),dimension(n1,n2,n3),intent(out) :: C1,C2,C3
 
   ! local parameters
   integer :: i,j,k
@@ -714,7 +721,7 @@
 !--------------------------------------------------------------------------------------------
 !
 
-  subroutine compute_element_strain_att_noDev(ispec,nglob,nspec, &
+  pure subroutine compute_element_strain_att_noDev(ispec,nglob,nspec, &
                                               displ,veloc,deltat, &
                                               ibool, &
                                               hprime_xx,hprime_yy,hprime_zz, &
@@ -724,51 +731,51 @@
                                               epsilondev_xy_loc_nplus1, &
                                               epsilondev_xz_loc_nplus1, &
                                               epsilondev_yz_loc_nplus1, &
-                                              nspec_strain_only,eps_trace_over_3_loc_nplus1)
+                                              NSPEC_STRAIN_ONLY,eps_trace_over_3_loc_nplus1)
 
   use constants
 
   implicit none
 
-  integer :: ispec,nglob,nspec
-  real(kind=CUSTOM_REAL) :: deltat
+  integer,intent(in) :: ispec,nglob,nspec
+  real(kind=CUSTOM_REAL),intent(in) :: deltat
 
-  real(kind=CUSTOM_REAL), dimension(NDIM,nglob) :: displ,veloc
+  real(kind=CUSTOM_REAL), dimension(NDIM,nglob),intent(in) :: displ,veloc
 
-  integer, dimension(NGLLX,NGLLY,NGLLZ,nspec) :: ibool
+  integer, dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: ibool
 
   ! array with derivatives of Lagrange polynomials and precalculated products
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLX),intent(in) :: hprime_xx
   real(kind=CUSTOM_REAL), dimension(NGLLY,NGLLY),intent(in) :: hprime_yy
   real(kind=CUSTOM_REAL), dimension(NGLLZ,NGLLZ),intent(in) :: hprime_zz
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec) :: &
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(in) :: &
         xix,xiy,xiz,etax,etay,etaz,gammax,gammay,gammaz
 
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec) :: epsilondev_xx_loc_nplus1
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec) :: epsilondev_yy_loc_nplus1
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec) :: epsilondev_xy_loc_nplus1
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec) :: epsilondev_xz_loc_nplus1
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec) :: epsilondev_yz_loc_nplus1
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout) :: epsilondev_xx_loc_nplus1
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout) :: epsilondev_yy_loc_nplus1
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout) :: epsilondev_xy_loc_nplus1
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout) :: epsilondev_xz_loc_nplus1
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec),intent(inout) :: epsilondev_yz_loc_nplus1
 
-  integer :: nspec_strain_only
-  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,nspec_strain_only) :: eps_trace_over_3_loc_nplus1
+  integer,intent(in) :: NSPEC_STRAIN_ONLY
+  real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ,NSPEC_STRAIN_ONLY),intent(inout) :: eps_trace_over_3_loc_nplus1
 
   ! local variable
   integer :: i,j,k,l,iglob
   real(kind=CUSTOM_REAL) :: templ
 
-  real(kind=CUSTOM_REAL) tempx1l,tempx2l,tempx3l
-  real(kind=CUSTOM_REAL) tempy1l,tempy2l,tempy3l
-  real(kind=CUSTOM_REAL) tempz1l,tempz2l,tempz3l
+  real(kind=CUSTOM_REAL) :: tempx1l,tempx2l,tempx3l
+  real(kind=CUSTOM_REAL) :: tempy1l,tempy2l,tempy3l
+  real(kind=CUSTOM_REAL) :: tempz1l,tempz2l,tempz3l
 
   real(kind=CUSTOM_REAL), dimension(NGLLX,NGLLY,NGLLZ) :: dummyx_loc,dummyy_loc,dummyz_loc
 
-  real(kind=CUSTOM_REAL) hp1,hp2,hp3
-  real(kind=CUSTOM_REAL) xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
-  real(kind=CUSTOM_REAL) duxdxl,duxdyl,duxdzl,duydxl,duydyl,duydzl,duzdxl,duzdyl,duzdzl
-  real(kind=CUSTOM_REAL) duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
-  real(kind=CUSTOM_REAL) duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
+  real(kind=CUSTOM_REAL) :: hp1,hp2,hp3
+  real(kind=CUSTOM_REAL) :: xixl,xiyl,xizl,etaxl,etayl,etazl,gammaxl,gammayl,gammazl
+  real(kind=CUSTOM_REAL) :: duxdxl,duxdyl,duxdzl,duydxl,duydyl,duydzl,duzdxl,duzdyl,duzdzl
+  !real(kind=CUSTOM_REAL) :: duxdxl_plus_duydyl,duxdxl_plus_duzdzl,duydyl_plus_duzdzl
+  real(kind=CUSTOM_REAL) :: duxdyl_plus_duydxl,duzdxl_plus_duxdzl,duzdyl_plus_duydzl
 
   do k = 1,NGLLZ
     do j = 1,NGLLY
@@ -842,21 +849,16 @@
         duzdzl = xizl*tempz1l + etazl*tempz2l + gammazl*tempz3l
 
         ! precompute some sums to save CPU time
-        duxdxl_plus_duydyl = duxdxl + duydyl
-        duxdxl_plus_duzdzl = duxdxl + duzdzl
-        duydyl_plus_duzdzl = duydyl + duzdzl
+        !duxdxl_plus_duydyl = duxdxl + duydyl
+        !duxdxl_plus_duzdzl = duxdxl + duzdzl
+        !duydyl_plus_duzdzl = duydyl + duzdzl
         duxdyl_plus_duydxl = duxdyl + duydxl
         duzdxl_plus_duxdzl = duzdxl + duxdzl
         duzdyl_plus_duydzl = duzdyl + duydzl
 
         templ = ONE_THIRD * (duxdxl + duydyl + duzdzl)
-        if (nspec_strain_only == 1) then
-          if (ispec == 1) then
-            eps_trace_over_3_loc_nplus1(i,j,k,1) = templ
-          endif
-        else
-          eps_trace_over_3_loc_nplus1(i,j,k,ispec) = templ
-        endif
+        if (NSPEC_STRAIN_ONLY > 1) eps_trace_over_3_loc_nplus1(i,j,k,ispec) = templ
+
         epsilondev_xx_loc_nplus1(i,j,k,ispec) = duxdxl - templ
         epsilondev_yy_loc_nplus1(i,j,k,ispec) = duydyl - templ
         epsilondev_xy_loc_nplus1(i,j,k,ispec) = 0.5_CUSTOM_REAL * duxdyl_plus_duydxl
@@ -872,7 +874,7 @@
 !--------------------------------------------------------------------------------------------
 !
 
-  subroutine compute_curl(rotations_elem,ispec,displ,ibool)
+  pure subroutine compute_curl(rotations_elem,ispec,displ,ibool)
 
   use constants, only: CUSTOM_REAL, NDIM, NGLLX, NGLLY, NGLLZ, NCMP ! BS BS ROT
 
@@ -1000,3 +1002,4 @@
 
   end subroutine compute_curl
 
+end module mod_element_strain

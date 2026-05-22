@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -67,7 +67,7 @@
   do k = 1, NGLLZ
     do j = 1, NGLLY
       do i = 1, NGLLX
-          val = val +  hxir(i) * hetar(j) * hgammar(k) * model_elem(i,j,k)
+          val = val +  real(hxir(i) * hetar(j) * hgammar(k) * model_elem(i,j,k),kind=CUSTOM_REAL)
       enddo
     enddo
   enddo
@@ -131,7 +131,7 @@
   do k = 1, NGLLZ
     do j = 1, NGLLY
       do i = 1, NGLLX
-        val = val + hxir(i) * hetar(j) * hgammar(k) * model_elem(i,j,k)
+        val = val + real(hxir(i) * hetar(j) * hgammar(k) * model_elem(i,j,k),kind=CUSTOM_REAL)
       enddo
     enddo
   enddo

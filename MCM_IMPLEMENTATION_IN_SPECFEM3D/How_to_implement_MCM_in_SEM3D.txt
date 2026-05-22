@@ -1,0 +1,47 @@
+
+This HowTo is written on May 19th, 2008 after having checked the implementation of MCM in SEM3D for three weeks:
+
+Several problems had been occuring:
+
+- calculation of spherical harmonics coefficients of the temperature fields coming from TERRA were in the beginning
+  wrong. This has now been solved and is described in the file "How_to_convert_MCM_to_SH.txt" located in the same
+  directory.
+
+- I tried to check the implementation using Paraview for visualization. Several problems occured with this
+  approach:
+
+  - Visualization on the TERRA grid is/was wrong. The layers of the grid used for Paraview (located in the
+    directory /import/tethys-data/bernhard/GRIDS/128-16_core0-54_new) are not equidistant in radius. This still
+    has to be checked
+
+  - Visualization on the SPECFEM3D mesh works fine. I verified this with 1D models (PREM and MCM) which were put
+    on the mesh with xmeshfem3D, xcombine_MCM_data and mesh2vtu. Then, in Paraview, I output the model along one
+    particular radial profile (e.g. along z axis/north pole). Comparison to PREM plotted in matlab using the
+    command [prem_vp,prem_vs,prem_rho] = prem(radius_in_kilometers) showed that this procedure works fine.
+
+  - When visualizing 3D models in terms of dvs with Paraview (e.g. on a cut surface normal to x-axis) some
+    artefacts at the transition zone discontinuities and at the D'' occurred for both S20RTS and MCM
+
+    - for S20RTS I assume that this is due to the fact that I call prem_aniso() in xcombine_MCM_data without
+      checking that the radius r of the current point falls within the appropriate range (region, e.g r_660<r<r_410)
+
+    - for MCM the effect was bigger and was due to the fact that I calculated 1D mean vs in TERRA_to_SH with the
+      depth calculated according to R_EARTH = 6371000 when calling convert_T_to_v_MP_Stixrude. The same is true
+      fore the call to convert_T_to_v_MP_Stixrude in mantle_convection_model.f90. Therefore, the same
+      depth definition has to be used in SEM3D when computing 1D vs in model_MCM_1D.f90.
+      The above procedures has been verified using the small program test_mcm.f90 which is located in the same
+      directory!!!!!!!!!!!!!!!11
+      In addition, problems may still exist, when comparing 3D dvs computed on the TERRA grid and on the SPECFEM3D
+      mesh, as for the calculation of 1D vs in SEM3D, I use the mean temperature from MCM, interpolate it to the
+      current depth and then convert the temperature to vs,vp and rho. This calculation yields slightly different
+      values compared to when calculating 1D vs from averaging 3D vs on the TERRA grid. 
+
+      ! BS BS 03.09.2008
+      !!!!!!!! The above difference is due to the non-linearity of the mantle mineralogy !!!!!!!!!
+               Currently, I know of no better way of computing 1D seismic velocities as via
+               the 1D temperature profile. 1D vs with extremely fine sampling would be better,
+               but is not available from TERRA, which has only 129 radial levels.
+
+      !!!!!!!!!!!! This is important when doing calculations on SS-precursors and looking at the discontinuities!!!!!!!!!!!
+      
+      

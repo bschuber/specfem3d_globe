@@ -1,7 +1,7 @@
 !=====================================================================
 !
-!          S p e c f e m 3 D  G l o b e  V e r s i o n  8 . 0
-!          --------------------------------------------------
+!                       S p e c f e m 3 D  G l o b e
+!                       ----------------------------
 !
 !     Main historical authors: Dimitri Komatitsch and Jeroen Tromp
 !                        Princeton University, USA
@@ -28,24 +28,22 @@
 
   subroutine count_points(NEX_PER_PROC_XI,NEX_PER_PROC_ETA,ratio_divide_central_cube, &
                           NSPEC1D_RADIAL,NGLOB1D_RADIAL, &
-                          NGLOB2DMAX_XMIN_XMAX,NGLOB2DMAX_YMIN_YMAX,NGLOB, &
-                          nblocks_xi,nblocks_eta, &
-                          doubling, padding, tmp_sum, &
+                          NGLOB2DMAX_XMIN_XMAX,NGLOB2DMAX_YMIN_YMAX, &
+                          NGLOB_REGIONS, &
                           INCLUDE_CENTRAL_CUBE,NER_TOP_CENTRAL_CUBE_ICB,NEX_XI, &
                           NUMBER_OF_MESH_LAYERS,layer_offset, &
-                          nb_lay_sb, nglob_vol, nglob_surf, nglob_edge, &
                           CUT_SUPERBRICK_XI,CUT_SUPERBRICK_ETA, &
-                          last_doubling_layer, cut_doubling, nglob_int_surf_xi, nglob_int_surf_eta,nglob_ext_surf, &
-                          normal_doubling, nglob_center_edge, nglob_corner_edge, nglob_border_edge)
+                          last_doubling_layer)
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!
-!!!!!!  calculation of number of points (NGLOB) below
+!!!!!!  calculation of number of points (NGLOB_REGIONS) below
 !!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
   use constants
-  use shared_parameters, only: ner_mesh_layers,ratio_sampling_array,this_region_has_a_doubling
+  use shared_parameters, only: ner_mesh_layers,ratio_sampling_array,this_region_has_a_doubling, &
+    REGIONAL_MESH_CUTOFF
 
   implicit none
 
@@ -54,25 +52,32 @@
 ! parameters to be computed based upon parameters above read from file
   integer :: NEX_PER_PROC_XI,NEX_PER_PROC_ETA,ratio_divide_central_cube
 
-  integer, dimension(MAX_NUM_REGIONS) :: &
-      NSPEC1D_RADIAL,NGLOB1D_RADIAL, &
-      NGLOB2DMAX_XMIN_XMAX,NGLOB2DMAX_YMIN_YMAX, &
-      NGLOB
+  integer, dimension(MAX_NUM_REGIONS), intent(in) :: NSPEC1D_RADIAL
 
-  integer :: NER_TOP_CENTRAL_CUBE_ICB,NEX_XI
-  integer :: nblocks_xi,nblocks_eta
+  integer, dimension(MAX_NUM_REGIONS), intent(inout) :: NGLOB2DMAX_XMIN_XMAX,NGLOB2DMAX_YMIN_YMAX
 
-  integer :: doubling, padding, tmp_sum
-  integer :: NUMBER_OF_MESH_LAYERS,layer_offset, &
-             nb_lay_sb, nglob_vol, nglob_surf, nglob_edge
+  integer, dimension(MAX_NUM_REGIONS), intent(out) :: NGLOB1D_RADIAL,NGLOB_REGIONS
 
-! for the cut doublingbrick improvement
-  logical :: CUT_SUPERBRICK_XI,CUT_SUPERBRICK_ETA,INCLUDE_CENTRAL_CUBE
-  integer :: last_doubling_layer, cut_doubling, nglob_int_surf_xi, nglob_int_surf_eta,nglob_ext_surf, &
-             normal_doubling, nglob_center_edge, nglob_corner_edge, nglob_border_edge
+  integer, intent(in) :: NER_TOP_CENTRAL_CUBE_ICB,NEX_XI
+
+  integer, intent(in) :: NUMBER_OF_MESH_LAYERS,layer_offset
+
+
+  ! for the cut doublingbrick improvement
+  logical, intent(in) :: CUT_SUPERBRICK_XI,CUT_SUPERBRICK_ETA
+  logical, intent(in) :: INCLUDE_CENTRAL_CUBE
+  integer, intent(in) :: last_doubling_layer
 
   ! local parameters
   integer :: ifirst_region, ilast_region, iter_region, iter_layer
+  integer :: nblocks_xi,nblocks_eta
+  integer :: cut_doubling, nglob_int_surf_xi, nglob_int_surf_eta, nglob_ext_surf, &
+             normal_doubling, nglob_center_edge, nglob_corner_edge, nglob_border_edge
+  integer :: doubling, padding, tmp_sum
+  integer :: nb_lay_sb, nglob_vol, nglob_surf, nglob_edge
+
+  ! initializes
+  NGLOB1D_RADIAL(:) = 0
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!
@@ -81,7 +86,13 @@
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 ! theoretical number of Gauss-Lobatto points in radial direction
-  NGLOB1D_RADIAL(:) = NSPEC1D_RADIAL(:)*(NGLLZ-1)+1
+  do iter_layer = 1,MAX_NUM_REGIONS
+    if (NSPEC1D_RADIAL(iter_layer) == 0) then
+      NGLOB1D_RADIAL(iter_layer) = 0
+    else
+      NGLOB1D_RADIAL(iter_layer) = NSPEC1D_RADIAL(iter_layer)*(NGLLZ-1)+1
+    endif
+  enddo
 
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 !!!!!!
@@ -100,23 +111,23 @@
 !!!!!!
 !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-! exact number of global points in each region
+  ! exact number of global points in each region
 
-! initialize array
-  NGLOB(:) = 0
+  ! initialize array
+  NGLOB_REGIONS(:) = 0
 
-! in the inner core (no doubling region + eventually central cube)
+  ! in the inner core (no doubling region + eventually central cube)
   if (INCLUDE_CENTRAL_CUBE) then
-    NGLOB(IREGION_INNER_CORE) = ((NEX_PER_PROC_XI/ratio_divide_central_cube) &
+    NGLOB_REGIONS(IREGION_INNER_CORE) = ((NEX_PER_PROC_XI/ratio_divide_central_cube) &
       *(NGLLX-1)+1)*((NEX_PER_PROC_ETA/ratio_divide_central_cube) &
       *(NGLLY-1)+1)*((NER_TOP_CENTRAL_CUBE_ICB + NEX_XI / ratio_divide_central_cube)*(NGLLZ-1)+1)
   else
-    NGLOB(IREGION_INNER_CORE) = ((NEX_PER_PROC_XI/ratio_divide_central_cube) &
+    NGLOB_REGIONS(IREGION_INNER_CORE) = ((NEX_PER_PROC_XI/ratio_divide_central_cube) &
       *(NGLLX-1)+1)*((NEX_PER_PROC_ETA/ratio_divide_central_cube) &
       *(NGLLY-1)+1)*((NER_TOP_CENTRAL_CUBE_ICB)*(NGLLZ-1)+1)
   endif
 
-! in the crust-mantle and outercore
+  ! in the crust-mantle and outercore
   do iter_region = IREGION_CRUST_MANTLE,IREGION_OUTER_CORE
       ! layer first/last
       if (iter_region == IREGION_CRUST_MANTLE) then
@@ -138,47 +149,47 @@
         nglob_corner_edge = 0
         nglob_border_edge = 0
         if (this_region_has_a_doubling(iter_layer)) then
-            if (iter_region == IREGION_OUTER_CORE .and. iter_layer == last_doubling_layer .and. &
-               (CUT_SUPERBRICK_XI .or. CUT_SUPERBRICK_ETA)) then
-              doubling = 1
-              normal_doubling = 0
-              cut_doubling = 1
-              nb_lay_sb = 2
-              nglob_edge = 0
-              nglob_surf = 0
-              nglob_vol = 8*NGLLX**3 - 12*NGLLX**2 + 6*NGLLX - 1
-              nglob_int_surf_eta = 6*NGLLX**2 - 7*NGLLX + 2
-              nglob_int_surf_xi = 5*NGLLX**2 - 5*NGLLX + 1
-              nglob_ext_surf = 4*NGLLX**2-4*NGLLX+1
-              nglob_center_edge = 4*(NGLLX-1)+1
-              nglob_corner_edge = 2*(NGLLX-1)+1
-              nglob_border_edge = 3*(NGLLX-1)+1
-            else
-              if (ner_mesh_layers(iter_layer) == 1) then
-                nb_lay_sb = 1
-                nglob_vol = 28*NGLLX**3 - 62*NGLLX**2 + 47*NGLLX - 12
-                nglob_surf = 6*NGLLX**2-8*NGLLX+3
-                nglob_edge = NGLLX
-              else
-                nb_lay_sb = 2
-                nglob_vol = 32*NGLLX**3 - 70*NGLLX**2 + 52*NGLLX - 13
-                nglob_surf = 8*NGLLX**2-11*NGLLX+4
-                nglob_edge = 2*NGLLX-1
-              endif
-              doubling = 1
-              normal_doubling = 1
-              cut_doubling = 0
-            endif
-            padding = -1
-        else
-            doubling = 0
+          if (iter_region == IREGION_OUTER_CORE .and. iter_layer == last_doubling_layer .and. &
+             (CUT_SUPERBRICK_XI .or. CUT_SUPERBRICK_ETA)) then
+            doubling = 1
             normal_doubling = 0
-            cut_doubling = 0
-            padding = 0
-            nb_lay_sb = 0
-            nglob_vol = 0
-            nglob_surf = 0
+            cut_doubling = 1
+            nb_lay_sb = 2
             nglob_edge = 0
+            nglob_surf = 0
+            nglob_vol = 8*NGLLX**3 - 12*NGLLX**2 + 6*NGLLX - 1
+            nglob_int_surf_eta = 6*NGLLX**2 - 7*NGLLX + 2
+            nglob_int_surf_xi = 5*NGLLX**2 - 5*NGLLX + 1
+            nglob_ext_surf = 4*NGLLX**2-4*NGLLX+1
+            nglob_center_edge = 4*(NGLLX-1)+1
+            nglob_corner_edge = 2*(NGLLX-1)+1
+            nglob_border_edge = 3*(NGLLX-1)+1
+          else
+            if (ner_mesh_layers(iter_layer) == 1) then
+              nb_lay_sb = 1
+              nglob_vol = 28*NGLLX**3 - 62*NGLLX**2 + 47*NGLLX - 12
+              nglob_surf = 6*NGLLX**2-8*NGLLX+3
+              nglob_edge = NGLLX
+            else
+              nb_lay_sb = 2
+              nglob_vol = 32*NGLLX**3 - 70*NGLLX**2 + 52*NGLLX - 13
+              nglob_surf = 8*NGLLX**2-11*NGLLX+4
+              nglob_edge = 2*NGLLX-1
+            endif
+            doubling = 1
+            normal_doubling = 1
+            cut_doubling = 0
+          endif
+          padding = -1
+        else
+          doubling = 0
+          normal_doubling = 0
+          cut_doubling = 0
+          padding = 0
+          nb_lay_sb = 0
+          nglob_vol = 0
+          nglob_surf = 0
+          nglob_edge = 0
         endif
         if (iter_layer == ilast_region) padding = padding + 1
 
@@ -200,8 +211,21 @@
                   ((int(nblocks_eta/2)*int((nblocks_xi-1)/2))+(int((nblocks_eta-1)/2)*int(nblocks_xi/2)))*nglob_border_edge &
                 ))
       enddo
-      NGLOB(iter_region) = tmp_sum
+      NGLOB_REGIONS(iter_region) = tmp_sum
   enddo
+
+  ! regional mesh cutoff
+  if (REGIONAL_MESH_CUTOFF) then
+    ! no inner core points
+    NGLOB_REGIONS(IREGION_INNER_CORE) = 0
+    ! no outer core points
+    NGLOB_REGIONS(IREGION_OUTER_CORE) = 0
+  endif
+
+  ! debug
+  !print *,'debug: count_points NGLOB = ',NGLOB_REGIONS
+  !print *,'debug: count_points ner_mesh_layers = ',ner_mesh_layers
+
 
 !!! example :
 !!!                        nblocks_xi/2=5
@@ -230,7 +254,7 @@
 !!! NGLOB = 6.NGLL^2 - 8.NGLL + 3 (Surface)
 !!! NGLOB = NGLL (Edge)
 !!!
-!!! those results were obtained by using the script UTILS/doubling_brick/count_nglob_analytical.pl
+!!! those results were obtained by using the script utils/small_utilities/doubling_brick/count_nglob_analytical.pl
 !!! with an OpenDX file of the superbrick's geometry
 
 !!! for the basic doubling bricks (two layers)
